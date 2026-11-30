@@ -1,22 +1,31 @@
 import { build } from 'vite';
 import { resolve } from 'path';
 
-async function main() {
-  await build({
-    build: {
-      ssr: true,
-      lib: {
-        entry: resolve(process.cwd(), 'tests/test-chat.ts'),
-        formats: ['es'],
-        fileName: 'test-chat-bundle',
-      },
-      emptyOutDir: false,
-      outDir: resolve(process.cwd(), 'tests/dist'),
-    },
-  });
+const SUITES = [
+  { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
+  { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
+];
 
-  // Dynamically import the bundled test
-  await import('./dist/test-chat.js');
+async function main() {
+  for (const suite of SUITES) {
+    await build({
+      build: {
+        ssr: true,
+        lib: {
+          entry: resolve(process.cwd(), suite.entry),
+          formats: ['es'],
+          fileName: () => `${suite.outFile}.js`,
+        },
+        emptyOutDir: false,
+        outDir: resolve(process.cwd(), 'tests/dist'),
+      },
+    });
+
+    const mod = await import(`./dist/${suite.outFile}.js`);
+    if (typeof mod.runAuthTests === 'function') {
+      await mod.runAuthTests();
+    }
+  }
 }
 
 main().catch((err) => {

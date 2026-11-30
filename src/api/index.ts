@@ -2,29 +2,152 @@ import { LearnGuardApiClient } from './client';
 import type { ILearnGuardApiClient } from './client';
 import { MockApiClient } from '../mocks/mock-client';
 
-/**
- * API implementation chooser (docs/API_CONTRACT.md §1–§2):
- *
- * - Mock mode (VITE_USE_MOCK !== 'false', hoặc không có backend URL):
- *   toàn bộ qua MockApiClient.
- * - Real mode (VITE_USE_MOCK === 'false' + VITE_BACKEND_API_URL):
- *   predictions, briefs (M8) và evaluations (§1.11) chạy real API; **auth vẫn
- *   qua mock** vì backend chưa triển khai M6 — hybrid routing giữ UI dùng
- *   được mà không gửi credential thật đến endpoint nào.
- */
-export function createApiClient(): ILearnGuardApiClient {
-  const useMock = import.meta.env.VITE_USE_MOCK !== 'false';
-  const backendUrl = import.meta.env.VITE_BACKEND_API_URL;
+export interface ApiClientConfig {
+  /** Use mock data endpoints (default: import.meta.env.VITE_USE_MOCK !== 'false'). */
+  useMock?: boolean;
+  /**
+   * Allow mock auth accounts (default: import.meta.env.VITE_USE_MOCK_AUTH === 'true',
+   * i.e. false unless explicitly enabled). Decoupled from VITE_USE_MOCK.
+   */
+  useMockAuth?: boolean;
+  /** Backend base URL (default: import.meta.env.VITE_BACKEND_API_URL). */
+  backendUrl?: string;
+}
 
-  if (useMock || !backendUrl) {
-    return new MockApiClient();
+const AUTH_ERROR_CODES = new Set([
+  'AUTH_REQUIRED',
+  'TOKEN_EXPIRED',
+  'TOKEN_INVALID',
+  'FORBIDDEN',
+  'HTTP_401',
+  'HTTP_403',
+]);
+
+function getErrorCode(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) {
+    return null;
   }
+  const code = (error as Record<string, unknown>)['code'];
+  return typeof code === 'string' ? code : null;
+}
 
-  const real = new LearnGuardApiClient(backendUrl);
+function isNetworkError(error: unknown): boolean {
+  return getErrorCode(error) === 'NETWORK_ERROR';
+}
+
+function isAuthError(error: unknown): boolean {
+  const code = getErrorCode(error);
+  return code !== null && AUTH_ERROR_CODES.has(code);
+}
+
+/**
+ * API implementation chooser (docs/API_CONTRACT.md):
+ *
+ * - Auth (`login`, `getMe`) is controlled by `VITE_USE_MOCK_AUTH` (default `false`),
+ *   decoupled from `VITE_USE_MOCK`:
+ *   - Real backend configured: always calls `POST /auth/login`; NEVER falls back
+ *     to mock on 401/429 (only when backend is unreachable AND `VITE_USE_MOCK_AUTH=true`).
+ *   - No backend URL configured: mock login works ONLY when `VITE_USE_MOCK_AUTH=true`.
+ * - Data endpoints follow `VITE_USE_MOCK !== 'false'` (or missing backend URL).
+ */
+export function createApiClient(
+  config?: ApiClientConfig,
+): ILearnGuardApiClient {
+  const useMock =
+    config?.useMock !== undefined
+      ? config.useMock
+      : import.meta.env.VITE_USE_MOCK !== 'false';
+  const useMockAuth =
+    config?.useMockAuth !== undefined
+      ? config.useMockAuth
+      : import.meta.env.VITE_USE_MOCK_AUTH === 'true';
+  const backendUrl =
+    config && 'backendUrl' in config
+      ? config.backendUrl
+      : import.meta.env.VITE_BACKEND_API_URL;
+
+  const trimmedBackendUrl =
+    typeof backendUrl === 'string' ? backendUrl.trim() : '';
+  const real =
+    trimmedBackendUrl.length > 0
+      ? new LearnGuardApiClient(trimmedBackendUrl)
+      : null;
   const mock = new MockApiClient();
 
-  const hybrid: ILearnGuardApiClient = {
-    // Real API — ml_predictions (read-only) + briefs (M8) + evaluations (§1.11).
+  const login: ILearnGuardApiClient['login'] = async (credentials) => {
+    if (real !== null) {
+      try {
+        return await real.login(credentials);
+      } catch (err) {
+        if (useMockAuth && isNetworkError(err)) {
+          return mock.login(credentials);
+        }
+        throw err;
+      }
+    }
+    if (useMockAuth) {
+      return mock.login(credentials);
+    }
+    throw {
+      code: 'NETWORK_ERROR',
+      message:
+        'Không kết nối được backend. Kiểm tra VITE_BACKEND_API_URL và thử lại.',
+    };
+  };
+
+  const getMe: ILearnGuardApiClient['getMe'] = async () => {
+    if (real !== null) {
+      try {
+        return await real.getMe();
+      } catch (err) {
+        if (useMockAuth && isNetworkError(err)) {
+          return mock.getMe();
+        }
+        throw err;
+      }
+    }
+    if (useMockAuth) {
+      return mock.getMe();
+    }
+    throw {
+      code: 'NETWORK_ERROR',
+      message:
+        'Không kết nối được backend. Kiểm tra VITE_BACKEND_API_URL và thử lại.',
+    };
+  };
+
+  if (useMock || real === null) {
+    return {
+      login,
+      getMe,
+      listPredictions: (filters) => mock.listPredictions(filters),
+      getQueueStats: (filters) => mock.getQueueStats(filters),
+      getPrediction: (ref) => mock.getPrediction(ref),
+      listPredictionsForStudent: (studentKey) =>
+        mock.listPredictionsForStudent(studentKey),
+      generateBrief: (ref) => mock.generateBrief(ref),
+      editBrief: (briefId, edits) => mock.editBrief(briefId, edits),
+      saveBriefDecision: (briefId, decision) =>
+        mock.saveBriefDecision(briefId, decision),
+      listEvaluations: (limit) => mock.listEvaluations(limit),
+      getEvaluation: (runId) => mock.getEvaluation(runId),
+      triggerEvaluationRun: () => mock.triggerEvaluationRun(),
+      getEvaluationRunStatus: () => mock.getEvaluationRunStatus(),
+      listAuditLogs: (params) => mock.listAuditLogs(params),
+      getStudentActivity: (ref) => mock.getStudentActivity(ref),
+      getQuickPrompts: () => mock.getQuickPrompts(),
+      createOrResumeChatSession: (params) =>
+        mock.createOrResumeChatSession(params),
+      getChatSession: (id) => mock.getChatSession(id),
+      listChatMessages: (id, l, o) => mock.listChatMessages(id, l, o),
+      sendChatMessage: (id, c) => mock.sendChatMessage(id, c),
+      finalizeChatToBrief: (id, p) => mock.finalizeChatToBrief(id, p),
+    };
+  }
+
+  return {
+    login,
+    getMe,
     listPredictions: (filters) => real.listPredictions(filters),
     getPrediction: (ref) => real.getPrediction(ref),
     listPredictionsForStudent: (studentKey) =>
@@ -35,53 +158,54 @@ export function createApiClient(): ILearnGuardApiClient {
       real.saveBriefDecision(briefId, decision),
     listEvaluations: (limit) => real.listEvaluations(limit),
     getEvaluation: (runId) => real.getEvaluation(runId),
-    // FROZEN CONTRACT §1–§2 — chạy đánh giá thủ công + poll trạng thái.
     triggerEvaluationRun: () => real.triggerEvaluationRun(),
     getEvaluationRunStatus: () => real.getEvaluationRunStatus(),
-    // GET /audit-logs (§1.12).
     listAuditLogs: (params) => real.listAuditLogs(params),
-    // GET /predictions/stats — thống kê hàng đợi cho trang Tổng quan.
     getQueueStats: (filters) => real.getQueueStats(filters),
-    // GET /predictions/{m}/{p}/{s}/activity (§1.13) — backend đang code song song.
     getStudentActivity: (ref) => real.getStudentActivity(ref),
-    // Advisor Copilot Chatbot Endpoints (/briefs/chat/...)
     getQuickPrompts: () =>
       real.getQuickPrompts().catch((err) => {
-        console.warn('[API Client] real.getQuickPrompts failed, falling back to mock:', err);
+        if (isAuthError(err)) {
+          throw err;
+        }
         return mock.getQuickPrompts();
       }),
     createOrResumeChatSession: (params) =>
-      real
-        .createOrResumeChatSession(params)
-        .catch((err) => {
-          console.warn('[API Client] real.createOrResumeChatSession failed, falling back to mock:', err);
-          return mock.createOrResumeChatSession(params);
-        }),
+      real.createOrResumeChatSession(params).catch((err) => {
+        if (isAuthError(err)) {
+          throw err;
+        }
+        return mock.createOrResumeChatSession(params);
+      }),
     getChatSession: (id) =>
       real.getChatSession(id).catch((err) => {
-        console.warn('[API Client] real.getChatSession failed, falling back to mock:', err);
+        if (isAuthError(err)) {
+          throw err;
+        }
         return mock.getChatSession(id);
       }),
     listChatMessages: (id, l, o) =>
       real.listChatMessages(id, l, o).catch((err) => {
-        console.warn('[API Client] real.listChatMessages failed, falling back to mock:', err);
+        if (isAuthError(err)) {
+          throw err;
+        }
         return mock.listChatMessages(id, l, o);
       }),
     sendChatMessage: (id, c) =>
       real.sendChatMessage(id, c).catch((err) => {
-        console.warn('[API Client] real.sendChatMessage failed, falling back to mock:', err);
+        if (isAuthError(err)) {
+          throw err;
+        }
         return mock.sendChatMessage(id, c);
       }),
     finalizeChatToBrief: (id, p) =>
       real.finalizeChatToBrief(id, p).catch((err) => {
-        console.warn('[API Client] real.finalizeChatToBrief failed, falling back to mock:', err);
+        if (isAuthError(err)) {
+          throw err;
+        }
         return mock.finalizeChatToBrief(id, p);
       }),
-
-    // Mock — chờ backend M6 (auth).
-    login: (credentials) => mock.login(credentials),
   };
-  return hybrid;
 }
 
 /** Shared application-wide API client. */

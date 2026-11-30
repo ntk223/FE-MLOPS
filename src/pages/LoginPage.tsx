@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { ApiError } from '../contracts/api';
 import { Button, TextField } from '../components/ui';
-import { readSession } from '../utils/session';
+import { consumeAuthNotice, readSession } from '../utils/session';
 import styles from './LoginPage.module.css';
 
 export interface LoginPageProps {
@@ -27,6 +27,30 @@ function isApiErrorLike(value: unknown): value is SubmitError {
   return typeof (value as Record<string, unknown>).code === 'string';
 }
 
+function readLocationMessage(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null) {
+    return null;
+  }
+  const msg = (state as Record<string, unknown>)['message'];
+  return typeof msg === 'string' && msg.trim().length > 0 ? msg : null;
+}
+
+function mapLoginError(error: unknown): string {
+  if (!isApiErrorLike(error)) {
+    return 'Không thể đăng nhập. Vui lòng thử lại.';
+  }
+  if (error.code === 'INVALID_CREDENTIALS') {
+    return 'Email hoặc mật khẩu không đúng.';
+  }
+  if (error.code === 'TOO_MANY_ATTEMPTS') {
+    return 'Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau.';
+  }
+  if (error.code === 'NETWORK_ERROR') {
+    return 'Không kết nối được máy chủ xác thực. Vui lòng kiểm tra kết nối và thử lại.';
+  }
+  return 'Không thể đăng nhập. Vui lòng thử lại.';
+}
+
 const DEMO_ACCOUNTS = [
   { role: 'Cố vấn', email: 'advisor@learnguard.vn', password: 'advisor123' },
   { role: 'Quản trị', email: 'admin@learnguard.vn', password: 'admin123' },
@@ -34,13 +58,16 @@ const DEMO_ACCOUNTS = [
 
 export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(
+    () => consumeAuthNotice() ?? readLocationMessage(location.state),
+  );
   const [submitting, setSubmitting] = useState(false);
 
-  const useMock = import.meta.env.VITE_USE_MOCK !== 'false';
+  const useMockAuth = import.meta.env.VITE_USE_MOCK_AUTH === 'true';
 
   function validate(): FormErrors {
     const errors: FormErrors = {};
@@ -79,11 +106,7 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
         navigate(session?.role === 'admin' ? '/overview' : '/', { replace: true });
       })
       .catch((error: unknown) => {
-        setSubmitError(
-          isApiErrorLike(error) && error.code === 'INVALID_CREDENTIALS'
-            ? 'Email hoặc mật khẩu không đúng.'
-            : 'Không thể đăng nhập. Vui lòng thử lại.',
-        );
+        setSubmitError(mapLoginError(error));
       })
       .finally(() => {
         setSubmitting(false);
@@ -167,7 +190,7 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
           </div>
         </form>
 
-        {useMock ? (
+        {useMockAuth ? (
           <aside className={styles.demoBox}>
             <p className={styles.demoTitle}>
               <svg

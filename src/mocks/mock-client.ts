@@ -15,6 +15,7 @@ import type {
   StudentPrediction,
 } from '../contracts/api';
 import type {
+  AuthUser,
   ILearnGuardApiClient,
   AuditLogListResult,
   AuditLogQuery,
@@ -238,6 +239,38 @@ export class MockApiClient implements ILearnGuardApiClient {
       role: matched.role,
       displayName: matched.displayName,
     };
+  }
+
+  async getMe(): Promise<AuthUser> {
+    await this.delay();
+    const raw =
+      typeof sessionStorage !== 'undefined'
+        ? sessionStorage.getItem('learnguard_session')
+        : null;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<AdvisorSession>;
+        if (parsed.role === 'admin') {
+          return {
+            userId: 2,
+            email: 'admin@learnguard.vn',
+            role: 'admin',
+            displayName: parsed.displayName ?? 'Trần Quản Trị',
+          };
+        }
+        if (parsed.role === 'advisor') {
+          return {
+            userId: 1,
+            email: 'advisor@learnguard.vn',
+            role: 'advisor',
+            displayName: parsed.displayName ?? 'Nguyễn Văn Cố Vấn',
+          };
+        }
+      } catch {
+        // Fall through to AUTH_REQUIRED below.
+      }
+    }
+    throw this.error('AUTH_REQUIRED', 'Authentication required.');
   }
 
   async listPredictions(filters: StudentFilters): Promise<PredictionPage> {
