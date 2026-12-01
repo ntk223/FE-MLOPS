@@ -18,11 +18,42 @@ import type {
   ReviewReason,
   StudentFilters,
   StudentPrediction,
+  UserRole,
 } from '../contracts/api';
+import {
+  clearSession,
+  readSession,
+  saveAuthNotice,
+} from '../utils/session';
 
 export interface LoginCredentials {
   email: string;
   password: string;
+}
+
+/** Authenticated principal returned by GET /auth/me. */
+export interface AuthUser {
+  userId: number;
+  email: string;
+  role: UserRole;
+  displayName: string;
+}
+
+export interface LearnGuardApiClientOptions {
+  /** Supplies the current Bearer token; defaults to reading sessionStorage. */
+  getAccessToken?: () => string | null;
+  /** Called on 401 responses from authenticated routes; defaults to clearing session and redirecting to /login. */
+  onUnauthorized?: (error: ApiErrorLike) => void;
+}
+
+export function formatUnauthorizedMessage(code: string): string {
+  if (code === 'TOKEN_EXPIRED') {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  if (code === 'TOKEN_INVALID') {
+    return 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.';
+  }
+  return 'Vui lòng đăng nhập để tiếp tục.';
 }
 
 /**
@@ -304,11 +335,12 @@ export interface StudentActivity {
 
 /**
  * Contract shared by the real client and the mock client
- * (docs/API_CONTRACT.md v1.1). Auth vẫn chỉ có ở mock cho đến khi backend
- * ships M6; briefs đã chạy real API (M8).
+ * (docs/API_CONTRACT.md). Auth (POST /auth/login, GET /auth/me, JWT Bearer)
+ * and briefs run against the real backend.
  */
 export interface ILearnGuardApiClient {
   login(credentials: LoginCredentials): Promise<AdvisorSession>;
+  getMe(): Promise<AuthUser>;
   listPredictions(filters: StudentFilters): Promise<PredictionPage>;
   getQueueStats(filters: StudentFilters): Promise<QueueStats>;
   getPrediction(ref: PredictionRef): Promise<StudentPrediction>;
@@ -1209,15 +1241,106 @@ function toPrediction(raw: RawPrediction): StudentPrediction {
   };
 }
 
+interface RawLoginResponse {
+  access_token?: unknown;
+  token_type?: unknown;
+  expires_in?: unknown;
+  role?: unknown;
+  display_name?: unknown;
+}
+
+interface RawAuthMeResponse {
+  user_id?: unknown;
+  email?: unknown;
+  role?: unknown;
+  display_name?: unknown;
+}
+
+function parseUserRole(raw: unknown): UserRole | null {
+  return raw === 'advisor' || raw === 'admin' ? raw : null;
+}
+
+let redirectingToLogin = false;
+
+function defaultOnUnauthorized(error: ApiErrorLike): void {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
+  clearSession();
+  saveAuthNotice(formatUnauthorizedMessage(error.code));
+  if (
+    typeof window !== 'undefined' &&
+    window.location &&
+    window.location.pathname !== '/login'
+  ) {
+    window.location.assign('/login');
+  }
+}
+
 export class LearnGuardApiClient implements ILearnGuardApiClient {
+  private readonly getAccessToken: () => string | null;
+  private readonly onUnauthorized: (error: ApiErrorLike) => void;
+
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
-  ) {}
+    options?: LearnGuardApiClientOptions,
+  ) {
+    this.getAccessToken =
+      options?.getAccessToken ?? (() => readSession()?.accessToken ?? null);
+    this.onUnauthorized = options?.onUnauthorized ?? defaultOnUnauthorized;
+  }
 
-  async login(_credentials: LoginCredentials): Promise<AdvisorSession> {
-    // Backend M6 auth chưa triển khai — docs/API_CONTRACT.md §2.
-    throw new BackendNotImplementedError('auth/login');
+  async login(credentials: LoginCredentials): Promise<AdvisorSession> {
+    const raw = await this.request<RawLoginResponse>('/auth/login', {
+      method: 'POST',
+      body: {
+        email: credentials.email,
+        password: credentials.password,
+      },
+      skipAuth: true,
+    });
+    const role = parseUserRole(raw.role);
+    if (
+      typeof raw.access_token !== 'string' ||
+      raw.access_token.length === 0 ||
+      role === null ||
+      typeof raw.expires_in !== 'number' || !Number.isFinite(raw.expires_in) || raw.expires_in <= 0 ||
+      typeof raw.display_name !== 'string'
+    ) {
+      throw this.toApiError(500, {
+        code: 'INVALID_AUTH_RESPONSE',
+        message: 'Phản hồi đăng nhập từ máy chủ không hợp lệ.',
+      });
+    }
+    return {
+      accessToken: raw.access_token,
+      expiresAt: Date.now() + raw.expires_in * 1000,
+      role,
+      displayName: raw.display_name,
+    };
+  }
+
+  async getMe(): Promise<AuthUser> {
+    const raw = await this.request<RawAuthMeResponse>('/auth/me');
+    const role = parseUserRole(raw.role);
+    if (
+      typeof raw.user_id !== 'number' ||
+      !Number.isFinite(raw.user_id) ||
+      typeof raw.email !== 'string' ||
+      role === null ||
+      typeof raw.display_name !== 'string'
+    ) {
+      throw this.toApiError(500, {
+        code: 'INVALID_AUTH_RESPONSE',
+        message: 'Phản hồi thông tin tài khoản không hợp lệ.',
+      });
+    }
+    return {
+      userId: raw.user_id,
+      email: raw.email,
+      role,
+      displayName: raw.display_name,
+    };
   }
 
   async listPredictions(filters: StudentFilters): Promise<PredictionPage> {
@@ -1527,19 +1650,26 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
 
   private async request<T>(
     path: string,
-    init?: { method?: 'POST' | 'PUT'; body?: unknown },
+    init?: { method?: 'POST' | 'PUT'; body?: unknown; skipAuth?: boolean },
   ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (init?.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (!init?.skipAuth) {
+      const token = this.getAccessToken();
+      if (token !== null && token.length > 0) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    }
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
         method: init?.method ?? 'GET',
         signal: controller.signal,
-        headers:
-          init?.body !== undefined
-            ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-            : { Accept: 'application/json' },
+        headers,
         body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       });
     } catch (cause) {
@@ -1549,24 +1679,46 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       clearTimeout(timer);
     }
     if (!response.ok) {
-      throw this.toApiError(response.status, await this.readDetail(response));
+      const error = this.toApiError(
+        response.status,
+        await this.readErrorPayload(response),
+      );
+      if (response.status === 401 && !init?.skipAuth) {
+        this.onUnauthorized(error);
+      }
+      throw error;
     }
     return (await response.json()) as T;
   }
 
-  private async readDetail(response: Response): Promise<string> {
+  private async readErrorPayload(
+    response: Response,
+  ): Promise<{ code?: string; message: string }> {
     try {
       const body: unknown = await response.json();
-      if (
-        typeof body === 'object' &&
-        body !== null &&
-        typeof (body as Record<string, unknown>)['detail'] === 'string'
-      ) {
-        return (body as Record<string, unknown>)['detail'] as string;
+      if (typeof body === 'object' && body !== null) {
+        const detail = (body as Record<string, unknown>)['detail'];
+        if (typeof detail === 'string') {
+          return { message: detail };
+        }
+        if (typeof detail === 'object' && detail !== null && !Array.isArray(detail)) {
+          const detailRecord = detail as Record<string, unknown>;
+          const code =
+            typeof detailRecord['code'] === 'string' &&
+            detailRecord['code'].length > 0
+              ? detailRecord['code']
+              : undefined;
+          const message =
+            typeof detailRecord['message'] === 'string' &&
+            detailRecord['message'].length > 0
+              ? detailRecord['message']
+              : response.statusText || 'Yêu cầu thất bại.';
+          return { code, message };
+        }
       }
-      return JSON.stringify(body);
+      return { message: JSON.stringify(body) };
     } catch {
-      return response.statusText;
+      return { message: response.statusText || 'Yêu cầu thất bại.' };
     }
   }
 
@@ -1579,12 +1731,24 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
         requestId: undefined,
       };
     }
+    if (
+      typeof cause === 'object' &&
+      cause !== null &&
+      typeof (cause as Record<string, unknown>)['message'] === 'string'
+    ) {
+      const record = cause as { code?: unknown; message: string };
+      const code =
+        typeof record.code === 'string' && record.code.length > 0
+          ? record.code
+          : `HTTP_${status}`;
+      return { code, message: record.message };
+    }
     const detail = typeof cause === 'string' ? cause : 'Yêu cầu thất bại.';
     return { code: `HTTP_${status}`, message: detail };
   }
 }
 
-interface ApiErrorLike {
+export interface ApiErrorLike {
   code: string;
   message: string;
   requestId?: string;

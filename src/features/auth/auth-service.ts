@@ -16,6 +16,20 @@ export class AuthService {
     });
   }
 
+  async restoreSession(): Promise<void> {
+    const session = readSession();
+    if (!session) return;
+    try {
+      const user = await this.api.getMe();
+      if (readSession()?.accessToken === session.accessToken) {
+        saveSession({ ...session, role: user.role, displayName: user.displayName });
+      }
+    } catch (error) {
+      clearSession();
+      throw error;
+    }
+  }
+
   logout(): void {
     clearSession();
   }

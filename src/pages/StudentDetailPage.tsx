@@ -140,7 +140,7 @@ const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
 };
 
 /** Chỉ true ở mock mode — dùng để hiện/ẩn ghi chú "Chế độ demo". */
-const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK !== 'false';
+const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK === 'true';
 
 /**
  * List editor cho supportSuggestions/limitations ở chế độ edit brief:
