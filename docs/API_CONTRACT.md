@@ -21,6 +21,12 @@
 
 `database` ∈ `reachable` | `unreachable` | `not_configured`.
 
+### Authentication
+
+`POST /auth/login` accepts `{ "email": string, "password": string }` and returns `access_token`, `token_type`, `expires_in` (seconds), `role` and `display_name`. The client stores the token and calculated expiry in sessionStorage, rejects expired sessions, and sends the token as `Authorization: Bearer <token>` on authenticated calls. On startup, `GET /auth/me` returns `user_id`, `email`, `role` and `display_name`; its role replaces the stored role before protected routes render. Logout clears the session. Authenticated 401 responses clear the session and redirect to login; login failures, 403 and 429 are displayed as errors.
+
+UI role gating is for navigation only. The backend must enforce authentication and authorization on every protected endpoint. `VITE_USE_MOCK` and `VITE_USE_MOCK_AUTH` default to false and are enabled only by the exact string `true`. Real data requests never fall back to mock data. Mock authentication is independently opt-in and may be used when the backend is unreachable.
+
 ### 1.2 `GET /predictions` — danh sách ưu tiên advisor
 
 Query params:
@@ -354,7 +360,7 @@ Trang Hồ sơ sinh viên (`StudentDetailPage`) đọc endpoint này cho card "H
 
 | Tính năng | Backend | Quy ước frontend đến khi backend sẵn sàng |
 |---|---|---|
-| **Auth** (POST /auth/login, JWT, RBAC) | ❌ TODO M6 | `LearnGuardApiClient.login()` ném `BACKEND_NOT_IMPLEMENTED`; UI dùng mock login (`VITE_USE_MOCK`), session client-side. **Không gửi credential thật đi đâu cả.** |
+| **Auth** (POST /auth/login, JWT, RBAC) | ✅ Implemented | See Authentication above. |
 | **Briefs** (generate/read/decide, M8) | ✅ Đã có (§1.7–§1.9) | Real mode: `generateBrief`/`saveBriefDecision` gọi thẳng `/briefs/*`; `fallback_review`/`unavailable` hiển thị nhãn "Brief dự phòng — LLM không khả dụng". Mock mode (demo) giữ mock briefs. |
 | **Brief edit** (PUT /briefs/{brief_id}, §1.10) | ✅ Đã có (§1.10) | Real mode: `editBrief` gọi thẳng `PUT /briefs/{id}` (edit không đổi version/status; `edited_at` reset về null khi regenerate). Mock mode giữ hành vi demo tương ứng. |
 | **Evaluations** (scorecard 3 gates, §1.11) | ✅ Đã có (§1.11) | Real mode: `listEvaluations`/`getEvaluation` gọi thẳng `/evaluations*`. Mock mode: 2 runs demo cứng (1 pass trọn, 1 có warn + fail) với nội dung tiếng Việt. |
@@ -371,7 +377,7 @@ Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` the
 | Tính năng (TODO.md) | Trạng thái sau bản này |
 |---|---|
 | API client: base URL, typed error, timeout | ✅ real client (timeout 15s, AbortController) |
-| Login/session expiry/logout | 🟡 mock — chờ backend M6 |
+| Login/session expiry/logout | ✅ JWT session with server role refresh |
 | Priority queue, filters, pagination | ✅ real API (sort mặc định `risk_score` DESC do backend) |
 | Student profile: disclaimer, signal attribution, uncertainty | ✅ real API |
 | Brief generate/read/edit/accept/reject | ✅ real API M8 (generate + decide + GET read + edit `PUT /briefs/{id}` §1.10) |

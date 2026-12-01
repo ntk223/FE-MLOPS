@@ -1260,7 +1260,11 @@ function parseUserRole(raw: unknown): UserRole | null {
   return raw === 'advisor' || raw === 'admin' ? raw : null;
 }
 
+let redirectingToLogin = false;
+
 function defaultOnUnauthorized(error: ApiErrorLike): void {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
   clearSession();
   saveAuthNotice(formatUnauthorizedMessage(error.code));
   if (
@@ -1300,6 +1304,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       typeof raw.access_token !== 'string' ||
       raw.access_token.length === 0 ||
       role === null ||
+      typeof raw.expires_in !== 'number' || !Number.isFinite(raw.expires_in) || raw.expires_in <= 0 ||
       typeof raw.display_name !== 'string'
     ) {
       throw this.toApiError(500, {
@@ -1309,6 +1314,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     }
     return {
       accessToken: raw.access_token,
+      expiresAt: Date.now() + raw.expires_in * 1000,
       role,
       displayName: raw.display_name,
     };

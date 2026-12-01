@@ -5,6 +5,7 @@ import {
 } from '../src/api/client';
 import { createApiClient } from '../src/api';
 import { AuthService } from '../src/features/auth/auth-service';
+import { mapLoginError } from '../src/features/auth/login-error';
 import {
   clearSession,
   consumeAuthNotice,
@@ -74,6 +75,29 @@ export async function runAuthTests(): Promise<void> {
     writable: true,
   });
 
+  // Regression: real mode must surface chat errors and must be the default.
+  for (const status of [429, 500]) {
+    await withMockFetch(async () => jsonResponse(status, { detail: { code: `HTTP_${status}`, message: 'failure' } }), async () => {
+      const client = createApiClient({ backendUrl: 'http://api.test' });
+      await assert.rejects(client.getQuickPrompts(), (error: { code: string }) => error.code === `HTTP_${status}`);
+    });
+  }
+  saveSession({ accessToken: 'expired', role: 'admin', displayName: 'Old', expiresAt: Date.now() - 1 });
+  assert.strictEqual(readSession(), null, 'Expired sessions must be rejected');
+  sessionStore.clear();
+
+  assert.match(mapLoginError({ code: 'FORBIDDEN' }), /không có quyền/i);
+  await withMockFetch(async (url) => {
+    assert.ok(url.endsWith('/auth/me'));
+    return jsonResponse(200, { user_id: 1, email: 'a@example.com', role: 'advisor', display_name: 'Server' });
+  }, async () => {
+    saveSession({ accessToken: 'valid', role: 'admin', displayName: 'Stored', expiresAt: Date.now() + 60000 });
+    await new AuthService(createApiClient({ useMock: false, backendUrl: 'http://api.test' })).restoreSession();
+    assert.strictEqual(readSession()?.role, 'advisor');
+    assert.strictEqual(readSession()?.displayName, 'Server');
+  });
+  sessionStore.clear();
+
   // 1. Real login 200 OK maps to AdvisorSession and sends no Bearer header
   console.log('[Auth 1] POST /auth/login maps 200 response to AdvisorSession');
   await withMockFetch(
@@ -107,9 +131,11 @@ export async function runAuthTests(): Promise<void> {
       });
       assert.deepStrictEqual(session, {
         accessToken: 'jwt-advisor-token',
+        expiresAt: session.expiresAt,
         role: 'advisor',
         displayName: 'Advisor Real',
       });
+      assert.ok(session.expiresAt > Date.now() + 28700000);
       assert.strictEqual(unauthorizedCalled, false);
     },
   );
@@ -195,6 +221,7 @@ export async function runAuthTests(): Promise<void> {
     async () => {
       saveSession({
         accessToken: 'jwt-admin-token',
+        expiresAt: Date.now() + 3600000,
         role: 'admin',
         displayName: 'Admin User',
       });
@@ -225,6 +252,7 @@ export async function runAuthTests(): Promise<void> {
     async () => {
       saveSession({
         accessToken: 'expired-jwt',
+        expiresAt: Date.now() + 3600000,
         role: 'advisor',
         displayName: 'Advisor User',
       });
@@ -262,6 +290,7 @@ export async function runAuthTests(): Promise<void> {
     async () => {
       saveSession({
         accessToken: 'advisor-jwt',
+        expiresAt: Date.now() + 3600000,
         role: 'advisor',
         displayName: 'Advisor User',
       });

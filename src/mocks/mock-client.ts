@@ -211,6 +211,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       {
         email: 'advisor@learnguard.vn',
         password: 'advisor123',
+        expiresAt: Date.now() + 28800000,
         accessToken: 'mock-token-advisor',
         role: 'advisor',
         displayName: 'Nguyễn Văn Cố Vấn',
@@ -218,6 +219,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       {
         email: 'admin@learnguard.vn',
         password: 'admin123',
+        expiresAt: Date.now() + 28800000,
         accessToken: 'mock-token-admin',
         role: 'admin',
         displayName: 'Trần Quản Trị',
@@ -236,6 +238,7 @@ export class MockApiClient implements ILearnGuardApiClient {
 
     return {
       accessToken: matched.accessToken,
+      expiresAt: matched.expiresAt,
       role: matched.role,
       displayName: matched.displayName,
     };

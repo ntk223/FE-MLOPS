@@ -23,6 +23,7 @@ export type PredictionOrderBy = 'risk_score' | 'uncertainty' | 'scored_at';
 
 export interface AdvisorSession {
   accessToken: string;
+  expiresAt: number;
   role: UserRole;
   displayName: string;
 }
