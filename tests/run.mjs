@@ -2,6 +2,8 @@ import { build } from 'vite';
 import { resolve } from 'path';
 
 const SUITES = [
+  { entry: 'tests/test-advisor-copy.ts', outFile: 'test-advisor-copy' },
+  { entry: 'tests/test-copy-forbidden.ts', outFile: 'test-copy-forbidden' },
   { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
   { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
   { entry: 'tests/test-prediction-display.ts', outFile: 'test-prediction-display' },
@@ -23,6 +25,8 @@ async function main() {
     });
 
     const mod = await import(`./dist/${suite.outFile}.js`);
+    if (typeof mod.runAdvisorCopyTests === 'function') mod.runAdvisorCopyTests();
+    if (typeof mod.runCopyForbiddenTests === 'function') mod.runCopyForbiddenTests();
     if (typeof mod.runPredictionDisplayTests === 'function') {
       mod.runPredictionDisplayTests();
     }
