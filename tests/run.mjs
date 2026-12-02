@@ -4,6 +4,7 @@ import { resolve } from 'path';
 const SUITES = [
   { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
   { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
+  { entry: 'tests/test-prediction-display.ts', outFile: 'test-prediction-display' },
 ];
 
 async function main() {
@@ -22,6 +23,9 @@ async function main() {
     });
 
     const mod = await import(`./dist/${suite.outFile}.js`);
+    if (typeof mod.runPredictionDisplayTests === 'function') {
+      mod.runPredictionDisplayTests();
+    }
     if (typeof mod.runAuthTests === 'function') {
       await mod.runAuthTests();
     }

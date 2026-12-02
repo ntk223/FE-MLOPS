@@ -8,6 +8,7 @@ export interface RiskBarProps {
   threshold: number | null;
   /** Model uncertainty in [0, 1], displayed as a secondary label. */
   uncertainty: number | null;
+  scoreLabel?: string;
 }
 
 /**
@@ -48,6 +49,7 @@ export function RiskBar({
   riskScore,
   threshold,
   uncertainty,
+  scoreLabel = 'Điểm',
 }: RiskBarProps): ReactElement {
   if (riskScore === null) {
     return (
@@ -79,7 +81,7 @@ export function RiskBar({
         ) : null}
       </div>
       <div className={styles.riskBarLabels}>
-        <span className={styles.riskBarScore}>Điểm {formatPercent(riskScore)}</span>
+        <span className={styles.riskBarScore}>{scoreLabel} {formatPercent(riskScore)}</span>
         {uncertainty !== null ? (
           <span className={styles.riskBarUncertainty}>
             Không chắc {formatPercent(uncertainty)}

@@ -20,6 +20,7 @@ import {
 } from '../components/ui';
 import { AdvisorChatDrawer } from '../components/chat';
 import { FEATURE_LABELS, featureLabel, signalLabel } from '../features/advisor/feature-labels';
+import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './StudentDetailPage.module.css';
 
 const advisorService = new AdvisorService(apiClient);
@@ -580,6 +581,8 @@ export function StudentDetailPage(): ReactElement {
     );
   }
 
+  const display = predictionDisplay(prediction.status, prediction.predictedLabel);
+
   return (
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
@@ -627,25 +630,24 @@ export function StudentDetailPage(): ReactElement {
           <div>
             <dt>Điểm nguy cơ</dt>
             <dd>
-              <RiskBar
-                riskScore={prediction.riskScore}
-                threshold={prediction.threshold}
-                uncertainty={prediction.uncertainty}
-              />
+              {display.showScore ? (
+                <RiskBar
+                  riskScore={prediction.riskScore}
+                  threshold={prediction.threshold}
+                  uncertainty={prediction.uncertainty}
+                  scoreLabel={display.scoreLabel}
+                />
+              ) : <>— <span className={styles.muted}>{display.note}</span></>}
             </dd>
           </div>
           <div>
             <dt>Độ không chắc chắn</dt>
-            <dd>{formatPercent(prediction.uncertainty)}</dd>
+            <dd>{display.showUncertainty ? formatPercent(prediction.uncertainty) : '—'}</dd>
           </div>
           <div>
             <dt>Nhãn dự đoán</dt>
             <dd>
-              {prediction.predictedLabel === null
-                ? '— (chưa gán nhãn)'
-                : prediction.predictedLabel === 1
-                  ? 'Nguy cơ (1)'
-                  : 'Bình thường (0)'}
+              {display.label}
             </dd>
           </div>
           <div>
