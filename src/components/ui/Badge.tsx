@@ -58,8 +58,9 @@ const reasonSuffix: Record<string, string> = {
 };
 
 export function StatusBadge({ status, reason }: StatusBadgeProps): ReactElement {
+  // The reason is shown only when it adds information (not "Thiếu dữ liệu · thiếu dữ liệu").
   const label =
-    reason !== null && reason !== undefined && reasonSuffix[reason] !== undefined
+    reason !== null && reason !== undefined && reason !== status && reasonSuffix[reason] !== undefined
       ? `${statusLabel[status]} ${reasonSuffix[reason]}`
       : statusLabel[status];
   return <Badge color={statusColor[status]}>{label}</Badge>;

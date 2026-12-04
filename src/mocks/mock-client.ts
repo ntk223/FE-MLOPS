@@ -426,6 +426,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       studentKey: ref.studentKey,
       version,
       status: 'generated',
+      provisional: student.status === 'manual_review',
       summary:
         'Bản tóm tắt gợi ý dựa trên các tín hiệu tương quan gần nhất của sinh viên trong học phần. (Dữ liệu minh họa, không gọi LLM thật.)',
       reasons: student.topSignals.slice(0, 3).map((signal) => ({
