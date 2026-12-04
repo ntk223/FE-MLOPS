@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactElement } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -21,6 +22,7 @@ import type { UserRole } from './contracts/api';
 import { clearSession, readSession } from './utils/session';
 
 const authService = new AuthService(apiClient);
+let startup: Promise<void> | undefined;
 
 /** Trang chủ mặc định theo vai — dùng cho nút "Về trang chủ" và redirect. */
 function roleHome(role: UserRole): string {
@@ -130,6 +132,12 @@ function OverviewRoute(): ReactElement {
 }
 
 export function App(): ReactElement {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    startup ??= authService.restoreSession().catch(() => undefined);
+    void startup.then(() => setReady(true));
+  }, []);
+  if (!ready) return <p>Đang xác thực phiên đăng nhập…</p>;
   return (
     <BrowserRouter>
       <Routes>

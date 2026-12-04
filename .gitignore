@@ -7,3 +7,4 @@ coverage/
 .opencode
 .v-skills
 v-agent-debug.log
+tests/dist/

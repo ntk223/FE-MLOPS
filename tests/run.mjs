@@ -1,17 +1,31 @@
 import { build } from 'vite';
 import { resolve } from 'path';
 
+const SUITES = [
+  { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
+  { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
+  { entry: 'tests/test-real-client.ts', outFile: 'test-real-client' },
+];
+
 async function main() {
-  for (const name of ['test-chat', 'test-real-client']) {
+  for (const suite of SUITES) {
     await build({
       build: {
         ssr: true,
-        lib: { entry: resolve(process.cwd(), `tests/${name}.ts`), formats: ['es'] },
-        target: 'esnext', emptyOutDir: false,
+        target: 'esnext',
+        lib: {
+          entry: resolve(process.cwd(), suite.entry),
+          formats: ['es'],
+          fileName: () => `${suite.outFile}.js`,
+        },
+        emptyOutDir: false,
         outDir: resolve(process.cwd(), 'tests/dist'),
       },
     });
-    await import(`./dist/${name}.js`);
+
+    const mod = await import(`./dist/${suite.outFile}.js`);
+    if (typeof mod.runAuthTests === 'function') await mod.runAuthTests();
+    if (typeof mod.runChatTests === 'function') await mod.runChatTests();
   }
 }
 

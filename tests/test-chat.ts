@@ -3,7 +3,7 @@ import { MockApiClient } from '../src/mocks/mock-client';
 import { ChatService } from '../src/features/chat/chat-service';
 import type { PredictionRef } from '../src/contracts/api';
 
-async function runTests() {
+export async function runChatTests() {
   console.log('=== RUNNING ADVISOR CHATBOT UNIT & INTEGRATION TESTS ===\n');
 
   const mockApi = new MockApiClient();
@@ -132,8 +132,3 @@ async function runTests() {
   console.log('🎉 TOÀN BỘ 12/12 TEST CASES CHATBOT ĐÃ VƯỢT QUA XUẤT SẮC!');
   console.log('======================================================\n');
 }
-
-runTests().catch((err) => {
-  console.error('TEST FAILED:', err);
-  process.exit(1);
-});

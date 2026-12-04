@@ -14,7 +14,7 @@ try {
   const calls: Array<{url: string; init?: RequestInit}> = [];
   globalThis.fetch = async (url, init) => {
     calls.push({url: String(url), init});
-    return new Response(JSON.stringify({access_token: 'signed-token', role: 'advisor', display_name: 'Advisor', expires_in: 60}));
+    return new Response(JSON.stringify({access_token: 'signed-token', token_type: 'bearer', role: 'advisor', display_name: 'Advisor', expires_in: 60}));
   };
   const client = new LearnGuardApiClient('https://api.example.test');
   saveSession(await client.login({email: 'advisor@example.test', password: 'test-password'}));
