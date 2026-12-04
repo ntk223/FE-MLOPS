@@ -38,19 +38,6 @@
 }
 
 /* Small gradient logo mark (inline-SVG mask square) before the wordmark. */
-.logoMark {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 6px;
-  background: var(--accent-gradient);
-  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2.6l2.6 5.9 6.4.6-4.8 4.3 1.4 6.3-5.6-3.3-5.6 3.3 1.4-6.3L3 9.1l6.4-.6L12 2.6z' fill='%23000'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2.6l2.6 5.9 6.4.6-4.8 4.3 1.4 6.3-5.6-3.3-5.6 3.3 1.4-6.3L3 9.1l6.4-.6L12 2.6z' fill='%23000'/%3E%3C/svg%3E");
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-}
 
 .logoAccent {
   background: var(--accent-gradient);
@@ -104,18 +91,6 @@
 .navLinkActive:hover {
   background-color: var(--color-primary-soft-alpha);
   color: var(--color-primary);
-}
-
-.navItemDisabled {
-  display: flex;
-  align-items: center;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  color: var(--color-text-disabled);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  cursor: not-allowed;
-  white-space: nowrap;
 }
 
 /* ---- Sidebar footer: identity + logout ---- */
@@ -192,4 +167,74 @@
   .content {
     padding: var(--space-4);
   }
+}
+
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 16px;
+  z-index: 2000;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: white;
+  transform: translateY(-160%);
+}
+.skipLink:focus { transform: translateY(0); }
+
+@media (max-width: 900px) {
+  .sidebar { gap: 12px; padding: 16px; }
+  .nav {
+    flex: 0 0 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .navLink { flex: none; min-height: 44px; }
+  .sidebarFooter { min-width: 0; }
+  .userInfo { flex-wrap: wrap; gap: 4px; }
+  .userName { max-width: 150px; }
+}
+@media (max-width: 480px) {
+  .sidebar { gap: 12px 8px; }
+  .logo { font-size: 15px; padding: 0; }
+  .sidebarFooter { flex: 0 0 100%; order: 4; justify-content: space-between; margin-left: 0; }
+  .userInfo { flex-wrap: nowrap; }
+  .userName { max-width: 180px; }
+  .content { padding: 20px 12px 32px; }
+}
+
+/* Academic workspace: book identity, quiet surfaces and readable navigation. */
+.sidebar { background: #fffef9; border-color: var(--color-border); gap: 28px; }
+.logo { gap: 10px; padding: 0 6px; }
+.academicMark { width: 42px; height: 42px; color: var(--color-primary); flex: none; }
+.brandText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wordmark { font-size: 19px; font-weight: 700; letter-spacing: -.6px; }
+.logoAccent { color: var(--color-primary); background: none; }
+.brandSubtitle { font-size: 10px; font-weight: 400; color: var(--color-text-muted); letter-spacing: 0; }
+.nav { gap: 7px; }
+.navLink { gap: 12px; min-height: 46px; font-size: 14px; }
+.navLink svg { flex: none; }
+.navLinkActive { background: var(--color-primary-soft); color: var(--color-primary-hover); box-shadow: inset 3px 0 0 var(--color-primary); }
+.navLink:hover { background: var(--color-bg-muted); }
+.sidebarNote { padding: 14px 12px; border-left: 2px solid #d5b374; color: var(--color-text-muted); font-family: var(--font-heading); font-size: 14px; line-height: 1.6; background: #f8f7ef; }
+.workspaceBar { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 24px; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); font-size: 11px; }
+.workspaceBar > span:first-child { color: var(--color-primary); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; }
+@media (max-width: 900px) {
+  .sidebar { gap: 12px; }
+  .sidebarNote { display: none; }
+  .nav { gap: 6px; }
+  .brandSubtitle { display: none; }
+  .academicMark { width: 34px; height: 34px; }
+  .logo { padding: 0; }
+  .workspaceBar { margin-bottom: 20px; }
+}
+@media (max-width: 600px) {
+  .workspaceBar > span:last-child { display: none; }
+  .workspaceBar { margin-bottom: 18px; }
+  .navLink { padding: 10px 12px; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .workspaceBar { padding-bottom: 10px; margin-bottom: 12px; }
 }

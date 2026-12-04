@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type {
   ApiError,
   PredictionPage,
+  PredictionOrderBy,
   PredictionStatus,
   StudentFilters,
   StudentPrediction,
@@ -40,12 +41,14 @@ interface QueueFilters {
   moduleCode: string;
   presentationCode: string;
   riskState: string;
+  sortBy: PredictionOrderBy;
 }
 
 const DEFAULT_FILTERS: QueueFilters = {
   moduleCode: '',
   presentationCode: '',
   riskState: '',
+  sortBy: 'risk_score',
 };
 
 const MODULE_OPTIONS: SelectOption[] = [
@@ -55,13 +58,22 @@ const MODULE_OPTIONS: SelectOption[] = [
   { value: 'CCC', label: 'CCC' },
   { value: 'DDD', label: 'DDD' },
   { value: 'EEE', label: 'EEE' },
+  { value: 'FFF', label: 'FFF' },
+  { value: 'GGG', label: 'GGG' },
 ];
 
 const PRESENTATION_OPTIONS: SelectOption[] = [
   { value: '', label: 'Tất cả' },
+  { value: '2013B', label: '2013B' },
   { value: '2013J', label: '2013J' },
   { value: '2014B', label: '2014B' },
-  { value: '2013B', label: '2013B' },
+  { value: '2014J', label: '2014J' },
+];
+
+const SORT_OPTIONS: SelectOption[] = [
+  { value: 'risk_score', label: 'Điểm nguy cơ cao nhất' },
+  { value: 'uncertainty', label: 'Độ không chắc chắn cao nhất' },
+  { value: 'scored_at', label: 'Chấm điểm gần nhất' },
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
@@ -123,13 +135,6 @@ function toApiError(error: unknown): ApiError {
   };
 }
 
-function formatPercent(value: number | null): string {
-  if (value === null) {
-    return '—';
-  }
-  return `${Math.round(value * 100)}%`;
-}
-
 /** Stable unique key of a prediction row (same as DataTable getRowKey). */
 function rowKey(row: StudentPrediction): string {
   return `${row.codeModule}-${row.codePresentation}-${row.studentKey}`;
@@ -159,7 +164,7 @@ export function AdvisorDashboardPage({
     advisorService
       .getPriorityQueue({
         ...buildApiFilters(filters),
-        orderBy: 'risk_score',
+        orderBy: filters.sortBy,
         limit: PAGE_SIZE,
         offset,
       })
@@ -206,19 +211,6 @@ export function AdvisorDashboardPage({
     );
   }
 
-  // Rank chips (1/2/3) apply to the top-3 priority-bearing rows of the
-  // current sorted result — page 1 only (offset 0).
-  const rankByKey = new Map<string, number>();
-  if (offset === 0) {
-    let rank = 0;
-    for (const row of rows.slice(0, 3)) {
-      if (row.riskScore !== null && row.uncertainty !== null) {
-        rank += 1;
-        rankByKey.set(rowKey(row), rank);
-      }
-    }
-  }
-
   const columns: Array<DataTableColumn<StudentPrediction>> = [
     {
       key: 'student',
@@ -229,7 +221,8 @@ export function AdvisorDashboardPage({
           className={styles.studentLink}
           onClick={() => openProfile(row)}
         >
-          {row.studentKey}
+          <span className={styles.studentAvatar} aria-hidden="true">SV</span>
+          <span>{row.studentKey}</span>
         </button>
       ),
     },
@@ -260,35 +253,6 @@ export function AdvisorDashboardPage({
             }
           >
             {NO_SCORE_REASONS[row.status]}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'uncertainty',
-      header: 'Độ không chắc chắn',
-      render: (row) =>
-        row.status === 'scored' && row.uncertainty !== null ? (
-          <span className={styles.numText}>{formatPercent(row.uncertainty)}</span>
-        ) : (
-          <span className={styles.nullValue}>—</span>
-        ),
-    },
-    {
-      key: 'priority',
-      header: 'Mức ưu tiên',
-      render: (row) => {
-        if (row.riskScore === null || row.uncertainty === null) {
-          return <span className={styles.nullValue}>—</span>;
-        }
-        const rank = rankByKey.get(rowKey(row));
-        const priority = row.riskScore * row.uncertainty;
-        return (
-          <span className={styles.priorityCell}>
-            {rank !== undefined ? (
-              <span className={styles.rankChip}>{rank}</span>
-            ) : null}
-            <span className={styles.priorityValue}>{priority.toFixed(2)}</span>
           </span>
         );
       },
@@ -325,12 +289,21 @@ export function AdvisorDashboardPage({
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Danh sách ưu tiên</h1>
+        <div>
+        <p className={styles.eyebrow}>Đồng hành cùng sinh viên</p>
+        <h1 className={styles.title}>Theo dõi học tập</h1>
         <p className={styles.subtitle}>
-          Điểm gợi ý ưu tiên — đầu vào để xem xét, không phải kết luận.
+          Nhận diện hồ sơ cần quan tâm, đối chiếu dữ liệu và lựa chọn hướng hỗ trợ phù hợp.
         </p>
+        </div>
+        <Button variant="secondary" disabled={loading} onClick={() => setReloadToken((token) => token + 1)}>Tải lại</Button>
       </header>
 
+      <section className={styles.supportGuide} aria-label="Quy trình hỗ trợ học tập">
+        <div><span className={styles.stepNumber}>01</span><span><strong>Quan sát</strong><small>Xem điểm và trạng thái hồ sơ</small></span></div>
+        <div><span className={styles.stepNumber}>02</span><span><strong>Thấu hiểu</strong><small>Đối chiếu tín hiệu học tập</small></span></div>
+        <div><span className={styles.stepNumber}>03</span><span><strong>Đồng hành</strong><small>Rà soát, trao đổi và ghi nhận</small></span></div>
+      </section>
       <section className={styles.filterBar} aria-label="Bộ lọc danh sách">
         <Select
           id="filter-module"
@@ -359,8 +332,16 @@ export function AdvisorDashboardPage({
             handleFilterChange({ riskState: event.target.value })
           }
         />
+        <Select id="filter-sort" label="Sắp xếp theo" options={SORT_OPTIONS} value={filters.sortBy}
+          onChange={(event) => handleFilterChange({ sortBy: event.target.value as PredictionOrderBy })} />
+        <Button variant="ghost" disabled={Object.entries(filters).every(([key, value]) => value === DEFAULT_FILTERS[key as keyof QueueFilters])}
+          onClick={() => { setFilters(DEFAULT_FILTERS); setOffset(0); }}>Đặt lại</Button>
       </section>
 
+      <div className={styles.resultsInfo}>
+        <p role="status" aria-live="polite">{loading ? 'Đang tải danh sách…' : error ? 'Chưa tải được danh sách' : `${total.toLocaleString('vi-VN')} hồ sơ · ${SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label}`}</p>
+        <span className={styles.scrollHint}>Vuốt ngang để xem đủ bảng</span>
+      </div>
       <div className={styles.tableRegion} aria-busy={loading}>
         <div className={styles.tableCard}>
           {loading ? (
@@ -390,14 +371,15 @@ export function AdvisorDashboardPage({
               </div>
             </div>
           ) : rows.length === 0 ? (
-            <EmptyState title="Không có sinh viên nào khớp bộ lọc." />
+            <EmptyState title="Không có hồ sơ khớp bộ lọc" description="Thử chọn học phần, kỳ học khác hoặc đặt lại bộ lọc."
+              action={<Button variant="secondary" onClick={() => { setFilters(DEFAULT_FILTERS); setOffset(0); }}>Đặt lại bộ lọc</Button>} />
           ) : (
             <>
               <DataTable
                 columns={columns}
                 rows={rows}
                 getRowKey={rowKey}
-                caption="Danh sách sinh viên ưu tiên theo điểm gợi ý"
+                caption={`Danh sách hồ sơ: ${SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label}`}
               />
               <div className={styles.tableFooter}>
                 <span className={styles.rangeText}>
@@ -426,8 +408,7 @@ export function AdvisorDashboardPage({
         </div>
         <p className={styles.updatedAt}>
           {queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt} · ` : ''}
-          Tín hiệu được sắp theo mức đóng góp và thể hiện tương quan, không
-          phải quan hệ nhân quả.
+          Vạch trên thanh điểm là ngưỡng cảnh báo. Chỉ số không chắc chắn đo độ gần 50%, không phải khoảng tin cậy. Trạng thái thiếu dữ liệu cần được xem xét riêng.
         </p>
       </div>
     </div>

@@ -17,6 +17,7 @@ export function Select({
   id,
   label,
   options,
+  className,
   ...rest
 }: SelectProps): ReactElement {
   return (
@@ -24,7 +25,7 @@ export function Select({
       <label className={styles.label} htmlFor={id}>
         {label}
       </label>
-      <select id={id} className={styles.select} {...rest}>
+      <select id={id} className={`${styles.select} ${className ?? ''}`} {...rest}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

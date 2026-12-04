@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { UserRole } from '../../contracts/api';
+import { AcademicMark, WorkspaceIcon } from '../brand/AcademicMark';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import styles from './AppShell.module.css';
@@ -29,6 +30,7 @@ interface NavEntry {
   to: string;
   label: string;
   end: boolean;
+  icon: 'overview' | 'students' | 'quality' | 'history';
   /** undefined = hiển thị cho mọi vai. */
   roles?: UserRole[];
 }
@@ -37,12 +39,13 @@ const NAV_ENTRIES: NavEntry[] = [
   {
     to: '/overview',
     label: 'Tổng quan',
+    icon: 'overview',
     end: false,
     roles: ['admin', 'advisor'],
   },
-  { to: '/', label: 'Hàng đợi', end: true, roles: ['admin', 'advisor'] },
-  { to: '/evaluations', label: 'Đánh giá tự động', end: false, roles: ['admin'] },
-  { to: '/audit', label: 'Nhật ký hệ thống', end: false, roles: ['admin'] },
+  { to: '/', icon: 'students', label: 'Hồ sơ học tập', end: true, roles: ['admin', 'advisor'] },
+  { to: '/evaluations', icon: 'quality', label: 'Đánh giá tự động', end: false, roles: ['admin'] },
+  { to: '/audit', icon: 'history', label: 'Nhật ký hệ thống', end: false, roles: ['admin'] },
 ];
 
 export function AppShell({
@@ -57,10 +60,14 @@ export function AppShell({
 
   return (
     <div className={styles.shell}>
+      <a href="#main-content" className={styles.skipLink}>Bỏ qua điều hướng</a>
       <aside className={styles.sidebar}>
         <NavLink to="/" className={styles.logo}>
-          <span className={styles.logoMark} aria-hidden="true" />
-          Learn<span className={styles.logoAccent}>Guard</span>
+          <AcademicMark className={styles.academicMark} />
+          <span className={styles.brandText}>
+            <span className={styles.wordmark}>Learn<span className={styles.logoAccent}>Guard</span></span>
+            <span className={styles.brandSubtitle}>Đồng hành cùng người học</span>
+          </span>
         </NavLink>
 
         <nav className={styles.nav} aria-label="Điều hướng chính">
@@ -73,21 +80,14 @@ export function AppShell({
                 `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
               }
             >
+              <WorkspaceIcon name={entry.icon} />
               {entry.label}
             </NavLink>
           ))}
-          {role === 'advisor' ? (
-            <>
-              <span className={styles.navItemDisabled} aria-disabled="true">
-                Hồ sơ sinh viên
-              </span>
-              <span className={styles.navItemDisabled} aria-disabled="true">
-                Trạng thái hệ thống
-              </span>
-            </>
-          ) : null}
+
         </nav>
 
+        <p className={styles.sidebarNote}>Dữ liệu để thấu hiểu.<br />Cố vấn để đồng hành.</p>
         <div className={styles.sidebarFooter}>
           <div className={styles.userInfo}>
             <span className={styles.userName}>{displayName}</span>
@@ -98,7 +98,10 @@ export function AppShell({
           </Button>
         </div>
       </aside>
-      <main className={styles.content}>{children}</main>
+      <main id="main-content" tabIndex={-1} className={styles.content}>
+        <div className={styles.workspaceBar}><span>Cổng cố vấn học tập</span><span>Quan sát · Thấu hiểu · Hỗ trợ</span></div>
+        {children}
+      </main>
     </div>
   );
 }

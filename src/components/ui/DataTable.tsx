@@ -26,7 +26,7 @@ export function DataTable<Row>({
   caption,
 }: DataTableProps<Row>): ReactElement {
   return (
-    <div className={styles.tableWrapper}>
+    <div className={styles.tableWrapper} tabIndex={0} role="region" aria-label={caption}>
       <table className={styles.table}>
         <caption className="srOnly">{caption}</caption>
         <thead>

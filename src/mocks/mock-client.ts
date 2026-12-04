@@ -281,15 +281,25 @@ export class MockApiClient implements ILearnGuardApiClient {
 
     const filtered = this.applyFilters(filters);
 
-    // Priority: scored trước, riskScore DESC (khớp backend ORDER BY
-    // risk_score DESC NULLS LAST).
+    // Match the API: risk order tiers scored rows first; other orders use
+    // the selected value descending with nulls last and stable identity ties.
+    const order = filters.orderBy ?? 'risk_score';
+    const value = (row: StudentPrediction): number | null => {
+      if (order === 'uncertainty') return row.uncertainty;
+      if (order === 'scored_at') return row.scoredAt ? Date.parse(row.scoredAt) : null;
+      return row.riskScore;
+    };
     const sorted = [...filtered].sort((a, b) => {
-      const aScored = a.status === 'scored' ? 0 : 1;
-      const bScored = b.status === 'scored' ? 0 : 1;
-      if (aScored !== bScored) {
-        return aScored - bScored;
+      if (order === 'risk_score') {
+        const tier = Number(a.status !== 'scored') - Number(b.status !== 'scored');
+        if (tier !== 0) return tier;
       }
-      return (b.riskScore ?? -1) - (a.riskScore ?? -1);
+      const av = value(a) ?? -Infinity;
+      const bv = value(b) ?? -Infinity;
+      if (av !== bv) return bv - av;
+      return `${a.codeModule}/${a.codePresentation}/${a.studentKey}`.localeCompare(
+        `${b.codeModule}/${b.codePresentation}/${b.studentKey}`,
+      );
     });
 
     const limit = filters.limit ?? 20;
@@ -417,7 +427,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       version,
       status: 'generated',
       summary:
-        'Bản tóm tắt gợi ý dựa trên các tín hiệu tương quan gần nhất của sinh viên trong học phần. (Chế độ demo — backend M8 chưa triển khai.)',
+        'Bản tóm tắt gợi ý dựa trên các tín hiệu tương quan gần nhất của sinh viên trong học phần. (Dữ liệu minh họa, không gọi LLM thật.)',
       reasons: student.topSignals.slice(0, 3).map((signal) => ({
         text:
           signal.direction === 'increases_risk'
@@ -432,7 +442,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       limitations: [
         'Đây là điểm gợi ý ưu tiên, không phải kết luận về kết quả học tập.',
         'Các tín hiệu chỉ thể hiện tương quan, không phải quan hệ nhân quả.',
-        'Nội dung đang tạo bởi mock client — backend M8 chưa có endpoint.',
+        'Nội dung minh họa; cố vấn cần kiểm chứng trước khi sử dụng.',
       ],
       editedAt,
     };
@@ -1084,7 +1094,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     const briefId = existing ? existing.briefId : this.nextBriefId++;
 
     const limitations = [
-      'Bản tóm tắt được tổng hợp từ cuộc trao đổi tương tác với Trợ lý AI và đã qua rà soát của Cố vấn.',
+      'Bản tóm tắt được tổng hợp từ hội thoại và đang chờ cố vấn rà soát.',
       'Các tín hiệu thể hiện mối tương quan hành vi tại thời điểm cutoff 27 ngày.',
     ];
     if (params?.advisorNotes) {

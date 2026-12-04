@@ -96,7 +96,7 @@
 .buttonRow {
   background-color: var(--color-surface);
   color: var(--color-primary);
-  border: 1px solid rgb(79 70 229 / 0.28);
+  border: 1px solid rgb(36 107 88 / 0.28);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -235,7 +235,7 @@
 
 .badgePrimary {
   background-color: var(--color-primary-soft);
-  border-color: rgb(79 70 229 / 0.28);
+  border-color: rgb(36 107 88 / 0.28);
   color: var(--color-primary-hover);
 }
 
@@ -555,7 +555,7 @@
 .spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid rgb(79 70 229 / 0.25);
+  border: 2px solid rgb(36 107 88 / 0.25);
   border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
@@ -580,3 +580,25 @@
 
 /* ---- AppShell layout ----
    Moved to src/components/layout/AppShell.module.css (topbar console layout). */
+
+/* Keep controls usable by touch and give horizontal tables a keyboard entry. */
+.button, .buttonSecondary, .buttonGhost, .input, .select { min-height: 44px; }
+.tableWrapper:focus-visible { box-shadow: var(--focus-ring-inset); }
+@media (max-width: 700px) {
+  .table th, .table td { padding: 12px; }
+  .table th:first-child, .table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--color-surface);
+    box-shadow: 1px 0 0 var(--color-border);
+  }
+  .table th:first-child { background-color: var(--color-bg-subtle); z-index: 2; }
+  .input, .select { font-size: 16px; }
+}
+
+/* Quieter academic surfaces; warning and danger colors retain their meaning. */
+.buttonPrimary:hover:not(:disabled), .buttonSecondary:hover:not(:disabled) { transform: none; box-shadow: var(--shadow-sm); }
+.table th { background: #f3f6ef; text-transform: none; font-size: 12px; letter-spacing: .1px; color: #566b58; }
+.table tbody tr:hover { background: #f6f8f2; }
+@media (max-width: 700px) { .table th:first-child { background: #f3f6ef; } }

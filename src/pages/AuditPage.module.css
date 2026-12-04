@@ -242,7 +242,7 @@
 .toneIndigo {
   color: var(--color-primary-hover);
   background-color: var(--color-primary-soft);
-  border-color: rgb(79 70 229 / 0.28);
+  border-color: rgb(36 107 88 / 0.28);
 }
 
 /* evaluation → success */

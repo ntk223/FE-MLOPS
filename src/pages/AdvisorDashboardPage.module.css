@@ -131,45 +131,6 @@
   border-color: var(--status-manual-soft-border);
 }
 
-.numText {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Muted em-dash for non-scored uncertainty / priority. */
-.nullValue {
-  color: var(--color-text-disabled);
-  font-weight: var(--font-weight-normal);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Mức ưu tiên (mockup .prio-value / .prio-rank) ---- */
-.priorityCell {
-  display: inline-flex;
-  align-items: center;
-}
-
-.priorityValue {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
-}
-
-.rankChip {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-right: 7px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-primary-hover);
-  background-color: var(--color-primary-soft);
-}
-
 /* ---- Table footer (mockup .table-foot) ---- */
 .tableFooter {
   display: flex;
@@ -265,4 +226,62 @@
   .filterBar {
     align-items: stretch;
   }
+}
+
+.header { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.header > div { min-width: 0; }
+.header > button { flex: none; }
+.filterBar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+.filterBar > * { min-width: 0; max-width: none; }
+.resultsInfo { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--color-text-muted); }
+.scrollHint { display: none; }
+.studentLink { min-height: 36px; overflow-wrap: anywhere; }
+.updatedAt { display: block; line-height: 1.6; }
+@media (max-width: 1150px) {
+  .filterBar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filterBar > button { justify-self: start; }
+}
+@media (max-width: 700px) {
+  .scrollHint { display: inline; flex: none; font-size: 12px; }
+  .resultsInfo { flex-wrap: wrap; }
+  .header { align-items: flex-start; }
+  .title { font-size: 21px; }
+  .subtitle { margin-top: 6px; }
+  .tableFooter { align-items: stretch; }
+  .paginationActions { width: 100%; justify-content: space-between; }
+}
+
+/* Learning support is the primary task, with model evidence kept in context. */
+.title { font-family: var(--font-heading); font-size: 32px; font-weight: 500; line-height: 1.2; letter-spacing: -.7px; margin-bottom: 9px; }
+.eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700; color: var(--color-primary); margin-bottom: 8px; }
+.subtitle { max-width: 650px; line-height: 1.6; font-size: 14px; }
+.supportGuide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 20px 24px; background: #edf2e9; border: 1px solid #dde6d5; border-radius: var(--radius-lg); }
+.supportGuide > div { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.stepNumber { font-family: var(--font-heading); font-size: 27px; color: #829476; line-height: 1; }
+.supportGuide strong { display: block; color: #355841; font-size: 14px; font-weight: 600; }
+.supportGuide small { display: block; font-size: 12px; color: #63755d; margin-top: 3px; }
+.filterBar { box-shadow: none; padding: 18px; }
+.studentLink { display: inline-flex; align-items: center; gap: 9px; text-align: left; color: var(--color-primary-hover); }
+.studentLink > span:last-child { font-family: var(--font-mono); font-size: 12px; }
+.studentAvatar { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #edf2e8; color: #59764e; font-size: 10px; font-weight: 600; }
+@media (max-width: 1100px) {
+  .supportGuide { padding: 18px; gap: 12px; }
+  .supportGuide small { font-size: 11px; }
+  .studentAvatar { display: none; }
+}
+@media (max-width: 700px) {
+  .title { font-size: 28px; }
+  .header { gap: 12px; }
+  .supportGuide { gap: 10px; padding: 14px; }
+  .supportGuide > div { gap: 6px; align-items: flex-start; flex-direction: column; }
+  .supportGuide small { display: none; }
+  .supportGuide strong { font-size: 12px; }
+  .stepNumber { font-size: 20px; }
+  .eyebrow { font-size: 9px; letter-spacing: 1.2px; }
+  .filterBar { padding: 14px; }
+}
+@media (max-width: 600px) {
+  /* On phones, keep the student list ahead of explanatory decoration. */
+  .supportGuide, .eyebrow { display: none; }
+  .header { margin-bottom: 0; }
 }

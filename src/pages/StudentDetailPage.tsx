@@ -341,7 +341,8 @@ export function StudentDetailPage(): ReactElement {
 
   const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
   const [brief, setBrief] = useState<AdvisorBrief | null>(null);
-  const [briefBusy, setBriefBusy] = useState(false);
+  const [briefAction, setBriefAction] = useState<'generate' | 'accepted' | 'rejected' | null>(null);
+  const briefBusy = briefAction !== null;
   const [briefError, setBriefError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
   const [decisionMessage, setDecisionMessage] = useState<string | null>(null);
@@ -459,7 +460,8 @@ export function StudentDetailPage(): ReactElement {
     if (prediction === null) {
       return;
     }
-    setBriefBusy(true);
+    setBriefAction('generate');
+    setDecisionMessage(null);
     setBriefError(null);
     try {
       const generated = await apiClient.generateBrief({
@@ -473,13 +475,13 @@ export function StudentDetailPage(): ReactElement {
         cause instanceof Error ? cause.message : 'Không tạo được bản tóm tắt.',
       );
     } finally {
-      setBriefBusy(false);
+      setBriefAction(null);
     }
   }
 
   async function handleDecision(decision: 'accepted' | 'rejected'): Promise<void> {
     if (!brief) return;
-    setBriefBusy(true);
+    setBriefAction(decision);
     setBriefError(null);
     setDecisionMessage(null);
     try {
@@ -489,7 +491,7 @@ export function StudentDetailPage(): ReactElement {
       setFeedback('');
     } catch {
       setBriefError('Không lưu được quyết định. Vui lòng thử lại.');
-    } finally { setBriefBusy(false); }
+    } finally { setBriefAction(null); }
   }
 
   /** Vào chế độ edit inline — khởi tạo bản nháp từ brief hiện tại. */
@@ -606,7 +608,7 @@ export function StudentDetailPage(): ReactElement {
   return (
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/">Danh sách ưu tiên</Link>
+        <Link to="/">Hồ sơ học tập</Link>
         <span aria-hidden="true"> / </span>
         <span>
           {prediction.codeModule} · {prediction.codePresentation}
@@ -617,7 +619,7 @@ export function StudentDetailPage(): ReactElement {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <h1 className={styles.title}>
-              Hồ sơ dự đoán — {prediction.codeModule} ·{' '}
+              Hồ sơ học tập — {prediction.codeModule} ·{' '}
               {prediction.codePresentation}
             </h1>
             <p className={styles.studentKey}>
@@ -819,8 +821,7 @@ export function StudentDetailPage(): ReactElement {
         <h2 className={styles.sectionTitle}>Bản tóm tắt tư vấn (brief)</h2>
         {IS_MOCK_MODE && (
           <p className={styles.demoNote}>
-            Chế độ demo — nội dung brief dưới đây do mock client sinh
-            (docs/API_CONTRACT.md §2).
+            Chế độ demo — nội dung bên dưới chỉ để minh họa, không phải phản hồi từ LLM thật.
           </p>
         )}
         {brief === null ? (
@@ -838,7 +839,7 @@ export function StudentDetailPage(): ReactElement {
               }}
               disabled={briefBusy}
             >
-              {briefBusy ? 'Đang tạo…' : 'Tạo bản tóm tắt nhanh'}
+              {briefAction === 'generate' ? 'Đang tạo…' : 'Tạo bản tóm tắt nhanh'}
             </Button>
             {briefError !== null && (
               <p className={styles.briefError} role="alert">
@@ -944,7 +945,7 @@ export function StudentDetailPage(): ReactElement {
             <p>
               <strong>
                 Brief #{brief.briefId} · version {brief.version} ·{' '}
-                {BRIEF_STATUS_LABEL[brief.status]}
+                {IS_MOCK_MODE ? 'Bản tóm tắt minh họa' : BRIEF_STATUS_LABEL[brief.status]}
               </strong>
               {brief.createdAt !== null && brief.createdAt !== undefined && (
                 <span> · {formatDateTime(brief.createdAt)}</span>
@@ -996,14 +997,16 @@ export function StudentDetailPage(): ReactElement {
             )}
             <p>Trạng thái xem xét: {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}</p>
             <label htmlFor="advisor-feedback">Phản hồi của cố vấn (lý do hoặc ghi chú)</label>
-            <textarea id="advisor-feedback" value={feedback} maxLength={4000}
+            <textarea id="advisor-feedback" className={styles.textArea} rows={3} placeholder="Ghi lý do chấp nhận, từ chối hoặc điều cần xác minh…" aria-describedby="feedback-hint" value={feedback} maxLength={4000}
               onChange={(event) => setFeedback(event.target.value)} disabled={briefBusy} />
+            <p id="feedback-hint" className={styles.editHint}>Ghi chú tùy chọn · {feedback.length.toLocaleString('vi-VN')} / 4.000 ký tự. Chấp nhận chỉ lưu quyết định, không tự gửi thông báo.</p>
             {decisionMessage && <p role="status">{decisionMessage}</p>}
+            {briefError && <p className={styles.briefError} role="alert">{briefError}</p>}
             <div className={styles.briefActions}>
-              <Button disabled={briefBusy} onClick={() => { void handleDecision('accepted'); }}>Chấp nhận</Button>
-              <Button disabled={briefBusy} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>Từ chối</Button>
+              <Button disabled={briefBusy} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
+              <Button disabled={briefBusy} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
               <Button
-                variant="primary"
+                variant="secondary"
                 onClick={() => setChatOpen(true)}
               >
                 💬 Trao đổi với Trợ lý AI
@@ -1022,7 +1025,7 @@ export function StudentDetailPage(): ReactElement {
                 }}
                 disabled={briefBusy}
               >
-                {briefBusy ? 'Đang tạo lại…' : 'Tạo lại brief (version + 1)'}
+                {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại brief (version + 1)'}
               </Button>
             </div>
           </div>

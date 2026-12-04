@@ -90,6 +90,9 @@ export function AdvisorChatDrawer({
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeSuccess, setFinalizeSuccess] = useState(false);
 
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const finalizeRef = useRef<HTMLDivElement>(null);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const scrollToBottom = () => {
@@ -110,6 +113,44 @@ export function AdvisorChatDrawer({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, showFinalizeModal, onClose]);
+
+  // Keep keyboard focus inside the active modal and restore its trigger on close.
+  useEffect(() => {
+    if (!open) return;
+    const dialog = showFinalizeModal ? finalizeRef.current : drawerRef.current;
+    if (!dialog) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), textarea:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]',
+    )).filter((element) => element.getClientRects().length > 0);
+    const focusFirst = () => (dialog.querySelector<HTMLElement>('[data-dialog-initial-focus]') ?? focusable()[0] ?? dialog).focus();
+    focusFirst();
+    const keepFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog.contains(event.target)) focusFirst();
+    };
+    const trapTab = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const targets = focusable();
+      const first = targets[0];
+      const last = targets[targets.length - 1];
+      if (!first) { event.preventDefault(); dialog.focus(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    };
+    document.addEventListener('keydown', trapTab);
+    document.addEventListener('focusin', keepFocus);
+    return () => {
+      document.removeEventListener('keydown', trapTab);
+      document.removeEventListener('focusin', keepFocus);
+      document.body.style.overflow = previousOverflow;
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [open, showFinalizeModal]);
 
   // Load or resume chat session when drawer opens
   useEffect(() => {
@@ -265,7 +306,10 @@ export function AdvisorChatDrawer({
       <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
       <div
         className={styles.drawer}
+        ref={drawerRef}
+        tabIndex={-1}
         role="dialog"
+        aria-modal={!showFinalizeModal}
         aria-label="Cửa sổ Hỏi đáp với Trợ lý Cố vấn Học thuật"
       >
         {/* Header */}
@@ -312,6 +356,7 @@ export function AdvisorChatDrawer({
               className={styles.closeButton}
               onClick={onClose}
               aria-label="Đóng cửa sổ chat"
+              data-dialog-initial-focus
             >
               ✕
             </button>
@@ -320,7 +365,7 @@ export function AdvisorChatDrawer({
 
         {/* Privacy Notice Banner */}
         <div className={styles.privacyNotice}>
-          <span>🔒 <strong>Zero-PII Grounding:</strong> Ngữ cảnh được bảo mật qua mã băm ẩn danh, số liệu trích dẫn trực tiếp từ dự đoán & hành vi VLE.</span>
+          <span>Sử dụng mã giả danh và số liệu học tập. Không nhập tên, email hoặc thông tin cá nhân nhạy cảm vào hội thoại.</span>
         </div>
 
         {/* Finalized Banner if applicable */}
@@ -329,16 +374,7 @@ export function AdvisorChatDrawer({
             <span>
               ✓ <strong>Phiên đã chốt Brief:</strong> Nội dung trao đổi đã được tổng hợp thành bản thảo Brief chính thức (mã #{session.briefId ?? 'M8'}).
             </span>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                // Allows starting a fresh consultation
-                setSession((prev) => (prev ? { ...prev, status: 'active' } : null));
-                setFinalizeSuccess(false);
-              }}
-            >
-              Mở lại phiên
-            </Button>
+            <Button variant="secondary" onClick={onClose}>Về hồ sơ</Button>
           </div>
         )}
 
@@ -506,13 +542,15 @@ export function AdvisorChatDrawer({
           <div className={styles.inputRow}>
             <textarea
               className={styles.textarea}
+              aria-label="Câu hỏi cho trợ lý AI"
+              maxLength={4000}
               placeholder={
                 session?.status === 'finalized'
-                  ? 'Phiên này đã chốt Brief. Bấm "Mở lại phiên" ở trên nếu muốn hỏi tiếp...'
+                  ? 'Phiên đã kết thúc. Đóng cửa sổ để xem bản tóm tắt.'
                   : 'Đặt câu hỏi phân tích nguy cơ, hành vi VLE hoặc soạn kế hoạch can thiệp... (Enter để gửi)'
               }
               value={inputMessage}
-              disabled={sending || session?.status === 'finalized'}
+              disabled={loadingSession || !session || sending || session.status === 'finalized'}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
@@ -521,7 +559,7 @@ export function AdvisorChatDrawer({
               variant="primary"
               className={styles.sendButton}
               onClick={() => void handleSendMessage()}
-              disabled={sending || !inputMessage.trim() || session?.status === 'finalized'}
+              disabled={loadingSession || !session || sending || !inputMessage.trim() || session.status === 'finalized'}
             >
               {sending ? 'Đang gửi...' : 'Gửi'}
             </Button>
@@ -535,10 +573,10 @@ export function AdvisorChatDrawer({
         {/* Finalize Brief Confirmation Modal */}
         {showFinalizeModal && (
           <div className={styles.finalizeDialogOverlay}>
-            <div className={styles.finalizeCard}>
-              <h3 className={styles.finalizeTitle}>Chốt phiên & Tạo Brief chính thức</h3>
+            <div className={styles.finalizeCard} ref={finalizeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="finalize-title">
+              <h3 id="finalize-title" className={styles.finalizeTitle}>Chốt phiên & Tạo Brief chính thức</h3>
               <p className={styles.finalizeDesc}>
-                Trợ lý sẽ tự động trích xuất các rào cản học tập, bằng chứng từ VLE và phương án can thiệp đã thống nhất trong cuộc hội thoại để tạo bản <strong>Advisor Brief</strong> chính thức lưu vào CSDL phục vụ phê duyệt quyết định.
+                Trợ lý sẽ tổng hợp hội thoại thành <strong>bản tóm tắt để cố vấn xem xét</strong>. Phiên chat sẽ kết thúc sau khi lưu. Bạn vẫn có thể chỉnh sửa, chấp nhận hoặc từ chối bản tóm tắt; thao tác này không gửi thông báo cho sinh viên.
               </p>
 
               <div>
@@ -557,7 +595,8 @@ export function AdvisorChatDrawer({
                 <textarea
                   id="advisor-notes-input"
                   className={styles.finalizeNotesArea}
-                  placeholder="Ví dụ: Đã liên hệ phụ huynh, sinh viên cam kết nộp bù bài TMA tuần tới..."
+                  maxLength={4000}
+                  placeholder="Ghi điều cần kiểm chứng hoặc hướng hỗ trợ cần xem xét…"
                   value={advisorNotes}
                   onChange={(e) => setAdvisorNotes(e.target.value)}
                   disabled={finalizing}

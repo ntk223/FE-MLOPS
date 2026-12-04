@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AcademicMark } from '../components/brand/AcademicMark';
 import { Button, TextField } from '../components/ui';
 import { consumeAuthNotice, readSession } from '../utils/session';
 import styles from './LoginPage.module.css';
@@ -31,6 +32,7 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(
     () => consumeAuthNotice() ?? readLocationMessage(location.state),
@@ -51,8 +53,6 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
     }
     if (password.length === 0) {
       errors.password = 'Vui lòng nhập mật khẩu.';
-    } else if (password.length < 6) {
-      errors.password = 'Mật khẩu phải có ít nhất 6 ký tự.';
     }
     return errors;
   }
@@ -67,6 +67,7 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
     const errors = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
+      document.getElementById(errors.email ? 'login-email' : 'login-password')?.focus();
       return;
     }
 
@@ -93,20 +94,21 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
       <div className={styles.layout}>
         <aside className={styles.hero}>
           <div className={styles.heroBrand}>
-            <span className={styles.heroMark} aria-hidden="true" />
+            <AcademicMark className={styles.heroAcademicMark} />
             <span className={styles.heroName}>
               Learn<span>Guard</span>
             </span>
           </div>
-          <p className={styles.heroTagline}>
-            Nền tảng MLOps hỗ trợ phát hiện sớm sinh viên có nguy cơ không hoàn
-            thành học phần.
-          </p>
+          <div className={styles.heroIntro}>
+            <p className={styles.heroEyebrow}>Không gian cố vấn học tập</p>
+            <h2 className={styles.heroHeadline}>Thấu hiểu dữ liệu.<br />Đồng hành cùng sinh viên.</h2>
+            <p className={styles.heroTagline}>Mỗi tín hiệu học tập là một cơ hội để lắng nghe và hỗ trợ kịp thời.</p>
+          </div>
           <ul className={styles.heroValues}>
-            <li>Chấm điểm rủi ro tự động theo kỳ học</li>
-            <li>Giải thích SHAP — tín hiệu đóng góp minh bạch</li>
-            <li>Brief LLM hỗ trợ cố vấn học tập</li>
-            <li>Đánh giá tự động 3 gates (data / ml / llm)</li>
+            <li>Theo dõi hành trình học tập</li>
+            <li>Nhận diện hồ sơ cần quan tâm</li>
+            <li>Đối chiếu dữ liệu và bằng chứng</li>
+            <li>Ghi nhận nhận định của cố vấn</li>
           </ul>
           <p className={styles.heroFoot}>
             Điểm nguy cơ là đầu vào tham khảo — không phải kết luận.
@@ -115,16 +117,12 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
 
         <div className={styles.card}>
           <header className={styles.header}>
+            <p className={styles.formKicker}><AcademicMark className={styles.formMark} /> LearnGuard · Cổng cố vấn</p>
             <div className={styles.brand}>
-              <span className={styles.logo} aria-hidden="true">
-                LG
-              </span>
-              <h1 className={styles.title}>
-                Learn<span className={styles.titleAccent}>Guard</span>
-              </h1>
+              <h1 className={styles.title}>Chào mừng trở lại</h1>
             </div>
             <p className={styles.tagline}>
-              Hỗ trợ phát hiện sớm sinh viên có nguy cơ không hoàn thành học phần
+              Đăng nhập để tiếp tục công việc cố vấn và hỗ trợ sinh viên.
             </p>
           </header>
 
@@ -150,7 +148,7 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
             <TextField
               id="login-password"
               label="Mật khẩu"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
@@ -158,6 +156,10 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
               disabled={submitting}
               onChange={(event) => setPassword(event.target.value)}
             />
+            <label className={styles.passwordToggle}>
+              <input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />
+              Hiện mật khẩu
+            </label>
             <Button type="submit" loading={submitting} className={styles.submitButton}>
               {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
             </Button>

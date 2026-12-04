@@ -75,7 +75,7 @@
 }
 
 .bannerRunning {
-  border-color: rgb(79 70 229 / 0.28);
+  border-color: rgb(36 107 88 / 0.28);
   border-left-color: var(--color-primary);
   background-color: var(--color-primary-soft-alpha);
   color: var(--color-primary-hover);
@@ -340,7 +340,7 @@
 .tabActive {
   color: var(--color-primary);
   background-color: var(--color-primary-soft-alpha);
-  border-color: rgb(79 70 229 / 0.28);
+  border-color: rgb(36 107 88 / 0.28);
   font-weight: var(--font-weight-semibold);
 }
 

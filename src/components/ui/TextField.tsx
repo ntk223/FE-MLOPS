@@ -13,6 +13,7 @@ export function TextField({
   label,
   error,
   required,
+  className,
   ...rest
 }: TextFieldProps): ReactElement {
   const errorId = `${id}-error`;
@@ -29,7 +30,7 @@ export function TextField({
       </label>
       <input
         id={id}
-        className={`${styles.input} ${error ? styles.inputInvalid : ''}`}
+        className={`${styles.input} ${error ? styles.inputInvalid : ''} ${className ?? ''}`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         required={required}

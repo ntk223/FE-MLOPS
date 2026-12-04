@@ -331,7 +331,7 @@
 .toneIndigo {
   color: var(--color-primary-hover);
   background-color: var(--color-primary-soft);
-  border-color: rgb(79 70 229 / 0.28);
+  border-color: rgb(36 107 88 / 0.28);
 }
 
 .toneSuccess {
@@ -476,3 +476,8 @@
     white-space: normal;
   }
 }
+
+.title { font-family: var(--font-heading); font-size: 32px; font-weight: 500; letter-spacing: -.6px; line-height: 1.2; }
+.subtitle { font-size: 14px; line-height: 1.7; margin-top: 8px; }
+.cardTitle { text-transform: none; letter-spacing: 0; font-size: 17px; color: var(--color-text); }
+@media (max-width: 700px) { .title { font-size: 28px; } }

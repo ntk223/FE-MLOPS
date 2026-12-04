@@ -20,12 +20,13 @@ export function Button({
   loading = false,
   disabled,
   children,
+  className,
   ...rest
 }: ButtonProps): ReactElement {
   return (
     <button
       type="button"
-      className={`${styles.button} ${variantClass[variant]}`}
+      className={`${styles.button} ${variantClass[variant]} ${className ?? ''}`}
       disabled={disabled || loading}
       aria-busy={loading}
       {...rest}

@@ -389,12 +389,12 @@ export function OverviewPage({
         <div className={styles.headerRow}>
           <div>
             <h1 className={styles.title}>
-              {isAdmin ? 'Tổng quan hệ thống' : 'Tổng quan công việc'}
+              {isAdmin ? 'Điều phối hỗ trợ học tập' : 'Tổng quan học tập'}
             </h1>
             <p className={styles.subtitle}>
               {isAdmin
-                ? 'Toàn cảnh rủi ro sinh viên, lần đánh giá tự động gần nhất và hoạt động trên nền tảng.'
-                : 'Khối lượng công việc cố vấn: sinh viên rủi ro cần chú ý và tiến độ theo từng học phần.'}
+                ? 'Theo dõi hồ sơ học tập, chất lượng dữ liệu và hoạt động hỗ trợ sinh viên.'
+                : 'Nhìn lại tình hình học tập và các hồ sơ nên ưu tiên xem xét trong từng học phần.'}
             </p>
             {updatedAt !== null ? (
               <p className={styles.updatedAt}>Cập nhật lúc {updatedAt}</p>
@@ -437,9 +437,9 @@ export function OverviewPage({
           {/* Hàng 1 — 4 StatCard từ getQueueStats() — nhãn theo vai */}
           <div className={styles.statGrid}>
             <StatCard
-              label={isAdmin ? 'Sinh viên đang theo dõi' : 'Sinh viên cần xử lý'}
+              label={isAdmin ? 'Sinh viên đang theo dõi' : 'Hồ sơ đang theo dõi'}
               value={stats?.flaggedTotal ?? 0}
-              note="kỳ 2014B — model logreg-v2"
+              note="Trong dữ liệu đang theo dõi"
               accent="primary"
             />
             <StatCard
@@ -496,9 +496,9 @@ export function OverviewPage({
             ) : (
               <section
                 className={styles.card}
-                aria-label="Ưu tiên chú ý ngay"
+                aria-label="Hồ sơ nên xem trước"
               >
-                <h2 className={styles.cardTitle}>Ưu tiên chú ý ngay</h2>
+                <h2 className={styles.cardTitle}>Hồ sơ nên xem trước</h2>
                 <p className={styles.cardHint}>
                   5 sinh viên rủi ro cao nhất có đủ dữ liệu hành vi để giải
                   thích.
