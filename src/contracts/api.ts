@@ -115,6 +115,8 @@ export interface AdvisorBrief {
   /** Backend tự tăng mỗi lần regenerate cùng 1 dự đoán. */
   version: number;
   status: BriefStatus;
+  /** BriefOut.provisional: dự đoán manual_review, cố vấn phải xem xét. */
+  provisional?: boolean;
   summary: string;
   reasons: Array<{ text: string; evidenceFeatures: string[] }>;
   supportSuggestions: string[];

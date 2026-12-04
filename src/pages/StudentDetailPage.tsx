@@ -19,7 +19,10 @@ import {
   StatusBadge,
 } from '../components/ui';
 import { AdvisorChatDrawer } from '../components/chat';
+import { AiReviewNotice } from '../components/ai/AiReviewNotice';
+import { describeAiError, describeBriefReview } from '../features/ai/ai-failure';
 import { FEATURE_LABELS, featureLabel, signalLabel } from '../features/advisor/feature-labels';
+import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './StudentDetailPage.module.css';
 
 const advisorService = new AdvisorService(apiClient);
@@ -128,13 +131,13 @@ interface BriefEditDraft {
 
 /**
  * Nhãn trạng thái brief (docs/API_CONTRACT.md §1.7). 'fallback_review'/
- * 'unavailable' nghĩa là LLM không khả dụng — nội dung chỉ mang tính tham
- * khảo, cố vấn cần tự đánh giá; không được hiển thị như brief do LLM sinh.
+ * 'unavailable' không được hiển thị như brief do LLM sinh; nguyên nhân cụ thể
+ * nằm ở AiReviewNotice (describeBriefReview).
  */
 const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
   generated: 'Brief đã tạo (LLM)',
-  fallback_review: 'Brief dự phòng — LLM không khả dụng',
-  unavailable: 'Brief không khả dụng — LLM không phản hồi',
+  fallback_review: 'Brief dự phòng — cần cố vấn xem xét',
+  unavailable: 'Brief không khả dụng — cần cố vấn xem xét',
   accepted: 'Đã chấp nhận',
   rejected: 'Đã từ chối',
 };
@@ -377,11 +380,10 @@ export function StudentDetailPage(): ReactElement {
         if (!cancelled) {
           setPrediction(record);
           setBrief(null);
-          setDecisionMessage(null);
-          setFeedback('');
+          setBriefError(null);
           void apiClient.getLatestBrief({codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey})
             .then((saved) => { if (!cancelled) setBrief(saved); })
-            .catch(() => { if (!cancelled) setBriefError('Không tải được brief đã lưu. Vui lòng tải lại trang.'); });
+            .catch((cause: unknown) => { if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.')); });
           setLoading(false);
         }
       })
@@ -409,6 +411,12 @@ export function StudentDetailPage(): ReactElement {
       cancelled = true;
     };
   }, [params.codeModule, params.codePresentation, params.studentKey]);
+
+  // Brief/version mới không được giữ phản hồi và xác nhận của brief trước.
+  useEffect(() => {
+    setFeedback('');
+    setDecisionMessage(null);
+  }, [brief?.briefId, brief?.version]);
 
   // Card "Hành vi 4 tuần trước ngày cắt" (§1.13) — fetch song song với hồ
   // sơ, lỗi riêng KHÔNG làm chết trang; 404 student_not_found → ẩn card.
@@ -469,9 +477,7 @@ export function StudentDetailPage(): ReactElement {
       });
       setBrief(generated);
     } catch (cause) {
-      setBriefError(
-        cause instanceof Error ? cause.message : 'Không tạo được bản tóm tắt.',
-      );
+      setBriefError(describeAiError(cause, 'Không tạo được bản tóm tắt.'));
     } finally {
       setBriefBusy(false);
     }
@@ -487,8 +493,8 @@ export function StudentDetailPage(): ReactElement {
       setBrief({...brief, reviewStatus: decision});
       setDecisionMessage(decision === 'accepted' ? 'Đã ghi nhận chấp nhận.' : 'Đã ghi nhận từ chối.');
       setFeedback('');
-    } catch {
-      setBriefError('Không lưu được quyết định. Vui lòng thử lại.');
+    } catch (cause) {
+      setBriefError(describeAiError(cause, 'Không lưu được quyết định.'));
     } finally { setBriefBusy(false); }
   }
 
@@ -565,9 +571,7 @@ export function StudentDetailPage(): ReactElement {
       setEditingBrief(false);
       setEditDraft(null);
     } catch (cause) {
-      setEditError(
-        cause instanceof Error ? cause.message : 'Không lưu được chỉnh sửa.',
-      );
+      setEditError(describeAiError(cause, 'Không lưu được chỉnh sửa.'));
     } finally {
       setEditBusy(false);
     }
@@ -602,6 +606,9 @@ export function StudentDetailPage(): ReactElement {
       </div>
     );
   }
+
+  const display = predictionDisplay(prediction.status, prediction.predictedLabel);
+  const briefReview = brief === null ? null : describeBriefReview(brief);
 
   return (
     <div className={styles.page}>
@@ -650,25 +657,24 @@ export function StudentDetailPage(): ReactElement {
           <div>
             <dt>Điểm nguy cơ</dt>
             <dd>
-              <RiskBar
-                riskScore={prediction.riskScore}
-                threshold={prediction.threshold}
-                uncertainty={prediction.uncertainty}
-              />
+              {display.showScore ? (
+                <RiskBar
+                  riskScore={prediction.riskScore}
+                  threshold={prediction.threshold}
+                  uncertainty={prediction.uncertainty}
+                  scoreLabel={display.scoreLabel}
+                />
+              ) : <>— <span className={styles.muted}>{display.note}</span></>}
             </dd>
           </div>
           <div>
             <dt>Độ không chắc chắn</dt>
-            <dd>{formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy</dd>
+            <dd>{display.showUncertainty ? `${formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy` : '—'}</dd>
           </div>
           <div>
             <dt>Nhãn dự đoán</dt>
             <dd>
-              {prediction.predictedLabel === null
-                ? '— (chưa gán nhãn)'
-                : prediction.predictedLabel === 1
-                  ? 'Nguy cơ (1)'
-                  : 'Bình thường (0)'}
+              {display.label}
             </dd>
           </div>
           <div>
@@ -955,13 +961,8 @@ export function StudentDetailPage(): ReactElement {
                 Đã chỉnh sửa bởi cố vấn · {formatDateTime(brief.editedAt)}
               </p>
             )}
-            {(brief.status === 'fallback_review' ||
-              brief.status === 'unavailable') && (
-              <p className={styles.briefError} role="alert">
-                {brief.status === 'fallback_review'
-                  ? 'Brief dự phòng — LLM không khả dụng. Nội dung dưới đây do hệ thống sinh theo mẫu, KHÔNG phải phân tích của mô hình ngôn ngữ; hãy kiểm chứng trực tiếp với sinh viên.'
-                  : 'Brief không khả dụng — LLM không phản hồi. Không có nội dung tóm tắt; hãy tự đánh giá dựa trên tín hiệu đóng góp ở trên.'}
-              </p>
+            {briefReview !== null && (
+              <AiReviewNotice notice={briefReview} role="alert" />
             )}
             <p>{brief.summary}</p>
             {brief.reasons.length > 0 && (
@@ -1024,6 +1025,11 @@ export function StudentDetailPage(): ReactElement {
               >
                 {briefBusy ? 'Đang tạo lại…' : 'Tạo lại brief (version + 1)'}
               </Button>
+              {briefError !== null && (
+                <p className={styles.briefError} role="alert">
+                  {briefError}
+                </p>
+              )}
             </div>
           </div>
         )}

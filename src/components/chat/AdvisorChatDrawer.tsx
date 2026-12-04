@@ -10,6 +10,14 @@ import type {
 import { apiClient } from '../../api';
 import { ChatService } from '../../features/chat/chat-service';
 import { Button, Badge, Spinner } from '../ui';
+import { AiReviewNotice } from '../ai/AiReviewNotice';
+import {
+  describeAiError,
+  describeBriefReview,
+  describeChatReply,
+  resolveSendFailure,
+} from '../../features/ai/ai-failure';
+import type { ReviewNotice } from '../../features/ai/ai-failure';
 import { signalLabel } from '../../features/advisor/feature-labels';
 import styles from './AdvisorChatDrawer.module.css';
 
@@ -89,6 +97,8 @@ export function AdvisorChatDrawer({
   const [advisorNotes, setAdvisorNotes] = useState('');
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeSuccess, setFinalizeSuccess] = useState(false);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [finalizedReview, setFinalizedReview] = useState<ReviewNotice | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -121,6 +131,7 @@ export function AdvisorChatDrawer({
     setLoadingSession(true);
     setError(null);
     setFinalizeSuccess(false);
+    setFinalizeError(null);
 
     async function initChat() {
       try {
@@ -146,11 +157,7 @@ export function AdvisorChatDrawer({
         );
       } catch (err) {
         if (!isMounted) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Không thể kết nối phiên chat với Trợ lý AI.',
-        );
+        setError(describeAiError(err, 'Không thể kết nối phiên chat với Trợ lý AI.'));
       } finally {
         if (isMounted) {
           setLoadingSession(false);
@@ -206,11 +213,12 @@ export function AdvisorChatDrawer({
       const assistantReply = await chatService.sendMessage(session.sessionId, content);
       setMessages((prev) => [...prev, assistantReply]);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Lỗi khi gửi tin nhắn tới Trợ lý AI.',
-      );
+      const failure = resolveSendFailure(err);
+      setError(failure.message);
+      if (failure.discardMessage) {
+        setMessages((prev) => prev.filter((msg) => msg !== tempAdvisorMsg));
+        setInputMessage(content);
+      }
     } finally {
       setSending(false);
     }
@@ -230,6 +238,7 @@ export function AdvisorChatDrawer({
 
     setFinalizing(true);
     setError(null);
+    setFinalizeError(null);
 
     try {
       const generatedBrief = await chatService.finalizeBrief(session.sessionId, {
@@ -239,6 +248,7 @@ export function AdvisorChatDrawer({
       // Update session status to finalized
       setSession((prev) => (prev ? { ...prev, status: 'finalized', briefId: generatedBrief.briefId } : null));
       setShowFinalizeModal(false);
+      setFinalizedReview(describeBriefReview(generatedBrief));
       setFinalizeSuccess(true);
 
       // Notify parent component (e.g. StudentDetailPage)
@@ -246,11 +256,7 @@ export function AdvisorChatDrawer({
         onBriefFinalized(generatedBrief);
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể chốt Brief từ phiên hội thoại.',
-      );
+      setFinalizeError(describeAiError(err, 'Không thể chốt Brief từ phiên hội thoại.'));
     } finally {
       setFinalizing(false);
     }
@@ -301,7 +307,10 @@ export function AdvisorChatDrawer({
               <Button
                 variant="primary"
                 className={styles.finalizeButton}
-                onClick={() => setShowFinalizeModal(true)}
+                onClick={() => {
+                  setFinalizeError(null);
+                  setShowFinalizeModal(true);
+                }}
                 disabled={sending || finalizing || messages.length <= 1}
               >
                 Chốt Brief
@@ -343,7 +352,11 @@ export function AdvisorChatDrawer({
         )}
 
         {/* Messages Body */}
-        <div className={styles.messagesContainer}>
+        <div
+          className={styles.messagesContainer}
+          role="log"
+          aria-label="Nội dung hội thoại"
+        >
           {loadingSession && (
             <div style={{ textAlign: 'center', padding: '2rem' }}>
               <Spinner />
@@ -355,6 +368,7 @@ export function AdvisorChatDrawer({
 
           {error && (
             <div
+              role="alert"
               style={{
                 padding: '0.75rem 1rem',
                 backgroundColor: '#fef2f2',
@@ -368,8 +382,13 @@ export function AdvisorChatDrawer({
             </div>
           )}
 
+          {finalizeSuccess && finalizedReview !== null && (
+            <AiReviewNotice notice={finalizedReview} role="alert" />
+          )}
+
           {finalizeSuccess && (
             <div
+              role="status"
               style={{
                 padding: '0.85rem 1rem',
                 backgroundColor: '#f0fdf4',
@@ -385,6 +404,7 @@ export function AdvisorChatDrawer({
 
           {messages.map((msg) => {
             const isAdvisor = msg.role === 'advisor';
+            const review = isAdvisor ? null : describeChatReply(msg.content);
             return (
               <div
                 key={msg.messageId}
@@ -406,6 +426,7 @@ export function AdvisorChatDrawer({
                     isAdvisor ? styles.advisorBubble : styles.assistantBubble
                   }`}
                 >
+                  {review !== null && <AiReviewNotice notice={review} />}
                   <FormattedContent text={msg.content} />
 
                   {/* Cited Evidence Cards */}
@@ -506,6 +527,7 @@ export function AdvisorChatDrawer({
           <div className={styles.inputRow}>
             <textarea
               className={styles.textarea}
+              aria-label="Tin nhắn gửi Trợ lý AI"
               placeholder={
                 session?.status === 'finalized'
                   ? 'Phiên này đã chốt Brief. Bấm "Mở lại phiên" ở trên nếu muốn hỏi tiếp...'
@@ -563,6 +585,12 @@ export function AdvisorChatDrawer({
                   disabled={finalizing}
                 />
               </div>
+
+              {finalizeError !== null && (
+                <p role="alert" style={{ color: '#b91c1c', fontSize: '0.875rem' }}>
+                  {finalizeError}
+                </p>
+              )}
 
               <div className={styles.finalizeActions}>
                 <Button

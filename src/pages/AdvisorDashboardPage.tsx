@@ -20,6 +20,7 @@ import {
   StatusBadge,
 } from '../components/ui';
 import type { DataTableColumn, SelectOption } from '../components/ui';
+import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './AdvisorDashboardPage.module.css';
 
 export interface AdvisorDashboardPageProps {
@@ -212,7 +213,7 @@ export function AdvisorDashboardPage({
   if (offset === 0) {
     let rank = 0;
     for (const row of rows.slice(0, 3)) {
-      if (row.riskScore !== null && row.uncertainty !== null) {
+      if (predictionDisplay(row.status, row.predictedLabel).showScore && row.riskScore !== null && row.uncertainty !== null) {
         rank += 1;
         rankByKey.set(rowKey(row), rank);
       }
@@ -278,7 +279,7 @@ export function AdvisorDashboardPage({
       key: 'priority',
       header: 'Mức ưu tiên',
       render: (row) => {
-        if (row.riskScore === null || row.uncertainty === null) {
+        if (!predictionDisplay(row.status, row.predictedLabel).showScore || row.riskScore === null || row.uncertainty === null) {
           return <span className={styles.nullValue}>—</span>;
         }
         const rank = rankByKey.get(rowKey(row));
