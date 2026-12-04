@@ -351,6 +351,7 @@ export interface ILearnGuardApiClient {
   listPredictionsForStudent(studentKey: string): Promise<PredictionPage>;
   /** Định danh dự đoán = PK composite (không có predictionId numeric). */
   generateBrief(ref: PredictionRef): Promise<AdvisorBrief>;
+  getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null>;
   /**
    * PUT /briefs/{brief_id} — chỉnh sửa nội dung brief (§1.10). Không đổi
    * version (chỉ regenerate mới tăng), không đổi status/decision.
@@ -467,6 +468,7 @@ interface RawQueueStats {
 
 /** BriefOut của backend (POST /briefs/generate, GET /briefs/{brief_id}). */
 interface RawBrief {
+  review_status?: 'awaiting_review' | 'accepted' | 'rejected';
   brief_id: number;
   code_module: string;
   code_presentation: string;
@@ -547,6 +549,7 @@ function toBrief(raw: RawBrief): AdvisorBrief {
     : 'unavailable';
   return {
     briefId: raw.brief_id,
+    reviewStatus: raw.review_status,
     codeModule: raw.code_module,
     codePresentation: raw.code_presentation,
     studentKey: raw.student_key,
@@ -1435,6 +1438,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return toPrediction(raw);
   }
 
+  async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
+    const raw = await this.request<RawBrief | null>(`/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}/brief`);
+    return raw === null ? null : toBrief(raw);
+  }
+
   async generateBrief(ref: PredictionRef): Promise<AdvisorBrief> {
     // POST /briefs/generate — backend M8. LLM lỗi backend vẫn trả 200 với
     // status 'fallback_review'/'unavailable' (docs/API_CONTRACT.md §1.7).
@@ -1481,19 +1489,18 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     feedback?: string,
   ): Promise<BriefDecision> {
     // POST /briefs/{brief_id}/decision — body {"decision", "feedback"?}.
-    const comment = feedback?.trim();
     const raw = await this.request<RawBriefDecision>(
       `/briefs/${encodeURIComponent(String(briefId))}/decision`,
       {
         method: 'POST',
-        body: comment ? { decision, feedback: comment } : { decision },
+        body: { decision, feedback },
       },
     );
     return {
       briefId: raw.brief_id,
       decision: raw.decision === 'rejected' ? 'rejected' : 'accepted',
       decidedAt: raw.decided_at,
-      feedback: raw.feedback ?? null,
+      feedback: raw.feedback,
     };
   }
 
@@ -1664,7 +1671,8 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     init?: { method?: 'POST' | 'PUT'; body?: unknown; skipAuth?: boolean },
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$/.test(path) && init?.method === 'POST';
+    const timer = setTimeout(() => controller.abort(), isGeneration ? Math.max(this.timeoutMs, 240_000) : this.timeoutMs);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init?.body !== undefined) {
       headers['Content-Type'] = 'application/json';

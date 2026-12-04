@@ -443,7 +443,7 @@ export function OverviewPage({
               accent="primary"
             />
             <StatCard
-              label="Rủi ro cao (vượt ngưỡng 60%)"
+              label="Vượt ngưỡng của mô hình"
               value={stats?.aboveThreshold ?? 0}
               accent="noPrediction"
             />
@@ -466,7 +466,7 @@ export function OverviewPage({
             <section className={styles.card} aria-label="Rủi ro theo học phần">
               <h2 className={styles.cardTitle}>Rủi ro theo học phần</h2>
               <p className={styles.cardHint}>
-                Tỷ lệ sinh viên vượt ngưỡng rủi ro 60% trên tổng số đang theo
+                Tỷ lệ sinh viên vượt ngưỡng dự báo của từng mô hình trên tổng số đang theo
                 dõi.
               </p>
               {moduleRows.length === 0 ? (

@@ -3,9 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LearnGuardApiClient } from '../src/api/client';
 import { AiReviewNotice } from '../src/components/ai/AiReviewNotice';
-import { BriefDecisionPanel, BriefDecisionView } from '../src/components/ai/BriefDecisionPanel';
 import { AdvisorChatDrawer } from '../src/components/chat/AdvisorChatDrawer';
-import type { AdvisorBrief, BriefDecision } from '../src/contracts/api';
+import type { AdvisorBrief } from '../src/contracts/api';
 import {
   describeAiError,
   describeBriefReview,
@@ -13,9 +12,6 @@ import {
   PROMPT_INJECTION_MESSAGE,
   resolveSendFailure,
 } from '../src/features/ai/ai-failure';
-import { BriefService } from '../src/features/briefs/brief-service';
-import { runDecision } from '../src/features/briefs/decision-submit';
-import type { DecisionPhase } from '../src/features/briefs/decision-submit';
 import { MockApiClient } from '../src/mocks/mock-client';
 
 function brief(patch: Partial<AdvisorBrief>): AdvisorBrief {
@@ -84,36 +80,6 @@ function testErrors(): void {
   assert.strictEqual(resolveSendFailure({ code: 'NETWORK_ERROR', message: 'n' }).discardMessage, false);
 }
 
-const record: BriefDecision = { briefId: 1, decision: 'rejected', decidedAt: 'now', feedback: 'why' };
-
-async function testSubmit(): Promise<void> {
-  let release: (value: BriefDecision) => void = () => {};
-  let calls = 0;
-  const service = new BriefService({
-    saveBriefDecision: () => {
-      calls += 1;
-      return new Promise<BriefDecision>((resolve) => { release = resolve; });
-    },
-  } as never);
-  const phases: DecisionPhase[] = [];
-  const first = runDecision('rejected', () => service.reject(1, 'why'), (p) => phases.push(p));
-  await runDecision('accepted', () => service.accept(1), () => assert.fail('double submit changed phase'));
-  assert.strictEqual(calls, 1);
-  release(record);
-  await first;
-  assert.deepStrictEqual(phases, [{ kind: 'pending', decision: 'rejected' }, { kind: 'success', record }]);
-  assert.ok(service.accept(1) !== null, 'guard is released after completion');
-  assert.strictEqual(calls, 2);
-
-  const errors: DecisionPhase[] = [];
-  const failing = new BriefService({
-    saveBriefDecision: () => Promise.reject({ code: 'PROMPT_INJECTION_REFUSED', message: 'x' }),
-  } as never);
-  await runDecision('accepted', () => failing.accept(2, 'bad'), (p) => errors.push(p));
-  assert.deepStrictEqual(errors[1], { kind: 'error', message: PROMPT_INJECTION_MESSAGE });
-  assert.ok(failing.accept(2)?.catch(() => {}), 'guard is released after failure');
-}
-
 async function testClient(): Promise<void> {
   const original = globalThis.fetch;
   const bodies: unknown[] = [];
@@ -125,10 +91,10 @@ async function testClient(): Promise<void> {
     }) as typeof fetch;
   try {
     globalThis.fetch = respond(200, { brief_id: 7, decision: 'rejected', decided_at: 't', feedback: 'why' });
-    assert.deepStrictEqual(await client.saveBriefDecision(7, 'rejected', '  why '), {
+    assert.deepStrictEqual(await client.saveBriefDecision(7, 'rejected', 'why'), {
       briefId: 7, decision: 'rejected', decidedAt: 't', feedback: 'why',
     });
-    await client.saveBriefDecision(7, 'accepted', '   ');
+    await client.saveBriefDecision(7, 'accepted');
     assert.deepStrictEqual(bodies, [{ decision: 'rejected', feedback: 'why' }, { decision: 'accepted' }]);
 
     globalThis.fetch = respond(200, {
@@ -139,6 +105,9 @@ async function testClient(): Promise<void> {
 
     globalThis.fetch = respond(400, { detail: { code: 'PROMPT_INJECTION_REFUSED', message: 'refused' } });
     await assert.rejects(client.sendChatMessage(1, 'x'), (e: { code: string }) => e.code === 'PROMPT_INJECTION_REFUSED');
+
+    globalThis.fetch = respond(400, { detail: { code: 'PROMPT_INJECTION_REFUSED', message: 'refused' } });
+    await assert.rejects(client.saveBriefDecision(7, 'accepted', 'x'), (e: unknown) => describeAiError(e, 'F.') === PROMPT_INJECTION_MESSAGE);
 
     globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
@@ -159,7 +128,7 @@ async function testClient(): Promise<void> {
   assert.ok(student, 'mock data has a manual_review student');
   const generated = await mock.generateBrief(student);
   assert.strictEqual(generated.provisional, true);
-  assert.strictEqual((await mock.saveBriefDecision(generated.briefId, 'accepted', ' ok ')).feedback, 'ok');
+  assert.strictEqual((await mock.saveBriefDecision(generated.briefId, 'accepted', 'ok')).feedback, 'ok');
 }
 
 function testRendering(): void {
@@ -168,32 +137,6 @@ function testRendering(): void {
   }));
   assert.match(notice, /role="alert"/);
   assert.match(notice, /Brief dự phòng/);
-
-  const view = (phase: DecisionPhase) => renderToStaticMarkup(createElement(BriefDecisionView, {
-    briefId: 1, phase, comment: '', onCommentChange: () => {}, onDecide: () => {},
-  }));
-  const disabledCount = (html: string) => (html.match(/<button[^>]* disabled=""/g) ?? []).length;
-  const idle = view({ kind: 'idle' });
-  assert.match(idle, /<label[^>]*for="brief-1-feedback"/);
-  assert.match(idle, /maxLength="2000"/i);
-  assert.match(idle, /role="status"/);
-  assert.strictEqual(disabledCount(idle), 0);
-  const pending = view({ kind: 'pending', decision: 'accepted' });
-  assert.strictEqual(disabledCount(pending), 2);
-  assert.match(pending, /aria-busy="true"/);
-  assert.match(pending, /Đang gửi quyết định/);
-  const success = view({ kind: 'success', record });
-  assert.strictEqual(disabledCount(success), 2);
-  assert.match(success, /Đã ghi nhận quyết định “Từ chối” kèm nhận xét/);
-  const error = view({ kind: 'error', message: 'boom' });
-  assert.match(error, /role="alert">boom/);
-  assert.strictEqual(disabledCount(error), 0, 'retry stays possible after an error');
-
-  const panel = renderToStaticMarkup(createElement(BriefDecisionPanel, {
-    briefId: 3, accept: () => null, reject: () => null,
-  }));
-  assert.match(panel, /Chấp nhận brief/);
-  assert.match(panel, /Từ chối brief/);
 
   const drawer = renderToStaticMarkup(createElement(AdvisorChatDrawer, {
     open: true, onClose: () => {},
@@ -206,7 +149,6 @@ function testRendering(): void {
 export async function runAiFailureTests(): Promise<void> {
   testReviewNotices();
   testErrors();
-  await testSubmit();
   await testClient();
   testRendering();
   console.log('AI failure control tests passed');

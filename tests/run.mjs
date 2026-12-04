@@ -6,6 +6,7 @@ const SUITES = [
   { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
   { entry: 'tests/test-prediction-display.ts', outFile: 'test-prediction-display' },
   { entry: 'tests/test-ai-failure.ts', outFile: 'test-ai-failure' },
+  { entry: 'tests/test-real-client.ts', outFile: 'test-real-client' },
 ];
 
 async function main() {
@@ -13,6 +14,7 @@ async function main() {
     await build({
       build: {
         ssr: true,
+        target: 'esnext',
         lib: {
           entry: resolve(process.cwd(), suite.entry),
           formats: ['es'],
@@ -24,15 +26,10 @@ async function main() {
     });
 
     const mod = await import(`./dist/${suite.outFile}.js`);
-    if (typeof mod.runPredictionDisplayTests === 'function') {
-      mod.runPredictionDisplayTests();
-    }
-    if (typeof mod.runAuthTests === 'function') {
-      await mod.runAuthTests();
-    }
-    if (typeof mod.runAiFailureTests === 'function') {
-      await mod.runAiFailureTests();
-    }
+    if (typeof mod.runPredictionDisplayTests === 'function') mod.runPredictionDisplayTests();
+    if (typeof mod.runAuthTests === 'function') await mod.runAuthTests();
+    if (typeof mod.runChatTests === 'function') await mod.runChatTests();
+    if (typeof mod.runAiFailureTests === 'function') await mod.runAiFailureTests();
   }
 }
 

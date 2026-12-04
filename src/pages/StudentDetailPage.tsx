@@ -20,15 +20,12 @@ import {
 } from '../components/ui';
 import { AdvisorChatDrawer } from '../components/chat';
 import { AiReviewNotice } from '../components/ai/AiReviewNotice';
-import { BriefDecisionPanel } from '../components/ai/BriefDecisionPanel';
 import { describeAiError, describeBriefReview } from '../features/ai/ai-failure';
-import { BriefService } from '../features/briefs/brief-service';
 import { FEATURE_LABELS, featureLabel, signalLabel } from '../features/advisor/feature-labels';
 import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './StudentDetailPage.module.css';
 
 const advisorService = new AdvisorService(apiClient);
-const briefService = new BriefService(apiClient);
 
 function formatPercent(value: number | null): string {
   return value === null ? '—' : `${Math.round(value * 100)}%`;
@@ -141,8 +138,8 @@ const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
   generated: 'Brief đã tạo (LLM)',
   fallback_review: 'Brief dự phòng — cần cố vấn xem xét',
   unavailable: 'Brief không khả dụng — cần cố vấn xem xét',
-  accepted: 'Đã chấp nhận (demo)',
-  rejected: 'Đã từ chối (demo)',
+  accepted: 'Đã chấp nhận',
+  rejected: 'Đã từ chối',
 };
 
 /** Chỉ true ở mock mode — dùng để hiện/ẩn ghi chú "Chế độ demo". */
@@ -349,6 +346,8 @@ export function StudentDetailPage(): ReactElement {
   const [brief, setBrief] = useState<AdvisorBrief | null>(null);
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [decisionMessage, setDecisionMessage] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [editingBrief, setEditingBrief] = useState(false);
   const [editDraft, setEditDraft] = useState<BriefEditDraft | null>(null);
@@ -380,6 +379,11 @@ export function StudentDetailPage(): ReactElement {
       .then((record) => {
         if (!cancelled) {
           setPrediction(record);
+          setBrief(null);
+          setBriefError(null);
+          void apiClient.getLatestBrief({codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey})
+            .then((saved) => { if (!cancelled) setBrief(saved); })
+            .catch((cause: unknown) => { if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.')); });
           setLoading(false);
         }
       })
@@ -407,6 +411,12 @@ export function StudentDetailPage(): ReactElement {
       cancelled = true;
     };
   }, [params.codeModule, params.codePresentation, params.studentKey]);
+
+  // Brief/version mới không được giữ phản hồi và xác nhận của brief trước.
+  useEffect(() => {
+    setFeedback('');
+    setDecisionMessage(null);
+  }, [brief?.briefId, brief?.version]);
 
   // Card "Hành vi 4 tuần trước ngày cắt" (§1.13) — fetch song song với hồ
   // sơ, lỗi riêng KHÔNG làm chết trang; 404 student_not_found → ẩn card.
@@ -471,6 +481,21 @@ export function StudentDetailPage(): ReactElement {
     } finally {
       setBriefBusy(false);
     }
+  }
+
+  async function handleDecision(decision: 'accepted' | 'rejected'): Promise<void> {
+    if (!brief) return;
+    setBriefBusy(true);
+    setBriefError(null);
+    setDecisionMessage(null);
+    try {
+      await apiClient.saveBriefDecision(brief.briefId, decision, feedback.trim() || undefined);
+      setBrief({...brief, reviewStatus: decision});
+      setDecisionMessage(decision === 'accepted' ? 'Đã ghi nhận chấp nhận.' : 'Đã ghi nhận từ chối.');
+      setFeedback('');
+    } catch (cause) {
+      setBriefError(describeAiError(cause, 'Không lưu được quyết định.'));
+    } finally { setBriefBusy(false); }
   }
 
   /** Vào chế độ edit inline — khởi tạo bản nháp từ brief hiện tại. */
@@ -644,7 +669,7 @@ export function StudentDetailPage(): ReactElement {
           </div>
           <div>
             <dt>Độ không chắc chắn</dt>
-            <dd>{display.showUncertainty ? formatPercent(prediction.uncertainty) : '—'}</dd>
+            <dd>{display.showUncertainty ? `${formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy` : '—'}</dd>
           </div>
           <div>
             <dt>Nhãn dự đoán</dt>
@@ -970,7 +995,14 @@ export function StudentDetailPage(): ReactElement {
                 </ul>
               </>
             )}
+            <p>Trạng thái xem xét: {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}</p>
+            <label htmlFor="advisor-feedback">Phản hồi của cố vấn (lý do hoặc ghi chú)</label>
+            <textarea id="advisor-feedback" value={feedback} maxLength={4000}
+              onChange={(event) => setFeedback(event.target.value)} disabled={briefBusy} />
+            {decisionMessage && <p role="status">{decisionMessage}</p>}
             <div className={styles.briefActions}>
+              <Button disabled={briefBusy} onClick={() => { void handleDecision('accepted'); }}>Chấp nhận</Button>
+              <Button disabled={briefBusy} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>Từ chối</Button>
               <Button
                 variant="primary"
                 onClick={() => setChatOpen(true)}
@@ -999,18 +1031,6 @@ export function StudentDetailPage(): ReactElement {
                 </p>
               )}
             </div>
-          </div>
-        )}
-        {brief !== null && (
-          // Giữ mounted khi đang edit để không mất trạng thái quyết định.
-          <div hidden={editingBrief}>
-            <BriefDecisionPanel
-              key={`${brief.briefId}:${brief.version}`}
-              briefId={brief.briefId}
-              disabled={briefBusy}
-              accept={(id, feedback) => briefService.accept(id, feedback)}
-              reject={(id, feedback) => briefService.reject(id, feedback)}
-            />
           </div>
         )}
       </Card>

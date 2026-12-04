@@ -24,4 +24,3 @@ export function mapLoginError(error: unknown): string {
   }
   return 'Không thể đăng nhập. Vui lòng thử lại.';
 }
-

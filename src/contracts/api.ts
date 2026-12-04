@@ -107,6 +107,7 @@ export type BriefStatus =
  * trong API thật).
  */
 export interface AdvisorBrief {
+  reviewStatus?: 'awaiting_review' | 'accepted' | 'rejected';
   briefId: number;
   codeModule: string;
   codePresentation: string;
@@ -148,7 +149,7 @@ export interface BriefDecision {
   briefId: number;
   decision: 'accepted' | 'rejected';
   decidedAt: string;
-  feedback: string | null;
+  feedback?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
