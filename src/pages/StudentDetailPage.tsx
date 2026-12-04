@@ -135,12 +135,12 @@ const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
   generated: 'Brief đã tạo (LLM)',
   fallback_review: 'Brief dự phòng — LLM không khả dụng',
   unavailable: 'Brief không khả dụng — LLM không phản hồi',
-  accepted: 'Đã chấp nhận (demo)',
-  rejected: 'Đã từ chối (demo)',
+  accepted: 'Đã chấp nhận',
+  rejected: 'Đã từ chối',
 };
 
 /** Chỉ true ở mock mode — dùng để hiện/ẩn ghi chú "Chế độ demo". */
-const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK !== 'false';
+const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK === 'true';
 
 /**
  * List editor cho supportSuggestions/limitations ở chế độ edit brief:
@@ -343,6 +343,8 @@ export function StudentDetailPage(): ReactElement {
   const [brief, setBrief] = useState<AdvisorBrief | null>(null);
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [decisionMessage, setDecisionMessage] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [editingBrief, setEditingBrief] = useState(false);
   const [editDraft, setEditDraft] = useState<BriefEditDraft | null>(null);
@@ -374,6 +376,12 @@ export function StudentDetailPage(): ReactElement {
       .then((record) => {
         if (!cancelled) {
           setPrediction(record);
+          setBrief(null);
+          setDecisionMessage(null);
+          setFeedback('');
+          void apiClient.getLatestBrief({codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey})
+            .then((saved) => { if (!cancelled) setBrief(saved); })
+            .catch(() => { if (!cancelled) setBriefError('Không tải được brief đã lưu. Vui lòng tải lại trang.'); });
           setLoading(false);
         }
       })
@@ -467,6 +475,21 @@ export function StudentDetailPage(): ReactElement {
     } finally {
       setBriefBusy(false);
     }
+  }
+
+  async function handleDecision(decision: 'accepted' | 'rejected'): Promise<void> {
+    if (!brief) return;
+    setBriefBusy(true);
+    setBriefError(null);
+    setDecisionMessage(null);
+    try {
+      await apiClient.saveBriefDecision(brief.briefId, decision, feedback.trim() || undefined);
+      setBrief({...brief, reviewStatus: decision});
+      setDecisionMessage(decision === 'accepted' ? 'Đã ghi nhận chấp nhận.' : 'Đã ghi nhận từ chối.');
+      setFeedback('');
+    } catch {
+      setBriefError('Không lưu được quyết định. Vui lòng thử lại.');
+    } finally { setBriefBusy(false); }
   }
 
   /** Vào chế độ edit inline — khởi tạo bản nháp từ brief hiện tại. */
@@ -636,7 +659,7 @@ export function StudentDetailPage(): ReactElement {
           </div>
           <div>
             <dt>Độ không chắc chắn</dt>
-            <dd>{formatPercent(prediction.uncertainty)}</dd>
+            <dd>{formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy</dd>
           </div>
           <div>
             <dt>Nhãn dự đoán</dt>
@@ -971,7 +994,14 @@ export function StudentDetailPage(): ReactElement {
                 </ul>
               </>
             )}
+            <p>Trạng thái xem xét: {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}</p>
+            <label htmlFor="advisor-feedback">Phản hồi của cố vấn (lý do hoặc ghi chú)</label>
+            <textarea id="advisor-feedback" value={feedback} maxLength={4000}
+              onChange={(event) => setFeedback(event.target.value)} disabled={briefBusy} />
+            {decisionMessage && <p role="status">{decisionMessage}</p>}
             <div className={styles.briefActions}>
+              <Button disabled={briefBusy} onClick={() => { void handleDecision('accepted'); }}>Chấp nhận</Button>
+              <Button disabled={briefBusy} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>Từ chối</Button>
               <Button
                 variant="primary"
                 onClick={() => setChatOpen(true)}

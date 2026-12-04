@@ -23,6 +23,7 @@ export type PredictionOrderBy = 'risk_score' | 'uncertainty' | 'scored_at';
 
 export interface AdvisorSession {
   accessToken: string;
+  expiresAt?: number;
   role: UserRole;
   displayName: string;
 }
@@ -106,6 +107,7 @@ export type BriefStatus =
  * trong API thật).
  */
 export interface AdvisorBrief {
+  reviewStatus?: 'awaiting_review' | 'accepted' | 'rejected';
   briefId: number;
   codeModule: string;
   codePresentation: string;
@@ -145,6 +147,7 @@ export interface BriefDecision {
   briefId: number;
   decision: 'accepted' | 'rejected';
   decidedAt: string;
+  feedback?: string | null;
 }
 
 /* ------------------------------------------------------------------ */

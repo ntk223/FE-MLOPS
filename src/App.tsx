@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -29,6 +29,12 @@ function roleHome(role: UserRole): string {
 
 /** Redirects to /login when no valid session is stored. */
 function RequireAuth({ children }: { children: ReactElement }): ReactElement {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const expired = () => refresh((v) => v + 1);
+    window.addEventListener('learnguard-session-expired', expired);
+    return () => window.removeEventListener('learnguard-session-expired', expired);
+  }, []);
   const session = readSession();
   const location = useLocation();
   if (session === null) {

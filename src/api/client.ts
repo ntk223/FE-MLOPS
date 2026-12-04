@@ -1,3 +1,4 @@
+import { readSession, clearSession } from '../utils/session';
 import type {
   AdvisorBrief,
   AdvisorSession,
@@ -304,8 +305,7 @@ export interface StudentActivity {
 
 /**
  * Contract shared by the real client and the mock client
- * (docs/API_CONTRACT.md v1.1). Auth vẫn chỉ có ở mock cho đến khi backend
- * ships M6; briefs đã chạy real API (M8).
+ * (docs/API_CONTRACT.md v1.1). Auth và briefs chạy real API; mock chỉ bật bằng cấu hình tường minh.
  */
 export interface ILearnGuardApiClient {
   login(credentials: LoginCredentials): Promise<AdvisorSession>;
@@ -315,6 +315,7 @@ export interface ILearnGuardApiClient {
   listPredictionsForStudent(studentKey: string): Promise<PredictionPage>;
   /** Định danh dự đoán = PK composite (không có predictionId numeric). */
   generateBrief(ref: PredictionRef): Promise<AdvisorBrief>;
+  getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null>;
   /**
    * PUT /briefs/{brief_id} — chỉnh sửa nội dung brief (§1.10). Không đổi
    * version (chỉ regenerate mới tăng), không đổi status/decision.
@@ -323,6 +324,7 @@ export interface ILearnGuardApiClient {
   saveBriefDecision(
     briefId: number,
     decision: 'accepted' | 'rejected',
+    feedback?: string,
   ): Promise<BriefDecision>;
   /**
    * GET /evaluations?limit=… (§1.11) — danh sách lần chạy đánh giá tự động
@@ -430,6 +432,7 @@ interface RawQueueStats {
 
 /** BriefOut của backend (POST /briefs/generate, GET /briefs/{brief_id}). */
 interface RawBrief {
+  review_status?: 'awaiting_review' | 'accepted' | 'rejected';
   brief_id: number;
   code_module: string;
   code_presentation: string;
@@ -460,6 +463,7 @@ interface RawBriefDecision {
   brief_id: number;
   decision: string;
   decided_at: string;
+  feedback?: string | null;
 }
 
 const BRIEF_BACKEND_STATUSES: readonly BriefStatus[] = [
@@ -508,6 +512,7 @@ function toBrief(raw: RawBrief): AdvisorBrief {
     : 'unavailable';
   return {
     briefId: raw.brief_id,
+    reviewStatus: raw.review_status,
     codeModule: raw.code_module,
     codePresentation: raw.code_presentation,
     studentKey: raw.student_key,
@@ -1215,9 +1220,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {}
 
-  async login(_credentials: LoginCredentials): Promise<AdvisorSession> {
-    // Backend M6 auth chưa triển khai — docs/API_CONTRACT.md §2.
-    throw new BackendNotImplementedError('auth/login');
+  async login(credentials: LoginCredentials): Promise<AdvisorSession> {
+    const raw = await this.request<{access_token: string; role: AdvisorSession['role']; display_name: string; expires_in: number}>(
+      '/auth/login', { method: 'POST', body: credentials });
+    return { accessToken: raw.access_token, role: raw.role, displayName: raw.display_name,
+      expiresAt: Date.now() + raw.expires_in * 1000 };
   }
 
   async listPredictions(filters: StudentFilters): Promise<PredictionPage> {
@@ -1304,6 +1311,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return toPrediction(raw);
   }
 
+  async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
+    const raw = await this.request<RawBrief | null>(`/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}/brief`);
+    return raw === null ? null : toBrief(raw);
+  }
+
   async generateBrief(ref: PredictionRef): Promise<AdvisorBrief> {
     // POST /briefs/generate — backend M8. LLM lỗi backend vẫn trả 200 với
     // status 'fallback_review'/'unavailable' (docs/API_CONTRACT.md §1.7).
@@ -1347,19 +1359,21 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   async saveBriefDecision(
     briefId: number,
     decision: 'accepted' | 'rejected',
+    feedback?: string,
   ): Promise<BriefDecision> {
     // POST /briefs/{brief_id}/decision — body {"decision": "accepted"|"rejected"}.
     const raw = await this.request<RawBriefDecision>(
       `/briefs/${encodeURIComponent(String(briefId))}/decision`,
       {
         method: 'POST',
-        body: { decision },
+        body: { decision, feedback },
       },
     );
     return {
       briefId: raw.brief_id,
       decision: raw.decision === 'rejected' ? 'rejected' : 'accepted',
       decidedAt: raw.decided_at,
+      feedback: raw.feedback,
     };
   }
 
@@ -1530,16 +1544,18 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     init?: { method?: 'POST' | 'PUT'; body?: unknown },
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$/.test(path) && init?.method === 'POST';
+    const timer = setTimeout(() => controller.abort(), isGeneration ? Math.max(this.timeoutMs, 240_000) : this.timeoutMs);
+    const token = path === '/auth/login' ? null : readSession()?.accessToken;
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (init?.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
         method: init?.method ?? 'GET',
         signal: controller.signal,
-        headers:
-          init?.body !== undefined
-            ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-            : { Accept: 'application/json' },
+        headers,
         body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       });
     } catch (cause) {
@@ -1549,6 +1565,10 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       clearTimeout(timer);
     }
     if (!response.ok) {
+      if (response.status === 401 && path !== '/auth/login') {
+        clearSession();
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('learnguard-session-expired'));
+      }
       throw this.toApiError(response.status, await this.readDetail(response));
     }
     return (await response.json()) as T;

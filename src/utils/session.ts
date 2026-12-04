@@ -21,7 +21,11 @@ export function readSession(): AdvisorSession | null {
   }
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isAdvisorSession(parsed) ? parsed : null;
+    if (!isAdvisorSession(parsed) || (parsed.expiresAt !== undefined && parsed.expiresAt <= Date.now())) {
+      clearSession();
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }

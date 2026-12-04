@@ -345,6 +345,10 @@ export class MockApiClient implements ILearnGuardApiClient {
    * Hành vi tham chiếu giữ nguyên cho demo: regenerate cùng 1 dự đoán
    * (so khớp PK composite) → version + 1, status 'generated'.
    */
+  async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
+    return [...this.briefs].reverse().find((b) => b.codeModule === ref.codeModule && b.codePresentation === ref.codePresentation && b.studentKey === ref.studentKey) ?? null;
+  }
+
   async generateBrief(ref: PredictionRef): Promise<AdvisorBrief> {
     await this.delay();
 
@@ -449,6 +453,7 @@ export class MockApiClient implements ILearnGuardApiClient {
   async saveBriefDecision(
     briefId: number,
     decision: 'accepted' | 'rejected',
+    feedback?: string,
   ): Promise<BriefDecision> {
     await this.delay();
 
@@ -471,6 +476,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       briefId,
       decision,
       decidedAt: new Date().toISOString(),
+      feedback,
     };
   }
 
