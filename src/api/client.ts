@@ -4,6 +4,7 @@ import {
 } from '../features/ai/ai-failure';
 import type {
   AdvisorBrief,
+  PredictionRescore,
   AdvisorSession,
   BriefDecision,
   BriefEdits,
@@ -348,6 +349,9 @@ export interface ILearnGuardApiClient {
   listPredictions(filters: StudentFilters): Promise<PredictionPage>;
   getQueueStats(filters: StudentFilters): Promise<QueueStats>;
   getPrediction(ref: PredictionRef): Promise<StudentPrediction>;
+  previewPrediction(ref: PredictionRef): Promise<PredictionRescore>;
+  confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore>;
+  predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]>;
   listPredictionsForStudent(studentKey: string): Promise<PredictionPage>;
   /** Định danh dự đoán = PK composite (không có predictionId numeric). */
   generateBrief(ref: PredictionRef): Promise<AdvisorBrief>;
@@ -468,6 +472,7 @@ interface RawQueueStats {
 
 /** BriefOut của backend (POST /briefs/generate, GET /briefs/{brief_id}). */
 interface RawBrief {
+  prediction_stale?: boolean;
   review_status?: 'awaiting_review' | 'accepted' | 'rejected';
   brief_id: number;
   code_module: string;
@@ -548,6 +553,7 @@ function toBrief(raw: RawBrief): AdvisorBrief {
     ? (raw.status as BriefStatus)
     : 'unavailable';
   return {
+    predictionStale: raw.prediction_stale === true,
     briefId: raw.brief_id,
     reviewStatus: raw.review_status,
     codeModule: raw.code_module,
@@ -1438,6 +1444,22 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return toPrediction(raw);
   }
 
+  private predictionPath(ref: PredictionRef): string {
+    return `/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}`;
+  }
+
+  async previewPrediction(ref: PredictionRef): Promise<PredictionRescore> {
+    return toRescore(await this.request<RawRescore>(`${this.predictionPath(ref)}/rescore`, { method: 'POST' }));
+  }
+
+  async confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore> {
+    return toRescore(await this.request<RawRescore>(`${this.predictionPath(ref)}/rescore/${encodeURIComponent(requestId)}/confirm`, { method: 'POST' }));
+  }
+
+  async predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]> {
+    return (await this.request<RawRescore[]>(`${this.predictionPath(ref)}/rescores`)).map(toRescore);
+  }
+
   async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
     const raw = await this.request<RawBrief | null>(`/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}/brief`);
     return raw === null ? null : toBrief(raw);
@@ -1671,7 +1693,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     init?: { method?: 'POST' | 'PUT'; body?: unknown; skipAuth?: boolean },
   ): Promise<T> {
     const controller = new AbortController();
-    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$/.test(path) && init?.method === 'POST';
+    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$|\/rescore$/.test(path) && init?.method === 'POST';
     const timer = setTimeout(() => controller.abort(), isGeneration ? Math.max(this.timeoutMs, 240_000) : this.timeoutMs);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init?.body !== undefined) {
@@ -1778,4 +1800,23 @@ export interface ApiErrorLike {
   code: string;
   message: string;
   requestId?: string;
+}
+
+interface RawRescore {
+  request_id: string; state: 'preview' | 'confirmed'; actor_id: number;
+  created_at: string; confirmed_at: string | null;
+  before: RawPrediction; after: RawPrediction;
+}
+function toRescore(raw: RawRescore): PredictionRescore {
+  return {requestId: raw.request_id, state: raw.state, actorId: raw.actor_id,
+    createdAt: raw.created_at, confirmedAt: raw.confirmed_at,
+    before: rescorePrediction(raw.before), after: rescorePrediction(raw.after)};
+}
+
+function rescorePrediction(raw: RawPrediction): StudentPrediction {
+  const stored = raw as RawPrediction & {top_signals_json?: string; features_json?: string};
+  return toPrediction({...raw,
+    top_signals: stored.top_signals_json ? JSON.parse(stored.top_signals_json) : raw.top_signals,
+    features: stored.features_json ? JSON.parse(stored.features_json) : raw.features,
+  });
 }

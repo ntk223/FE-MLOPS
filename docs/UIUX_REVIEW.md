@@ -46,3 +46,22 @@ Thay đổi hiện ở working tree frontend; chưa triển khai lên OCI trong 
 ## Bổ sung: phong cách phù hợp giáo dục
 
 Theo yêu cầu tiếp theo, giao diện chuyển sang nhận diện cổng cố vấn học tập: xanh lá trầm, nền giấy ấm, tiêu đề serif và biểu tượng sách dùng chung. Điều hướng dùng “Hồ sơ học tập”; tổng quan trình bày công việc hỗ trợ thay cho ngôn ngữ xử lý sinh viên. Danh sách có ba bước quan sát – thấu hiểu – đồng hành, hình đại diện SV trung tính và mã giả danh. Đăng nhập giới thiệu tác vụ học vụ, giảm thuật ngữ hạ tầng/ML trong nội dung dành cho cố vấn. Bỏ dòng kỳ/model hardcoded không phản ánh đầy đủ dữ liệu tổng quan. Các màu cảnh báo, score và luồng phê duyệt tiếp tục giữ ý nghĩa nghiệp vụ.
+
+## Luồng cập nhật dự đoán trong hồ sơ (04/12/2026)
+
+Thẻ cập nhật nằm trước phần điểm nguy cơ: nút tính lại, trạng thái đang tính,
+vùng so sánh cũ/mới, xác nhận lưu hoặc bỏ bản xem trước. Vùng so sánh nhận focus
+khi xuất hiện, có nhãn truy cập; hành động chính bị khóa khi đang xử lý. Điểm
+thiếu dữ liệu được ẩn theo cùng quy tắc hồ sơ, điểm cần xem xét có nhãn tham khảo.
+Khi điểm không đổi, giao diện giải thích cùng dữ liệu/mô hình có thể cho cùng kết quả.
+
+Sau lưu, thông báo trạng thái và lịch sử thể hiện thời gian, người lưu, mô hình.
+Tóm tắt cũ có nhắc tạo lại, khóa chấp nhận/từ chối. Không tự gọi LLM hoặc tự thay
+mô hình. Khi chưa cấu hình artifact, UI hướng dẫn liên hệ quản trị thay vì tự
+chuyển mock. Mock gắn nhãn chưa gọi ML thật và không tạo điểm ngẫu nhiên.
+
+Đã thử luồng demo xem trước/xác nhận/lịch sử/tóm tắt cũ trên desktop và mobile
+390 px; mobile không tràn ngang (clientWidth = scrollWidth = 375 px). Bảng tín
+hiệu học tập có vùng cuộn riêng bằng bàn phím. Ảnh và log lưu tại workspace
+`evaluation-2026-12-04/rescoring/`. Đây là kiểm tra chức năng/bố cục nội bộ,
+chưa phải nghiên cứu người dùng hoặc kiểm toán screen reader đầy đủ.

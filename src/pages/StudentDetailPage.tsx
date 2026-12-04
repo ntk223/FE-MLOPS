@@ -9,6 +9,7 @@ import type {
 } from '../contracts/api';
 import type { StudentActivity } from '../api/client';
 import { apiClient } from '../api';
+import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import {
   Button,
@@ -486,7 +487,7 @@ export function StudentDetailPage(): ReactElement {
   }
 
   async function handleDecision(decision: 'accepted' | 'rejected'): Promise<void> {
-    if (!brief) return;
+    if (!brief || brief.predictionStale) return;
     setBriefAction(decision);
     setBriefError(null);
     setDecisionMessage(null);
@@ -644,6 +645,12 @@ export function StudentDetailPage(): ReactElement {
         </div>
       </header>
 
+      <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+        prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
+        onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
+      />
+      {brief?.predictionStale && <p role="status">Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.</p>}
+
       <Card>
         <div className={styles.statusRow}>
           {prediction.reviewReason !== null ? (
@@ -757,6 +764,7 @@ export function StudentDetailPage(): ReactElement {
             Không có tín hiệu nào cho dự đoán này.
           </p>
         ) : (
+          <div className={styles.signalScroll} role="region" aria-label="Bảng tín hiệu học tập" tabIndex={0}>
           <table className={styles.signalTable}>
             <caption className={styles.visuallyHidden}>
               Các tín hiệu đóng góp vào điểm nguy cơ (SHAP) cùng giá trị quan
@@ -795,6 +803,7 @@ export function StudentDetailPage(): ReactElement {
               ))}
             </tbody>
           </table>
+          </div>
         )}
         <p className={styles.disclaimer}>
           Mức đóng góp tính bằng Linear SHAP trên nền dữ liệu huấn luyện
@@ -1004,8 +1013,8 @@ export function StudentDetailPage(): ReactElement {
             {decisionMessage && <p role="status">{decisionMessage}</p>}
             {briefError && <p className={styles.briefError} role="alert">{briefError}</p>}
             <div className={styles.briefActions}>
-              <Button disabled={briefBusy} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
-              <Button disabled={briefBusy} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
+              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
+              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
               <Button
                 variant="secondary"
                 onClick={() => setChatOpen(true)}

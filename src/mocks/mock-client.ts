@@ -1,5 +1,6 @@
 import type {
   AdvisorBrief,
+  PredictionRescore,
   AdvisorSession,
   ApiError,
   BriefDecision,
@@ -163,6 +164,7 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
  */
 export class MockApiClient implements ILearnGuardApiClient {
   private students: StudentPrediction[];
+  private rescores: PredictionRescore[] = [];
 
   private briefs: AdvisorBrief[];
 
@@ -363,6 +365,37 @@ export class MockApiClient implements ILearnGuardApiClient {
       throw this.error('PREDICTION_NOT_FOUND', 'Không tìm thấy dự đoán.');
     }
     return found;
+  }
+
+  async previewPrediction(ref: PredictionRef): Promise<PredictionRescore> {
+    const before = structuredClone(await this.getPrediction(ref));
+    const requestId = crypto.randomUUID();
+    const result: PredictionRescore = {requestId, state: 'preview', actorId: 1,
+      createdAt: new Date().toISOString(), confirmedAt: null, demo: true,
+      before, after: {...structuredClone(before), runId: `demo-rescore-${requestId}`, scoredAt: new Date().toISOString()}};
+    this.rescores.push(result);
+    return structuredClone(result);
+  }
+
+  async confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore> {
+    await this.delay();
+    const job = this.rescores.find((row) => row.requestId === requestId &&
+      row.before.codeModule === ref.codeModule && row.before.codePresentation === ref.codePresentation && row.before.studentKey === ref.studentKey);
+    if (!job) throw this.error('RESCORE_NOT_FOUND', 'Không tìm thấy lượt dự đoán.');
+    if (job.state === 'confirmed') return structuredClone(job);
+    if (Date.now() - Date.parse(job.createdAt) > 15 * 60_000) throw this.error('HTTP_409', 'rescore_preview_expired');
+    const current = await this.getPrediction(ref);
+    if (JSON.stringify(current) !== JSON.stringify(job.before)) throw this.error('HTTP_409', 'prediction_changed_refresh_preview');
+    job.confirmedAt = new Date().toISOString(); job.after.scoredAt = job.confirmedAt; job.state = 'confirmed';
+    this.students = this.students.map((row) => row === current ? structuredClone(job.after) : row);
+    this.briefs = this.briefs.map((brief) => brief.codeModule === ref.codeModule && brief.codePresentation === ref.codePresentation && brief.studentKey === ref.studentKey ? {...brief, predictionStale: true} : brief);
+    this.chatSessions = this.chatSessions.map((chat) => chat.codeModule === ref.codeModule && chat.codePresentation === ref.codePresentation && chat.studentKey === ref.studentKey && chat.status === 'active' ? {...chat, status: 'archived'} : chat);
+    return structuredClone(job);
+  }
+
+  async predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]> {
+    await this.delay();
+    return structuredClone(this.rescores.filter((row) => row.state === 'confirmed' && row.before.codeModule === ref.codeModule && row.before.codePresentation === ref.codePresentation && row.before.studentKey === ref.studentKey).slice(-20).reverse());
   }
 
   /**

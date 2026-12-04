@@ -107,6 +107,7 @@ export type BriefStatus =
  * trong API thật).
  */
 export interface AdvisorBrief {
+  predictionStale?: boolean;
   reviewStatus?: 'awaiting_review' | 'accepted' | 'rejected';
   briefId: number;
   codeModule: string;
@@ -208,4 +209,15 @@ export interface ApiError {
   code: string;
   message: string;
   requestId?: string;
+}
+
+export interface PredictionRescore {
+  requestId: string;
+  state: 'preview' | 'confirmed';
+  actorId: number;
+  createdAt: string;
+  confirmedAt: string | null;
+  before: StudentPrediction;
+  after: StudentPrediction;
+  demo?: boolean;
 }

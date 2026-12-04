@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PredictionRescore, StudentPrediction } from '../../contracts/api';
+import { apiClient } from '../../api';
+import { Button, Card } from '../ui';
+import styles from './PredictionRefresh.module.css';
+
+export function rescoreError(error: unknown): string {
+  const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
+  if (/rescore_not_configured|rescore_artifacts_unavailable/.test(message)) return 'Chức năng cần được quản trị viên cấu hình mô hình và bộ dữ liệu tuần 4 trước khi sử dụng.';
+  if (/prediction_changed|artifacts_changed|preview_expired/.test(message)) return 'Dữ liệu hoặc mô hình đã thay đổi, hoặc bản xem trước đã hết hạn. Hãy tính lại trước khi lưu.';
+  if (/rate_limit/.test(message)) return 'Bạn đã tính lại nhiều lần. Vui lòng đợi một phút rồi thử lại.';
+  if (/requires_day_27/.test(message)) return 'Chức năng chỉ áp dụng cho dự đoán cuối tuần 4 có ngưỡng đã xác định.';
+  return 'Không thể cập nhật dự đoán lúc này. Vui lòng thử lại hoặc liên hệ quản trị viên.';
+}
+
+export function scoreText(prediction: StudentPrediction): string {
+  return prediction.status === 'insufficient_data' || prediction.status === 'no_prediction' || prediction.riskScore === null
+    ? 'Chưa đủ dữ liệu để hiển thị điểm' : `${(prediction.riskScore * 100).toFixed(1)}%${prediction.status === 'manual_review' ? ' (tham khảo)' : ''}`;
+}
+const dateText = (value: string | null) => value ? new Date(value).toLocaleString('vi-VN') : '—';
+
+export function PredictionRefresh({prediction, onUpdated, disabled = false}: {
+  prediction: StudentPrediction; onUpdated: (value: StudentPrediction) => void; disabled?: boolean;
+}) {
+  const [preview, setPreview] = useState<PredictionRescore | null>(null);
+  const [history, setHistory] = useState<PredictionRescore[]>([]);
+  const [busy, setBusy] = useState<'preview' | 'confirm' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const scope = `${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`;
+  const liveScope = useRef(scope); liveScope.current = scope;
+  const previewRegion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let active = true;
+    setHistoryError(false);
+    void apiClient.predictionHistory(prediction).then((rows) => {if (active) setHistory(rows);})
+      .catch(() => {if (active) setHistoryError(true);});
+    return () => {active = false;};
+  }, [scope, historyVersion]);
+  useEffect(() => {setPreview(null); setError(null); setMessage(null);}, [scope]);
+  useEffect(() => {if (preview) previewRegion.current?.focus();}, [preview]);
+
+  async function calculate() {
+    const requestedScope = scope;
+    setBusy('preview'); setError(null); setMessage(null); setPreview(null);
+    try {
+      const next = await apiClient.previewPrediction(prediction);
+      if (liveScope.current === requestedScope) setPreview(next);
+    } catch (cause) {if (liveScope.current === requestedScope) setError(rescoreError(cause));}
+    finally {if (liveScope.current === requestedScope) setBusy(null);}
+  }
+  async function confirm() {
+    if (!preview) return;
+    const requestedScope = scope;
+    setBusy('confirm'); setError(null);
+    try {
+      await apiClient.confirmPrediction(prediction, preview.requestId);
+      const latest = await apiClient.getPrediction(prediction);
+      if (liveScope.current !== requestedScope) return;
+      onUpdated(latest); setPreview(null); setHistoryVersion((v) => v + 1);
+      setMessage('Đã lưu dự đoán và lịch sử. Bản tóm tắt AI trước đó cần được cập nhật.');
+    } catch (cause) {if (liveScope.current === requestedScope) setError(rescoreError(cause));}
+    finally {if (liveScope.current === requestedScope) setBusy(null);}
+  }
+  return <Card>
+    <div className={styles.header}>
+      <div><h2 className={styles.title}>Cập nhật dự đoán</h2><p className={styles.description}>Tính lại từ bộ dữ liệu tuần 4 đã được cấu hình. Bạn xem trước kết quả rồi xác nhận lưu.</p></div>
+      <Button variant="secondary" loading={busy === 'preview'} disabled={disabled || busy !== null} onClick={() => void calculate()}>
+        {busy === 'preview' ? 'Đang tính dự đoán…' : 'Tính lại qua ML'}
+      </Button>
+    </div>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {message && <p role="status" className={styles.success}>{message}</p>}
+    {preview && <div ref={previewRegion} tabIndex={-1} className={styles.preview} role="region" aria-label="So sánh dự đoán trước khi lưu">
+      <h3>{preview.demo ? 'Xem trước minh họa — chưa gọi ML thật' : 'Kết quả xem trước — chưa lưu'}</h3>
+      <div className={styles.comparison}>
+        <div><span>Hiện tại</span><strong>{scoreText(preview.before)}</strong><small>{preview.before.modelVersion}</small><small>{dateText(preview.before.scoredAt)}</small></div>
+        <div><span>Kết quả mới</span><strong>{scoreText(preview.after)}</strong><small>{preview.after.modelVersion}</small><small>Dữ liệu: {preview.after.snapshotVersion}</small></div>
+      </div>
+      <p>Mốc dữ liệu: ngày {preview.after.cutoffDay}. Ngưỡng: {preview.after.threshold === null ? '—' : `${(preview.after.threshold * 100).toFixed(1)}%`}.</p>
+      {preview.before.riskScore === preview.after.riskScore && <p>Điểm không thay đổi. Cùng dữ liệu và mô hình có thể cho kết quả giống nhau.</p>}
+      <p>Bản xem trước có hiệu lực 15 phút. Lưu kết quả sẽ giữ lịch sử và kết thúc các phiên hỏi đáp đang dùng dữ liệu cũ.</p>
+      <div className={styles.actions}><Button disabled={disabled || busy !== null} loading={busy === 'confirm'} onClick={() => void confirm()}>Xác nhận lưu dự đoán</Button><Button variant="ghost" disabled={busy !== null} onClick={() => setPreview(null)}>Bỏ bản xem trước</Button></div>
+    </div>}
+    <details className={styles.history}><summary>Lịch sử cập nhật ({history.length}{history.length === 20 ? ' gần nhất' : ''})</summary>
+      {historyError ? <p role="status">Chưa tải được lịch sử. <button type="button" onClick={() => setHistoryVersion((v) => v + 1)}>Tải lại</button></p> : history.length === 0 ? <p>Chưa có lượt cập nhật đã lưu.</p> :
+        <ol>{history.map((row) => <li key={row.requestId}><strong>{scoreText(row.before)} → {scoreText(row.after)}</strong><span>{dateText(row.confirmedAt)} · Người lưu #{row.actorId}{row.demo ? ' · Minh họa' : ''}</span><small>Mô hình: {row.after.modelVersion}</small></li>)}</ol>}
+    </details>
+  </Card>;
+}

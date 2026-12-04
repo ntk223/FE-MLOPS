@@ -1,12 +1,12 @@
 # LearnGuard — API Contract Frontend ↔ Backend
 
-> **Phiên bản:** 1.1 (2026-11-06)
+> **Phiên bản:** 1.2 (2026-12-04)
 > **Nguồn chân lý:** backend OpenAPI tự sinh tại `GET /docs` (FastAPI) + `backend/docs/DB_CONTRACT.md` v1.0 rev2.
 > **Nguyên tắc:** frontend chỉ gọi REST API; không đụng DB, model registry, LLM.
 
 ---
 
-## 1. Endpoint hiện có của backend (đã chạy thật với DB demo 6.510 dòng)
+## 1. Endpoint hiện có của backend
 
 ### 1.1 `GET /health` → ops
 
@@ -267,7 +267,7 @@ Mapping snake_case ↔ camelCase (evaluations):
 
 ---
 
-## 1.12 `GET /audit-logs` — nhật ký hệ thống (backend đang code song song theo spec này) 🚧
+## 1.12 `GET /audit-logs` — nhật ký hệ thống
 
 Trang frontend "Nhật ký hệ thống" (`/audit`, **chỉ Quản trị**) đọc endpoint này. Backend trả **snake_case**, frontend map sang camelCase như §1.5.
 
@@ -317,7 +317,7 @@ Mapping snake_case ↔ camelCase (audit-logs):
 
 ---
 
-## 1.13 `GET /predictions/{code_module}/{code_presentation}/{student_key}/activity` — hành vi 4 tuần trước ngày cắt (backend đang code song song theo spec này) 🚧
+## 1.13 `GET /predictions/{code_module}/{code_presentation}/{student_key}/activity` — hành vi 4 tuần trước ngày cắt
 
 Trang Hồ sơ sinh viên (`StudentDetailPage`) đọc endpoint này cho card "Hành vi 4 tuần trước ngày cắt": bar chart clicks theo tuần + timeline bài nộp. Backend trả **snake_case**, frontend map sang camelCase như §1.5. Card fetch song song với hồ sơ; lỗi KHÔNG làm chết trang.
 
@@ -356,7 +356,63 @@ Trang Hồ sơ sinh viên (`StudentDetailPage`) đọc endpoint này cho card "H
 
 ---
 
-## 2. Tính năng backend CHƯA có — frontend chạy MOCK, không đụng API thật
+## 1.14 Cập nhật dự đoán ML
+
+Tất cả endpoint cần đăng nhập với vai cố vấn hoặc quản trị. Dùng cùng khóa
+`{code_module}/{code_presentation}/{student_key}` của hồ sơ. Không gửi đặc
+trưng, điểm dự đoán, đường dẫn mô hình hoặc ngưỡng do người dùng nhập.
+
+| Endpoint | Hành vi |
+|---|---|
+| `POST /predictions/{m}/{p}/{s}/rescore` | Chạy ML trên dữ liệu ngày 27 đã cấu hình; lưu bản xem trước, chưa sửa dự đoán hiện tại. Không cần body. |
+| `POST /predictions/{m}/{p}/{s}/rescore/{request_id}/confirm` | Chỉ người tạo xác nhận; kiểm bản cũ và artifact, ghi trong giao dịch. Không cần body. |
+| `GET /predictions/{m}/{p}/{s}/rescores` | Trả mảng tối đa 20 lượt đã xác nhận, mới nhất trước. |
+
+Response xem trước/xác nhận:
+
+| Backend | Frontend | Nội dung |
+|---|---|---|
+| `request_id` | `requestId` | UUID, giữ nguyên khi xác nhận hoặc thử lại |
+| `state` | `state` | `preview` hoặc `confirmed` |
+| `actor_id` | `actorId` | Người tạo và xác nhận |
+| `created_at`, `confirmed_at` | `createdAt`, `confirmedAt` | Thời gian ISO; thời gian xác nhận có thể null |
+| `before`, `after` | `before`, `after` | Bản ghi trước/sau, client ánh xạ thành `StudentPrediction` |
+
+`before`/`after` lưu dạng record nội bộ: `top_signals_json` và `features_json`
+là chuỗi JSON, khác với `top_signals`/`features` đã parse ở `PredictionOut`.
+Client `rescorePrediction()` parse hai trường này. Các trường định danh, điểm,
+nhãn, ngưỡng, trạng thái, phiên bản, `run_id` và `scored_at` được giữ đầy đủ.
+Bản xem trước hết hạn sau 15 phút; xác nhận lặp cùng UUID trả lại lượt đã lưu
+và không ghi đè dự đoán mới hơn. Client tải lại `getPrediction()` sau xác nhận.
+
+- 403 `rescore_owner_required`: xác nhận của người khác bị từ chối.
+- 404: không có hồ sơ/request hoặc request không thuộc hồ sơ.
+- 409: `prediction_changed_refresh_preview`, `rescore_preview_expired`,
+  `rescore_artifacts_changed` hoặc `rescore_requires_day_27_and_threshold`.
+- 429 `rescore_rate_limit`: đã có 5 lượt xem trước trong phút gần nhất.
+- 503: `rescore_not_configured`, `rescore_artifacts_unavailable`, `rescore_inference_failed`.
+- 504 `rescore_timeout`: tiến trình ML quá hạn 60 giây.
+
+Client dành tối thiểu 240 giây cho POST xem trước, không tự gọi lại; timeout
+đọc dữ liệu giữ nguyên. Giao diện cho bỏ bản xem trước, báo điểm không đổi,
+ẩn điểm khi thiếu dữ liệu và phân biệt rõ mock với ML thật.
+
+### Tóm tắt cũ sau cập nhật ML
+
+`BriefOut` thêm `prediction_stale` (boolean, client `predictionStale`). Khi
+xác nhận dự đoán mới, các tóm tắt hiện có được đánh dấu cũ và phiên chat đang
+hoạt động được chuyển `archived`. `prediction_run_id` nằm trong nội dung lưu
+để kiểm tra nguồn dự đoán của tóm tắt mới. Tóm tắt cũ vẫn xem được, UI khóa nút
+duyệt; API quyết định trả 409 `brief_prediction_stale_regenerate_required`.
+Tạo lại tóm tắt là thao tác riêng, không tự gọi LLM khi cập nhật ML.
+
+Cấu hình/migration: xem `backend/docs/PREDICTION_REFRESH.md` trong repo backend.
+Mock trả `demo: true`, giữ nguyên điểm, lưu lịch sử trong bộ nhớ; reload trang
+sẽ mất lịch sử mock. Chế độ thật lưu lịch sử trong PostgreSQL.
+
+---
+
+## 2. Trạng thái tích hợp và chế độ minh họa
 
 | Tính năng | Backend | Quy ước frontend đến khi backend sẵn sàng |
 |---|---|---|
@@ -364,8 +420,9 @@ Trang Hồ sơ sinh viên (`StudentDetailPage`) đọc endpoint này cho card "H
 | **Briefs** (generate/read/decide, M8) | ✅ Đã có (§1.7–§1.9) | Real mode: `generateBrief`/`saveBriefDecision` gọi thẳng `/briefs/*`; `fallback_review`/`unavailable` hiển thị nhãn "Brief dự phòng — LLM không khả dụng". Mock mode (demo) giữ mock briefs. |
 | **Brief edit** (PUT /briefs/{brief_id}, §1.10) | ✅ Đã có (§1.10) | Real mode: `editBrief` gọi thẳng `PUT /briefs/{id}` (edit không đổi version/status; `edited_at` reset về null khi regenerate). Mock mode giữ hành vi demo tương ứng. |
 | **Evaluations** (scorecard 3 gates, §1.11) | ✅ Đã có (§1.11) | Real mode: `listEvaluations`/`getEvaluation` gọi thẳng `/evaluations*`. Mock mode: 2 runs demo cứng (1 pass trọn, 1 có warn + fail) với nội dung tiếng Việt. |
-| **Audit logs** (GET /audit-logs, §1.12) | 🚧 Đang code song song theo đúng §1.12 | Real mode: `listAuditLogs` gọi thẳng `/audit-logs*` — 503 `database_not_configured` → error state + Thử lại. Mock mode: ~14 bản ghi demo (2 actor + 1 bản ghi hệ thống) hỗ trợ filter action/entity, độ trễ 300–700ms. Trang `/audit` chỉ hiển thị cho vai **Quản trị**. |
-| **Student activity** (GET /predictions/…/activity, §1.13) | 🚧 Đang code song song theo đúng §1.13 | Real mode: `getStudentActivity` gọi thẳng `/predictions/{m}/{p}/{s}/activity` — 404 `student_not_found` → ẩn card, 503 `oulad_data_not_configured` → dòng nhỏ "Không tải được dữ liệu hành vi". Mock mode: data hành vi sinh deterministic theo status dự đoán (insufficient_data ≈ 0 · scored rủi ro cao → tuần 3–4 rơi mạnh · còn lại đều). |
+| **Audit logs** (GET /audit-logs, §1.12) | ✅ Đã có (§1.12) | Real mode: `listAuditLogs` gọi thẳng `/audit-logs*` — 503 `database_not_configured` → error state + Thử lại. Mock mode: ~14 bản ghi demo (2 actor + 1 bản ghi hệ thống) hỗ trợ filter action/entity, độ trễ 300–700ms. Trang `/audit` chỉ hiển thị cho vai **Quản trị**. |
+| **Student activity** (GET /predictions/…/activity, §1.13) | ✅ Đã có (§1.13) | Real mode: `getStudentActivity` gọi thẳng `/predictions/{m}/{p}/{s}/activity` — 404 `student_not_found` → ẩn card, 503 `oulad_data_not_configured` → dòng nhỏ "Không tải được dữ liệu hành vi". Mock mode: data hành vi sinh deterministic theo status dự đoán (insufficient_data ≈ 0 · scored rủi ro cao → tuần 3–4 rơi mạnh · còn lại đều). |
+| **ML refresh** (xem trước/xác nhận/lịch sử, §1.14) | ✅ Đã có; cần migration và cấu hình artifact | Real mode gọi ba API; mock ghi rõ minh họa, không gọi ML thật. |
 | **Admin import/batches** | ❌ | Không có UI. |
 
 Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` theo đúng trình tự: backend merge → OpenAPI review → frontend sync. Frontend không tự chế endpoint.
@@ -380,9 +437,10 @@ Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` the
 | Login/session expiry/logout | ✅ JWT session with server role refresh |
 | Priority queue, filters, pagination | ✅ real API (sort mặc định `risk_score` DESC do backend) |
 | Student profile: disclaimer, signal attribution, uncertainty | ✅ real API |
+| Cập nhật dự đoán và lịch sử | ✅ real API §1.14; kiểm tóm tắt cũ, mock minh họa riêng |
 | Brief generate/read/edit/accept/reject | ✅ real API M8 (generate + decide + GET read + edit `PUT /briefs/{id}` §1.10) |
 | Evaluations dashboard (scorecard data/ml/llm) | ✅ trang `/evaluations` — real API §1.11 + mock demo 2 runs |
-| Nhật ký hệ thống (`/audit`, admin-only) | 🚧 trang `/audit` — GET /audit-logs §1.12 (backend đang code song song), mock demo ~14 bản ghi |
+| Nhật ký hệ thống (`/audit`, admin-only) | ✅ trang `/audit` — GET /audit-logs §1.12; mock demo riêng |
 | States: insufficient-data, manual-review, API error | ✅ đủ 4 status + error states |
 | Route advisor-only | ✅ client-side guard theo vai (§1.12 + App.tsx): Cố vấn → hàng đợi; Quản trị → đánh giá + nhật ký; vào nhầm route → trang "Không có quyền truy cập" |
-| Component tests, a11y, container | ⬜ TODO tiếp theo |
+| Component tests, a11y, container | Có kiểm thử render/control và kiểm tra bàn phím thủ công; kiểm toán khả năng tiếp cận đầy đủ và container là bước tiếp theo. |
