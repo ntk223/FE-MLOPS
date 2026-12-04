@@ -1,3 +1,7 @@
+import {
+  REQUEST_TIMEOUT_CODE,
+  REQUEST_TIMEOUT_MESSAGE,
+} from '../features/ai/ai-failure';
 import type {
   AdvisorBrief,
   AdvisorSession,
@@ -355,6 +359,7 @@ export interface ILearnGuardApiClient {
   saveBriefDecision(
     briefId: number,
     decision: 'accepted' | 'rejected',
+    feedback?: string,
   ): Promise<BriefDecision>;
   /**
    * GET /evaluations?limit=… (§1.11) — danh sách lần chạy đánh giá tự động
@@ -468,6 +473,7 @@ interface RawBrief {
   student_key: string;
   version: number;
   status: string;
+  provisional?: boolean;
   summary: string;
   reasons: Array<{ text?: unknown; evidence_features?: unknown }> | null;
   support_suggestions: unknown;
@@ -492,6 +498,7 @@ interface RawBriefDecision {
   brief_id: number;
   decision: string;
   decided_at: string;
+  feedback?: string | null;
 }
 
 const BRIEF_BACKEND_STATUSES: readonly BriefStatus[] = [
@@ -545,6 +552,7 @@ function toBrief(raw: RawBrief): AdvisorBrief {
     studentKey: raw.student_key,
     version: raw.version,
     status,
+    provisional: raw.provisional === true,
     summary: raw.summary,
     reasons: sanitizeBriefReasons(raw.reasons),
     supportSuggestions: sanitizeStringList(raw.support_suggestions),
@@ -1470,19 +1478,22 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   async saveBriefDecision(
     briefId: number,
     decision: 'accepted' | 'rejected',
+    feedback?: string,
   ): Promise<BriefDecision> {
-    // POST /briefs/{brief_id}/decision — body {"decision": "accepted"|"rejected"}.
+    // POST /briefs/{brief_id}/decision — body {"decision", "feedback"?}.
+    const comment = feedback?.trim();
     const raw = await this.request<RawBriefDecision>(
       `/briefs/${encodeURIComponent(String(briefId))}/decision`,
       {
         method: 'POST',
-        body: { decision },
+        body: comment ? { decision, feedback: comment } : { decision },
       },
     );
     return {
       briefId: raw.brief_id,
       decision: raw.decision === 'rejected' ? 'rejected' : 'accepted',
       decidedAt: raw.decided_at,
+      feedback: raw.feedback ?? null,
     };
   }
 
@@ -1673,7 +1684,14 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
         body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       });
     } catch (cause) {
-      // AbortError bọc cả timeout; network fail cũng vào đây.
+      // Brief/chat gọi LLM: abort do timer = timeout. Route khác (auth fallback
+      // dựa trên NETWORK_ERROR) giữ nguyên hành vi cũ.
+      if (controller.signal.aborted && path.startsWith('/briefs')) {
+        throw {
+          code: REQUEST_TIMEOUT_CODE,
+          message: REQUEST_TIMEOUT_MESSAGE,
+        } satisfies ApiErrorLike;
+      }
       throw this.toApiError(0, cause);
     } finally {
       clearTimeout(timer);

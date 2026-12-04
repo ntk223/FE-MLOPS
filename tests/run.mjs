@@ -5,6 +5,7 @@ const SUITES = [
   { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
   { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
   { entry: 'tests/test-prediction-display.ts', outFile: 'test-prediction-display' },
+  { entry: 'tests/test-ai-failure.ts', outFile: 'test-ai-failure' },
 ];
 
 async function main() {
@@ -28,6 +29,9 @@ async function main() {
     }
     if (typeof mod.runAuthTests === 'function') {
       await mod.runAuthTests();
+    }
+    if (typeof mod.runAiFailureTests === 'function') {
+      await mod.runAiFailureTests();
     }
   }
 }
