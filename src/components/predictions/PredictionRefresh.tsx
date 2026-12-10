@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PredictionRescore, StudentPrediction } from '../../contracts/api';
+import { predictionDisplay } from '../../features/advisor/prediction-display';
 import { apiClient } from '../../api';
 import { Button, Card } from '../ui';
 import styles from './PredictionRefresh.module.css';
@@ -14,8 +15,7 @@ export function rescoreError(error: unknown): string {
 }
 
 export function scoreText(prediction: StudentPrediction): string {
-  return prediction.status === 'insufficient_data' || prediction.status === 'no_prediction' || prediction.riskScore === null
-    ? 'Chưa đủ dữ liệu để hiển thị điểm' : `${(prediction.riskScore * 100).toFixed(1)}%${prediction.status === 'manual_review' ? ' (tham khảo)' : ''}`;
+  return predictionDisplay(prediction.status, prediction.predictedLabel).label;
 }
 const dateText = (value: string | null) => value ? new Date(value).toLocaleString('vi-VN') : '—';
 
@@ -66,27 +66,27 @@ export function PredictionRefresh({prediction, onUpdated, disabled = false}: {
   }
   return <Card>
     <div className={styles.header}>
-      <div><h2 className={styles.title}>Cập nhật dự đoán</h2><p className={styles.description}>Tính lại từ bộ dữ liệu tuần 4 đã được cấu hình. Bạn xem trước kết quả rồi xác nhận lưu.</p></div>
+      <div><h2 className={styles.title}>Cập nhật tình trạng học tập</h2><p className={styles.description}>Đánh giá lại từ dữ liệu học tập hiện có. Bạn xem trước kết quả rồi xác nhận lưu.</p></div>
       <Button variant="secondary" loading={busy === 'preview'} disabled={disabled || busy !== null} onClick={() => void calculate()}>
-        {busy === 'preview' ? 'Đang tính dự đoán…' : 'Tính lại qua ML'}
+        {busy === 'preview' ? 'Đang cập nhật…' : 'Đánh giá lại tình trạng'}
       </Button>
     </div>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {message && <p role="status" className={styles.success}>{message}</p>}
     {preview && <div ref={previewRegion} tabIndex={-1} className={styles.preview} role="region" aria-label="So sánh dự đoán trước khi lưu">
-      <h3>{preview.demo ? 'Xem trước minh họa — chưa gọi ML thật' : 'Kết quả xem trước — chưa lưu'}</h3>
+      <h3>{preview.demo ? 'Kết quả minh họa — không phải đánh giá thật' : 'Kết quả xem trước — chưa lưu'}</h3>
       <div className={styles.comparison}>
-        <div><span>Hiện tại</span><strong>{scoreText(preview.before)}</strong><small>{preview.before.modelVersion}</small><small>{dateText(preview.before.scoredAt)}</small></div>
-        <div><span>Kết quả mới</span><strong>{scoreText(preview.after)}</strong><small>{preview.after.modelVersion}</small><small>Dữ liệu: {preview.after.snapshotVersion}</small></div>
+        <div><span>Hiện tại</span><strong>{scoreText(preview.before)}</strong><small>{dateText(preview.before.scoredAt)}</small></div>
+        <div><span>Kết quả mới</span><strong>{scoreText(preview.after)}</strong></div>
       </div>
-      <p>Mốc dữ liệu: ngày {preview.after.cutoffDay}. Ngưỡng: {preview.after.threshold === null ? '—' : `${(preview.after.threshold * 100).toFixed(1)}%`}.</p>
-      {preview.before.riskScore === preview.after.riskScore && <p>Điểm không thay đổi. Cùng dữ liệu và mô hình có thể cho kết quả giống nhau.</p>}
+      <p>Số liệu được ghi nhận đến hết ngày {preview.after.cutoffDay} của học phần.</p>
+      {preview.before.riskScore === preview.after.riskScore && <p>Kết quả không thay đổi so với lần đánh giá trước.</p>}
       <p>Bản xem trước có hiệu lực 15 phút. Lưu kết quả sẽ giữ lịch sử và kết thúc các phiên hỏi đáp đang dùng dữ liệu cũ.</p>
-      <div className={styles.actions}><Button disabled={disabled || busy !== null} loading={busy === 'confirm'} onClick={() => void confirm()}>Xác nhận lưu dự đoán</Button><Button variant="ghost" disabled={busy !== null} onClick={() => setPreview(null)}>Bỏ bản xem trước</Button></div>
+      <div className={styles.actions}><Button disabled={disabled || busy !== null} loading={busy === 'confirm'} onClick={() => void confirm()}>Lưu tình trạng mới</Button><Button variant="ghost" disabled={busy !== null} onClick={() => setPreview(null)}>Bỏ bản xem trước</Button></div>
     </div>}
     <details className={styles.history}><summary>Lịch sử cập nhật ({history.length}{history.length === 20 ? ' gần nhất' : ''})</summary>
       {historyError ? <p role="status">Chưa tải được lịch sử. <button type="button" onClick={() => setHistoryVersion((v) => v + 1)}>Tải lại</button></p> : history.length === 0 ? <p>Chưa có lượt cập nhật đã lưu.</p> :
-        <ol>{history.map((row) => <li key={row.requestId}><strong>{scoreText(row.before)} → {scoreText(row.after)}</strong><span>{dateText(row.confirmedAt)} · Người lưu #{row.actorId}{row.demo ? ' · Minh họa' : ''}</span><small>Mô hình: {row.after.modelVersion}</small></li>)}</ol>}
+        <ol>{history.map((row) => <li key={row.requestId}><strong>{scoreText(row.before)} → {scoreText(row.after)}</strong><span>{dateText(row.confirmedAt)} · Người lưu #{row.actorId}{row.demo ? ' · Minh họa' : ''}</span></li>)}</ol>}
     </details>
   </Card>;
 }

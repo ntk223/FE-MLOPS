@@ -1,3 +1,4 @@
+import { RiskBadge } from '../components/ui/RiskBadge';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +17,6 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  RiskBar,
   Select,
   StatusBadge,
 } from '../components/ui';
@@ -71,14 +71,14 @@ const PRESENTATION_OPTIONS: SelectOption[] = [
 ];
 
 const SORT_OPTIONS: SelectOption[] = [
-  { value: 'risk_score', label: 'Điểm nguy cơ cao nhất' },
-  { value: 'uncertainty', label: 'Độ không chắc chắn cao nhất' },
-  { value: 'scored_at', label: 'Chấm điểm gần nhất' },
+  { value: 'risk_score', label: 'Ưu tiên cần quan tâm' },
+  { value: 'uncertainty', label: 'Ưu tiên cần xác minh' },
+  { value: 'scored_at', label: 'Đánh giá gần nhất' },
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: '', label: 'Tất cả' },
-  { value: 'scored', label: 'Có điểm nguy cơ' },
+  { value: 'scored', label: 'Đã có đánh giá' },
   { value: 'insufficient_data', label: 'Thiếu dữ liệu' },
   { value: 'manual_review', label: 'Cần xem xét thủ công' },
   { value: 'no_prediction', label: 'Không có dự đoán' },
@@ -233,29 +233,8 @@ export function AdvisorDashboardPage({
     },
     {
       key: 'risk',
-      header: 'Điểm nguy cơ',
-      render: (row) => {
-        if (row.status === 'scored') {
-          return (
-            <RiskBar
-              riskScore={row.riskScore}
-              threshold={row.threshold}
-              uncertainty={row.uncertainty}
-            />
-          );
-        }
-        return (
-          <span
-            className={
-              row.status === 'insufficient_data'
-                ? styles.noScoreReason
-                : `${styles.noScoreReason} ${styles.noScoreReasonWarn}`
-            }
-          >
-            {NO_SCORE_REASONS[row.status]}
-          </span>
-        );
-      },
+      header: 'Mức nguy cơ',
+      render: (row) => <RiskBadge status={row.status} predictedLabel={row.predictedLabel} />,
     },
     {
       key: 'status',
@@ -300,8 +279,8 @@ export function AdvisorDashboardPage({
       </header>
 
       <section className={styles.supportGuide} aria-label="Quy trình hỗ trợ học tập">
-        <div><span className={styles.stepNumber}>01</span><span><strong>Quan sát</strong><small>Xem điểm và trạng thái hồ sơ</small></span></div>
-        <div><span className={styles.stepNumber}>02</span><span><strong>Thấu hiểu</strong><small>Đối chiếu tín hiệu học tập</small></span></div>
+        <div><span className={styles.stepNumber}>01</span><span><strong>Quan sát</strong><small>Xem tình trạng học tập</small></span></div>
+        <div><span className={styles.stepNumber}>02</span><span><strong>Thấu hiểu</strong><small>Xem hoạt động và bài nộp</small></span></div>
         <div><span className={styles.stepNumber}>03</span><span><strong>Đồng hành</strong><small>Rà soát, trao đổi và ghi nhận</small></span></div>
       </section>
       <section className={styles.filterBar} aria-label="Bộ lọc danh sách">
@@ -408,7 +387,7 @@ export function AdvisorDashboardPage({
         </div>
         <p className={styles.updatedAt}>
           {queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt} · ` : ''}
-          Vạch trên thanh điểm là ngưỡng cảnh báo. Chỉ số không chắc chắn đo độ gần 50%, không phải khoảng tin cậy. Trạng thái thiếu dữ liệu cần được xem xét riêng.
+          Mức nguy cơ giúp xác định hồ sơ cần quan tâm. Cố vấn cần xem dữ liệu học tập và trao đổi với sinh viên trước khi quyết định hỗ trợ.
         </p>
       </div>
     </div>

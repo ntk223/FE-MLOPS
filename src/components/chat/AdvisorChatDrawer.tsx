@@ -225,8 +225,7 @@ export function AdvisorChatDrawer({
     }
   }, [messages, sending, open]);
 
-  // Calculate total session tokens
-  const totalTokens = messages.reduce((acc, m) => acc + (m.tokensUsed || 0), 0);
+
 
   const handleSendMessage = async (textToSend?: string) => {
     const content = (textToSend ?? inputMessage).trim();
@@ -297,7 +296,7 @@ export function AdvisorChatDrawer({
         onBriefFinalized(generatedBrief);
       }
     } catch (err) {
-      setFinalizeError(describeAiError(err, 'Không thể chốt Brief từ phiên hội thoại.'));
+      setFinalizeError(describeAiError(err, 'Không thể tạo tóm tắt từ phiên hội thoại.'));
     } finally {
       setFinalizing(false);
     }
@@ -323,9 +322,9 @@ export function AdvisorChatDrawer({
           <div className={styles.headerInfo}>
             <div className={styles.headerTitleRow}>
               <span className={styles.botIcon} aria-hidden="true">AI</span>
-              <h2 className={styles.headerTitle}>Advisor Copilot</h2>
+              <h2 className={styles.headerTitle}>Trợ lý cố vấn</h2>
               {session?.status === 'finalized' ? (
-                <Badge color="success">Đã chốt Brief</Badge>
+                <Badge color="success">Đã tạo tóm tắt</Badge>
               ) : (
                 <Badge color="primary">Đang tương tác</Badge>
               )}
@@ -340,9 +339,6 @@ export function AdvisorChatDrawer({
               <strong>
                 {predictionRef.codeModule}-{predictionRef.codePresentation}
               </strong>
-              {totalTokens > 0 && (
-                <span> · {totalTokens.toLocaleString('vi-VN')} tokens</span>
-              )}
             </p>
           </div>
 
@@ -357,7 +353,7 @@ export function AdvisorChatDrawer({
                 }}
                 disabled={sending || finalizing || messages.length <= 1}
               >
-                Chốt Brief
+                Tạo tóm tắt
               </Button>
             )}
             <button
@@ -381,7 +377,7 @@ export function AdvisorChatDrawer({
         {session?.status === 'finalized' && (
           <div className={styles.finalizedBanner}>
             <span>
-              ✓ <strong>Phiên đã chốt Brief:</strong> Nội dung trao đổi đã được tổng hợp thành bản thảo Brief chính thức (mã #{session.briefId ?? 'M8'}).
+              ✓ <strong>Phiên đã tạo tóm tắt:</strong> Nội dung trao đổi đã được tổng hợp thành bản tóm tắt dành cho cố vấn (mã #{session.briefId ?? 'M8'}).
             </span>
             <Button variant="secondary" onClick={onClose}>Về hồ sơ</Button>
           </div>
@@ -434,7 +430,7 @@ export function AdvisorChatDrawer({
                 fontSize: '0.875rem',
               }}
             >
-              🎉 <strong>Thành công!</strong> Bản tóm tắt tư vấn (Brief) đã được tạo và lưu vào hệ thống. Bạn có thể xem và duyệt ngay trên hồ sơ sinh viên.
+              🎉 <strong>Thành công!</strong> Bản tóm tắt tư vấn đã được tạo và lưu vào hệ thống. Bạn có thể xem và duyệt ngay trên hồ sơ sinh viên.
             </div>
           )}
 
@@ -469,19 +465,14 @@ export function AdvisorChatDrawer({
                   {!isAdvisor && msg.citedEvidence && msg.citedEvidence.length > 0 && (
                     <div className={styles.evidenceCard}>
                       <div className={styles.evidenceHeader}>
-                        <span>📊 Bằng chứng trích dẫn từ mô hình & VLE:</span>
+                        <span>📊 Dữ liệu học tập được trích dẫn:</span>
                       </div>
                       <div className={styles.evidenceChips}>
                         {msg.citedEvidence.map((ev: CitedEvidence, idx: number) => {
-                          const label = signalLabel(ev.featureName);
+                          const label = signalLabel(ev.featureName.split('__').at(-1) ?? ev.featureName);
                           const isRiskUp = ev.direction === 'increases_risk';
                           const isRiskDown = ev.direction === 'decreases_risk';
-                          const valText =
-                            ev.observedValue !== undefined && ev.observedValue !== null
-                              ? String(ev.observedValue)
-                              : ev.contribution !== undefined
-                              ? `${ev.contribution > 0 ? '+' : ''}${ev.contribution.toFixed(2)}`
-                              : '';
+                          const valText = ev.observedValue !== null && ev.observedValue !== undefined ? String(ev.observedValue) : '';
 
                           return (
                             <span
@@ -508,11 +499,7 @@ export function AdvisorChatDrawer({
                     </div>
                   )}
 
-                  {!isAdvisor && msg.tokensUsed > 0 && (
-                    <span className={styles.tokenBadge}>
-                      ⚡ {msg.tokensUsed} tokens
-                    </span>
-                  )}
+
                 </div>
               </div>
             );
@@ -595,7 +582,7 @@ export function AdvisorChatDrawer({
         {showFinalizeModal && (
           <div className={styles.finalizeDialogOverlay}>
             <div className={styles.finalizeCard} ref={finalizeRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="finalize-title">
-              <h3 id="finalize-title" className={styles.finalizeTitle}>Chốt phiên & Tạo Brief chính thức</h3>
+              <h3 id="finalize-title" className={styles.finalizeTitle}>Tổng hợp phiên trao đổi</h3>
               <p className={styles.finalizeDesc}>
                 Trợ lý sẽ tổng hợp hội thoại thành <strong>bản tóm tắt để cố vấn xem xét</strong>. Phiên chat sẽ kết thúc sau khi lưu. Bạn vẫn có thể chỉnh sửa, chấp nhận hoặc từ chối bản tóm tắt; thao tác này không gửi thông báo cho sinh viên.
               </p>
@@ -643,7 +630,7 @@ export function AdvisorChatDrawer({
                   onClick={() => void handleConfirmFinalize()}
                   disabled={finalizing}
                 >
-                  {finalizing ? 'Đang tổng hợp Brief...' : 'Xác nhận chốt & Lưu Brief'}
+                  {finalizing ? 'Đang tổng hợp…' : 'Tạo và lưu bản tóm tắt'}
                 </Button>
               </div>
             </div>

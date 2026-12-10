@@ -14,6 +14,7 @@ import { Button, EmptyState } from './components/ui';
 import { AdvisorDashboardPage } from './pages/AdvisorDashboardPage';
 import { AuditPage } from './pages/AuditPage';
 import { EvaluationsPage } from './pages/EvaluationsPage';
+import { DemoControlPage } from './pages/DemoControlPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { StudentDetailPage } from './pages/StudentDetailPage';
@@ -141,6 +142,7 @@ export function App(): ReactElement {
   return (
     <BrowserRouter>
       <Routes>
+        {import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && <Route path="/demo-control" element={<RequireAuth><RequireRole allow={['admin']}><DemoControlPage /></RequireRole></RequireAuth>} />}
         <Route
           path="/login"
           element={

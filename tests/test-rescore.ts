@@ -19,11 +19,11 @@ export async function runRescoreTests() {
   await mock.confirmPrediction(before, a.requestId);
   assert.equal((await mock.predictionHistory(before)).length, 1, 'confirmation is idempotent');
   await assert.rejects(mock.confirmPrediction(before, b.requestId), (error: {message: string}) => /prediction_changed/.test(error.message));
-  assert.equal(scoreText({...before, status: 'insufficient_data'}), 'Chưa đủ dữ liệu để hiển thị điểm');
+  assert.equal(scoreText({...before, status: 'insufficient_data'}), 'Chưa đủ dữ liệu');
   assert.match(rescoreError({message: 'rescore_not_configured'}), /quản trị viên/);
   assert.match(rescoreError({message: 'prediction_changed_refresh_preview'}), /tính lại/);
   const html = renderToStaticMarkup(createElement(PredictionRefresh, {prediction: before, onUpdated: () => {}}));
-  assert.match(html, /Tính lại qua ML/);
+  assert.match(html, /Đánh giá lại tình trạng/);
   assert.match(html, /Lịch sử cập nhật/);
 
   const original = globalThis.fetch;

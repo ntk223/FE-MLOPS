@@ -9,6 +9,7 @@ import type {
   EvaluationRunSummary,
   QueueStats,
 } from '../api/client';
+import { AdminStatisticsPanel } from '../components/admin/AdminStatisticsPanel';
 import { apiClient } from '../api';
 import { actionLabel, actionTone } from '../features/audit/audit-labels';
 import { Badge, Button, ErrorState, StatCard } from '../components/ui';
@@ -281,6 +282,7 @@ export function OverviewPage({
   /** admin = toàn cảnh hệ thống; advisor = góc nhìn công việc cố vấn. */
   variant?: OverviewVariant;
 }): ReactElement {
+  const [adminChartDays, setAdminChartDays] = useState(7);
   const isAdmin = variant === 'admin';
   const systemLinks = isAdmin;
   const [stats, setStats] = useState<QueueStats | null>(null);
@@ -372,7 +374,7 @@ export function OverviewPage({
     return () => {
       cancelled = true;
     };
-  }, [reloadToken]);
+  }, [reloadToken, isAdmin]);
 
   // Sau khi render bars với width 0 → flip sang % thật để transition chạy.
   useEffect(() => {
@@ -460,6 +462,8 @@ export function OverviewPage({
               accent="insufficient"
             />
           </div>
+
+          {isAdmin && <AdminStatisticsPanel reloadToken={reloadToken} days={adminChartDays} onDaysChange={setAdminChartDays} />}
 
           {/* Hàng 2 — bar chart rủi ro theo học phần + đánh giá gần nhất */}
           <div className={styles.grid}>

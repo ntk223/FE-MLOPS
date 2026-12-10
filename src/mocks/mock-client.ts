@@ -1,3 +1,5 @@
+import type {SupportState, SupportWrite, SupportSave, ProfileHistory, ProfileHistoryEvent} from '../contracts/support';
+import {readSession} from '../utils/session';
 import type {
   AdvisorBrief,
   PredictionRescore,
@@ -31,6 +33,9 @@ import type {
   LoginCredentials,
   QueueStats,
   StudentActivity,
+  ClassStatistics,
+  AdminStatistics,
+  ClassMetricKey,
 } from '../api/client';
 import {
   MOCK_AUDIT_LOGS,
@@ -39,6 +44,34 @@ import {
   MOCK_EVALUATION_RUNS,
   MOCK_STUDENTS,
 } from './data';
+
+// Mirror backend status gates even in the explicit demo mode.
+function predictionGateNotice(student?: StudentPrediction): string | null {
+  if (student?.status === 'manual_review') {
+    return '[TẠM THỜI] Mô hình chưa đủ chắc chắn để kết luận về hồ sơ này. ' +
+      'Hệ thống không gọi LLM và không tạo lời khuyên can thiệp tự động. ' +
+      'Cố vấn cần đối chiếu dữ liệu học tập, xác minh thông tin với sinh viên ' +
+      'và bổ sung dữ liệu trước khi đánh giá lại.';
+  }
+  if (student?.status === 'insufficient_data') {
+    return 'Không gọi mô hình AI: dự đoán ở trạng thái insufficient_data (thiếu dữ liệu). ' +
+      'Cố vấn cần kiểm tra dữ liệu học vụ hoặc liên hệ trực tiếp sinh viên.';
+  }
+  return null;
+}
+
+function applyPredictionGate(brief: AdvisorBrief, student?: StudentPrediction): void {
+  const notice = predictionGateNotice(student);
+  if (!notice) return;
+  brief.status = 'fallback_review';
+  brief.provisional = student?.status === 'manual_review';
+  brief.summary = notice;
+  brief.reasons = [];
+  brief.supportSuggestions = [];
+  brief.limitations = [`Không tạo được brief bằng LLM (lý do: ${student?.status}).`];
+  brief.modelName = 'status_gate';
+  brief.latencyMs = 0;
+}
 
 /**
  * RNG giả ngẫu nhiên deterministic cho mock activity — cùng 1 sinh viên
@@ -153,7 +186,15 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
         : Math.max(0, totalClicks - Math.round(totalClicks * 0.78)),
   }));
 
-  return { cutoffDay: cutoff, weeks, submissions, activityBreakdown };
+  const daily = weeks.flatMap((week) => {
+    const days = week.toDay - week.fromDay + 1;
+    const activeCount = week.clicks > 0 ? Math.max(1, week.daysActive) : 0;
+    return Array.from({ length: days }, (_, dayIndex) => ({
+      day: week.fromDay + dayIndex,
+      clicks: dayIndex < activeCount ? Math.floor(week.clicks / activeCount) + (dayIndex < week.clicks % activeCount ? 1 : 0) : 0,
+    }));
+  });
+  return { cutoffDay: cutoff, daily, weeks, submissions, activityBreakdown };
 }
 
 /**
@@ -164,6 +205,18 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
  */
 export class MockApiClient implements ILearnGuardApiClient {
   private students: StudentPrediction[];
+  private supportCases = new Map<string, SupportState>();
+  private supportRequests = new Map<string, {signature: string; profile: string}>();
+  private profileEvents = new Map<string, ProfileHistoryEvent[]>();
+  private nextProfileEvent = 1;
+  private supportKey(ref: PredictionRef) {return `${ref.codeModule}/${ref.codePresentation}/${ref.studentKey}`;}
+  private historyEvent(ref: PredictionRef, value: Partial<ProfileHistoryEvent> & Pick<ProfileHistoryEvent, 'kind' | 'title'>) {
+    const key = this.supportKey(ref);
+    const event: ProfileHistoryEvent = {eventId: `mock-event-${String(this.nextProfileEvent++).padStart(8, '0')}`,
+      occurredAt: new Date().toISOString(), actorName: readSession()?.displayName ?? 'Cố vấn (minh họa)', note: null,
+      status: null, previousStatus: null, actions: [], briefId: null, briefVersion: null, ...value};
+    this.profileEvents.set(key, [...(this.profileEvents.get(key) ?? []), event]);
+  }
   private rescores: PredictionRescore[] = [];
 
   private briefs: AdvisorBrief[];
@@ -403,6 +456,85 @@ export class MockApiClient implements ILearnGuardApiClient {
    * deterministic theo trạng thái dự đoán của sinh viên (xem
    * buildMockActivity). Không tìm thấy sinh viên → 404 student_not_found.
    */
+  async getSupport(ref: PredictionRef): Promise<SupportState> {
+    await this.getPrediction(ref);
+    return structuredClone(this.supportCases.get(this.supportKey(ref)) ?? {status: 'not_contacted', actions: [], version: 0, updatedAt: null, updatedBy: null});
+  }
+  async saveSupport(ref: PredictionRef, body: SupportWrite): Promise<SupportSave> {
+    const current = await this.getSupport(ref);
+    const key = this.supportKey(ref);
+    const actions = [...new Set(body.actions)].sort();
+    const signature = JSON.stringify({...body, note: body.note.trim(), actions});
+    const previous = this.supportRequests.get(body.requestId);
+    if (previous) {
+      if (previous.signature !== signature || previous.profile !== key) throw this.error('HTTP_409', 'support_request_reused');
+      return {...structuredClone(this.supportCases.get(key) ?? current), savedEntryId: body.requestId, replayed: true};
+    }
+    // Re-read after the async wait so concurrent writes see the latest version.
+    const latest = this.supportCases.get(key) ?? current;
+    if (body.expectedVersion !== latest.version) throw this.error('HTTP_409', 'support_version_conflict');
+    if (!body.note.trim() && body.status === latest.status && JSON.stringify(actions) === JSON.stringify([...latest.actions].sort())) throw this.error('HTTP_400', 'support_no_changes');
+    const updated: SupportState = {status: body.status, actions, version: latest.version + 1, updatedAt: new Date().toISOString(), updatedBy: readSession()?.displayName ?? 'Cố vấn (minh họa)'};
+    this.supportCases.set(key, updated); this.supportRequests.set(body.requestId, {signature, profile: key});
+    this.historyEvent(ref, {kind: 'support_update', title: 'Ghi nhận hỗ trợ', note: body.note.trim(), status: body.status, previousStatus: latest.status, actions});
+    return {...structuredClone(updated), savedEntryId: body.requestId, replayed: false};
+  }
+  async getProfileHistory(ref: PredictionRef, options: {limit?: number; offset?: number; snapshotAt?: string} = {}): Promise<ProfileHistory> {
+    const student = await this.getPrediction(ref);
+    const limit = options.limit ?? 20; const offset = options.offset ?? 0;
+    const snapshotAt = options.snapshotAt ?? new Date().toISOString();
+    const events = structuredClone(this.profileEvents.get(this.supportKey(ref)) ?? []);
+    const refreshes = this.rescores.filter(row => row.state === 'confirmed' && this.supportKey(row.before) === this.supportKey(ref));
+    for (const row of refreshes) if (row.confirmedAt) events.push({eventId: `refresh:${row.requestId}`, kind: 'prediction_updated', occurredAt: row.confirmedAt, title: 'Cập nhật dữ liệu học tập', actorName: 'Cố vấn (minh họa)', note: 'Đã xác nhận lưu kết quả đánh giá mới cho hồ sơ.', status: null, previousStatus: null, actions: [], briefId: null, briefVersion: null});
+    if (student.scoredAt && !refreshes.some(row => row.after.runId === student.runId)) events.push({eventId: `data:${student.runId}`, kind: 'prediction_updated', occurredAt: student.scoredAt, title: 'Dữ liệu học tập được ghi nhận', actorName: 'Hệ thống', note: `Số liệu theo dõi đến ngày ${student.cutoffDay} của học phần.`, status: null, previousStatus: null, actions: [], briefId: null, briefVersion: null});
+    for (const brief of this.briefs.filter(row => this.supportKey(row) === this.supportKey(ref))) {
+      if (brief.createdAt && !events.some(event => event.briefId === brief.briefId && event.kind === 'brief_created')) events.push({eventId: `brief:${brief.briefId}`, kind: 'brief_created', occurredAt: brief.createdAt, title: 'Bản tóm tắt hiện có', actorName: 'Cố vấn (minh họa)', note: null, status: null, previousStatus: null, actions: [], briefId: brief.briefId, briefVersion: brief.version});
+    }
+    const sorted = events.filter(event => event.occurredAt <= snapshotAt).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.eventId.localeCompare(a.eventId));
+    return {items: sorted.slice(offset, offset + limit), limit, offset, hasMore: sorted.length > offset + limit, snapshotAt};
+  }
+
+  async getAdminStatistics(days = 7): Promise<AdminStatistics> {
+    await this.delay();
+    const accepted = this.briefs.filter(b => b.reviewStatus === 'accepted' || (!b.reviewStatus && b.status === 'accepted')).length;
+    const rejected = this.briefs.filter(b => b.reviewStatus === 'rejected' || (!b.reviewStatus && b.status === 'rejected')).length;
+    const total = this.briefs.length;
+    // The mock stores no persistent LLM-call ledger. Do not invent call counts.
+    const endDate = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+    const items = Array.from({length: days}, (_, i) => {
+      const date = new Date(`${endDate}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - (days - 1 - i));
+      return {date: date.toISOString().slice(0, 10), totalCalls: 0, successfulCalls: 0, validationFailedCalls: 0, apiErrorCalls: 0};
+    });
+    return {scope: 'all_time', generatedAt: new Date().toISOString(),
+      llmDaily: {days, timezone: 'Asia/Ho_Chi_Minh', startDate: items[0].date, endDate, items},
+      llm: {totalCalls: 0, successfulCalls: 0, validationFailedCalls: 0, apiErrorCalls: 0, successRate: null, averageSuccessLatencyMs: null},
+      briefs: {total, accepted, rejected, awaitingReview: total - accepted - rejected, reviewed: accepted + rejected,
+        withLlmCalls: 0, acceptanceRate: accepted + rejected ? accepted / (accepted + rejected) : null, llmCallRate: total ? 0 : null}};
+  }
+
+  async getClassStatistics(ref: Pick<PredictionRef, 'codeModule' | 'codePresentation'>, cutoffDay = 27): Promise<ClassStatistics> {
+    await this.delay();
+    const students = this.students.filter(s => s.codeModule === ref.codeModule && s.codePresentation === ref.codePresentation && s.cutoffDay === cutoffDay);
+    if (!students.length) throw this.error('HTTP_404', 'Không tìm thấy lớp minh họa.');
+    const mean = (values: Array<number | null | undefined>) => {
+      const known = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      return {mean: known.length ? known.reduce((a, b) => a + b, 0) / known.length : null, sampleSize: known.length, missingCount: students.length - known.length};
+    };
+    const activities = students.map(s => buildMockActivity(s, this.students.indexOf(s)));
+    const metrics = {
+      total_clicks: mean(students.map(s => s.features.n_clicks_before_cutoff)),
+      average_score: mean(students.map(s => s.features.avg_score_submitted)),
+      submitted_assignments: mean(students.map(s => s.features.n_submitted_before_cutoff)),
+      active_days: mean(activities.map(a => a.weeks.filter(w => w.fromDay >= 0).reduce((sum, w) => sum + w.daysActive, 0))),
+      clicks_weeks_1_2: mean(activities.map(a => a.weeks.filter(w => w.fromDay >= 0 && w.fromDay < 14).reduce((sum, w) => sum + w.clicks, 0))),
+      clicks_weeks_3_4: mean(activities.map(a => a.weeks.filter(w => w.fromDay >= 14).reduce((sum, w) => sum + w.clicks, 0))),
+      days_since_last_activity: mean(activities.map(a => {const day = a.daily?.filter(d => d.clicks > 0).at(-1)?.day; return day === undefined ? null : cutoffDay - day;})),
+    } satisfies Record<ClassMetricKey, ReturnType<typeof mean>>;
+    return {codeModule: ref.codeModule, codePresentation: ref.codePresentation, cutoffDay, studentCount: students.length,
+      source: 'mock', includesCurrentStudent: true, metrics,
+      daily: Array.from({length: cutoffDay + 15}, (_, i) => ({day: i - 14, meanClicks: activities.reduce((sum, a) => sum + (a.daily?.find(d => d.day === i - 14)?.clicks ?? 0), 0) / students.length}))};
+  }
+
   async getStudentActivity(ref: PredictionRef): Promise<StudentActivity> {
     await this.delay();
     const index = this.students.findIndex(
@@ -479,12 +611,15 @@ export class MockApiClient implements ILearnGuardApiClient {
         'Nội dung minh họa; cố vấn cần kiểm chứng trước khi sử dụng.',
       ],
       editedAt,
+      createdAt: new Date().toISOString(),
     };
 
+    applyPredictionGate(brief, student);
     this.briefs = [
       ...this.briefs.filter((item) => item.briefId !== brief.briefId),
       brief,
     ];
+    this.historyEvent(ref, {kind: 'brief_created', title: 'Tạo bản tóm tắt', briefId: brief.briefId, briefVersion: brief.version});
     return brief;
   }
 
@@ -527,6 +662,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       updated,
       ...this.briefs.slice(index + 1),
     ];
+    this.historyEvent(updated, {kind: 'brief_edited', title: 'Chỉnh sửa bản tóm tắt', briefId, briefVersion: updated.version});
     return updated;
   }
 
@@ -552,6 +688,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       updated,
       ...this.briefs.slice(index + 1),
     ];
+    this.historyEvent(updated, {kind: 'brief_decision', title: decision === 'accepted' ? 'Chấp nhận bản tóm tắt' : 'Từ chối bản tóm tắt', briefId, note: feedback ?? null});
     return {
       briefId,
       decision,
@@ -914,9 +1051,9 @@ export class MockApiClient implements ILearnGuardApiClient {
         messageId: this.nextMessageId++,
         sessionId: session.sessionId,
         role: 'assistant',
-        content: `Xin chào Cố vấn! Tôi là Trợ lý Cố vấn Học thuật LearnGuard. Tôi đã tổng hợp dữ liệu dự đoán nguy cơ và chỉ số tương tác VLE của sinh viên ${params.studentKey}. Bạn có thể đặt câu hỏi hoặc chọn các câu hỏi gợi ý bên dưới để cùng phân tích.`,
+        content: predictionGateNotice(student) ?? `Xin chào Cố vấn! Tôi là Trợ lý Cố vấn Học thuật LearnGuard. Tôi đã tổng hợp dữ liệu dự đoán nguy cơ và chỉ số tương tác VLE của sinh viên ${params.studentKey}. Bạn có thể đặt câu hỏi hoặc chọn các câu hỏi gợi ý bên dưới để cùng phân tích.`,
         citedEvidence: [],
-        tokensUsed: 42,
+        tokensUsed: predictionGateNotice(student) ? 0 : 42,
         createdAt: now,
       });
     }
@@ -986,7 +1123,10 @@ export class MockApiClient implements ILearnGuardApiClient {
     let replyText = '';
     const citedEvidence: CitedEvidence[] = [];
 
-    if (
+    const gateNotice = predictionGateNotice(student);
+    if (gateNotice) {
+      replyText = gateNotice;
+    } else if (
       normalized.includes('nguy cơ') ||
       normalized.includes('tại sao') ||
       normalized.includes('rủi ro') ||
@@ -1083,7 +1223,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       replyText = `Cảm ơn câu hỏi của bạn. Dựa trên hồ sơ học tập của sinh viên ${session.studentKey} trong học phần ${session.codeModule}-${session.codePresentation}, sinh viên đang thuộc nhóm cần theo dõi sát sao. Bạn có thể hỏi sâu hơn về lịch sử tương tác VLE, các bài tập nộp trễ, hoặc yêu cầu soạn thảo kế hoạch can thiệp cụ thể. Khi hoàn tất, bạn có thể bấm **"Chốt & Tạo Brief chính thức"** để lưu kết quả.`;
     }
 
-    const tokensUsed = 180 + Math.floor(Math.random() * 80);
+    const tokensUsed = gateNotice ? 0 : 180 + Math.floor(Math.random() * 80);
 
     const assistantMsg: ChatMessage = {
       messageId: this.nextMessageId++,
@@ -1164,6 +1304,8 @@ export class MockApiClient implements ILearnGuardApiClient {
       createdAt: new Date().toISOString(),
       editedAt: null,
     };
+
+    applyPredictionGate(finalizedBrief, student);
 
     // Update session
     session.status = 'finalized';

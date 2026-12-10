@@ -346,11 +346,11 @@ Trang Hồ sơ sinh viên (`StudentDetailPage`) đọc endpoint này cho card "H
 }
 ```
 
-- `weeks` = 5 bucket cố định: "Trước khóa" (`from_day` âm) + Tuần 1–4 trong khoảng 0 → `cutoff_day`. Frontend vẽ bar chart: cột div height theo % `clicks`/max, gradient accent, cột "Trước khóa" mờ hơn (opacity .55); hover tooltip "`{clicks}` lượt · `{days_active}` ngày hoạt động".
-- `submissions` = timeline các bài assessed. Dot đặt theo `submitted_day` (fallback `assessment_day`) trên trục 0 → `cutoff_day`. Màu dot theo điểm: xanh ≥ 60 · vàng 40–59 · đỏ < 40 · xám rỗng `not_submitted`. Tooltip: "`{type}` · nộp ngày `{d}` · điểm `{s}` · trọng số `{w}`".
-- `score` / `submitted_day` = `null` khi chưa nộp/chưa chấm — frontend hiển thị dot xám, không crash.
-- `activity_breakdown` = tổng click theo category site — frontend render chips "Nhãn VN: N lượt" dưới cùng (category lạ giữ string gốc).
-- Mapping snake_case ↔ camelCase: `cutoff_day`→`cutoffDay`, `weeks[]`→`weeks[]` (`from_day`/`to_day`/`days_active`→`fromDay`/`toDay`/`daysActive`), `submissions[]`→`submissions[]` (`assessment_type`/`assessment_day`/`submitted_day`/`weight`→`assessmentType`/`assessmentDay`/`submittedDay`/`weight`), `activity_breakdown[]`→`activityBreakdown[]`.
+- `weeks` = 5 khoảng thời gian: trước khóa (ngày -14 đến -1) và tuần 1–4 (ngày 0 đến 27). Giao diện chuyển đổi giữa đường hoạt động theo ngày và theo tuần.
+- `submissions` đánh dấu hạn nộp trên biểu đồ và hiển thị danh sách bài đã nộp/chưa nộp, điểm và ngày nộp. `score` / `submitted_day` có thể là `null` khi chưa có dữ liệu.
+- `daily` = danh sách `{day, clicks}` từ ngày -14 đến hết ngày 27; cộng gộp các lượt trong ngày, điền 0 cho ngày không có hoạt động và không chứa ngày sau mốc quan sát. Frontend dùng để vẽ đường theo ngày và xác định lần hoạt động cuối; backend cũ không có trường này vẫn xem được biểu đồ theo tuần.
+- `activity_breakdown` = tổng lượt tương tác theo loại tài nguyên, được giữ trong API cho các màn hình cần chi tiết.
+- Mapping snake_case ↔ camelCase: `cutoff_day`→`cutoffDay`, `daily[]`→`daily[]`, `weeks[]`→`weeks[]` (`from_day`/`to_day`/`days_active`→`fromDay`/`toDay`/`daysActive`), `submissions[]`→`submissions[]` (`assessment_type`/`assessment_day`/`submitted_day`/`weight`→`assessmentType`/`assessmentDay`/`submittedDay`/`weight`), `activity_breakdown[]`→`activityBreakdown[]`.
 - Lỗi: 404 `student_not_found` (→ `HTTP_404` chuẩn §1.6) — frontend **ẩn card hoàn toàn**; 503 `oulad_data_not_configured` (→ `HTTP_503`) — frontend hiển thị dòng nhỏ "Không tải được dữ liệu hành vi", các card khác hoạt động bình thường.
 - Payload hỏng (weeks/submissions/breakdown không phải array, trường thiếu) → frontend fallback về giá trị an toàn (mảng rỗng / 0 / null), không crash UI.
 
@@ -412,6 +412,118 @@ sẽ mất lịch sử mock. Chế độ thật lưu lịch sử trong PostgreSQ
 
 ---
 
+## 1.15 `GET /predictions/{code_module}/{code_presentation}/class-statistics`
+
+Cần Bearer token của cố vấn hoặc quản trị viên. Query `cutoff_day` là ngày quan sát, mặc định 27, hợp lệ từ 0 đến 27.
+
+```http
+GET /predictions/AAA/2014J/class-statistics?cutoff_day=27
+```
+
+Response gồm `code_module`, `code_presentation`, `cutoff_day`, `student_count`, `source` (`oulad_active_registrations`), `includes_current_student` (`true`), `metrics` và `daily`.
+
+| Khóa trong `metrics` | Ý nghĩa |
+| --- | --- |
+| `total_clicks` | Tổng lượt tương tác đến ngày quan sát, gồm ngày trước khi bắt đầu học phần, giống chỉ số trong hồ sơ |
+| `active_days` | Số ngày có tương tác từ ngày 0 đến ngày quan sát |
+| `average_score` | Trung bình của điểm trung bình từng sinh viên có điểm; mỗi sinh viên có trọng số như nhau |
+| `submitted_assignments` | Số bài đã nộp, cả hạn nộp và ngày nộp không sau ngày quan sát |
+| `clicks_weeks_1_2` | Tổng tương tác ngày 0–13, giới hạn bởi ngày quan sát |
+| `clicks_weeks_3_4` | Tổng tương tác ngày 14 đến ngày quan sát |
+| `days_since_last_activity` | Khoảng cách tới lần hoạt động cuối trong cửa sổ biểu đồ từ -14 đến ngày quan sát |
+
+Mỗi chỉ số có dạng `{ "mean": 69.653125, "sample_size": 320, "missing_count": 28 }`. `mean` là `null` nếu không có mẫu; thiếu điểm và chưa ghi nhận hoạt động không bị thay bằng 0. Các chỉ số đếm vẫn tính cả sinh viên không tương tác/không nộp bài. `daily` chứa `{ "day": -14, "mean_clicks": 1.5 }` cho từng ngày đến ngày quan sát, tính trên toàn bộ lớp, kể cả sinh viên không tương tác trong ngày.
+
+Tập lớp được lấy từ **toàn bộ đăng ký học**, cùng học phần và kỳ học: đăng ký không sau ngày quan sát (ngày đăng ký trống được giữ), loại người đã rút học tính đến ngày đó. Không giới hạn theo số hồ sơ dự đoán hiện có trong DB. Không loại riêng sinh viên đang xem khỏi trung bình lớp. Không sử dụng nhãn kết quả cuối kỳ hay hoạt động sau ngày quan sát. API chỉ trả dữ liệu tổng hợp, không có mã sinh viên.
+
+Endpoint ghi audit `class_statistics`; cache theo lớp, ngày và dấu thời gian/kích thước của bốn file nguồn, tối đa 32 tập kết quả. Lỗi: 401 chưa đăng nhập; 404 không có lớp đang học tại ngày yêu cầu; 422 ngày ngoài phạm vi; 503 thiếu/chưa cấu hình dữ liệu nguồn. Lỗi so sánh không làm mất dữ liệu hồ sơ sinh viên trên giao diện.
+
+## 1.16 `GET /admin/statistics` — thống kê vận hành quản trị
+
+Chỉ quản trị viên có Bearer token được truy cập. Cố vấn nhận 403, chưa đăng nhập nhận 401; chưa cấu hình DB nhận 503. Không cần migration.
+
+Dữ liệu được tổng hợp trực tiếp từ `llm_calls` và `briefs` trong cùng một câu SQL (cùng snapshot), không dùng counter trong bộ nhớ nên không mất sau khi API khởi động lại. `scope` = `all_time`, `generated_at` là thời điểm đọc UTC.
+
+```json
+{
+  "scope": "all_time",
+  "generated_at": "2026-12-10T16:40:36Z",
+  "llm": {
+    "total_calls": 41,
+    "successful_calls": 27,
+    "validation_failed_calls": 8,
+    "api_error_calls": 6,
+    "success_rate": 0.6585365854,
+    "average_success_latency_ms": 4070.1481
+  },
+  "briefs": {
+    "total": 11,
+    "accepted": 2,
+    "rejected": 1,
+    "awaiting_review": 8,
+    "reviewed": 3,
+    "with_llm_calls": 11,
+    "acceptance_rate": 0.6666666667,
+    "llm_call_rate": 1.0
+  }
+}
+```
+
+- `success_rate` = yêu cầu có trạng thái `ok` / tổng dòng nhật ký LLM; gồm yêu cầu chat, tạo brief và tổng hợp hội thoại. Đây là yêu cầu được ứng dụng ghi nhận, không phải số lần HTTP tới từng provider hoặc số retry.
+- `average_success_latency_ms` chỉ lấy độ trễ của những yêu cầu thành công; không có yêu cầu thành công thì `null`.
+- `acceptance_rate` = `accepted / (accepted + rejected)` theo trạng thái hiện tại của mỗi mã brief. Không tính lượt thao tác accept/reject/edit trong `decisions`, không đưa brief chờ duyệt vào mẫu số. Tạo lại trên cùng mã brief chuyển trạng thái về chờ duyệt và không làm tăng tổng brief.
+- `with_llm_calls` đếm số mã brief khác nhau từng có dòng liên kết trong `llm_calls`; gọi nhiều lần chỉ tính một lần, bao gồm cả lượt gọi thất bại. Tỷ lệ này thể hiện lịch sử có yêu cầu LLM, không khẳng định nội dung phiên bản hiện tại đã được AI tạo thành công.
+- Các tỷ lệ trả theo thang 0–1; mẫu số bằng 0 trả `null`. Giao diện hiển thị `—`, không diễn giải thành 0% hoặc 100%.
+- Phạm vi toàn bộ lịch sử đã lưu, gồm các lượt minh họa/lỗi mô phỏng nếu được ghi vào DB. Không trả nội dung hội thoại, mã sinh viên hoặc dữ liệu cá nhân. Chỉ trang tổng quan admin tải endpoint này; lỗi riêng có nút thử lại và không chặn phần còn lại.
+
+### Biểu đồ quản trị và cửa sổ thời gian
+
+`GET /admin/statistics?days=7` (mặc định) hoặc `?days=30` bổ sung `llm_daily`. Query nhận số nguyên 1–30; ngoài phạm vi trả 422. Các thẻ tổng số và biểu đồ cơ cấu vẫn có phạm vi `all_time`, không bị lọc bởi `days`.
+
+`llm_daily` có `days`, `timezone` (`Asia/Ho_Chi_Minh`), `start_date`, `end_date` và `items`. Mỗi phần tử gồm `date` (YYYY-MM-DD), `total_calls`, `successful_calls`, `validation_failed_calls`, `api_error_calls`. Danh sách đi từ cũ đến mới, đủ số ngày, kể cả ngày 0 lượt. Ngày hiện tại chỉ tính các yêu cầu đã ghi nhận đến thời điểm trả dữ liệu; không lấy timestamp tương lai. Ranh giới ngày được đổi từ giờ Việt Nam sang UTC trước khi lọc `called_at`.
+
+Giao diện có cột xếp chồng theo ngày (7/30 ngày và bảng dữ liệu thu gọn), biểu đồ vòng kết quả LLM và biểu đồ vòng trạng thái brief. Phần trăm cơ cấu brief lấy trên **toàn bộ brief**, gồm cả chờ duyệt; khác với tỷ lệ chấp nhận ở thẻ thống kê, vốn chỉ tính trên số đã duyệt. Không có dữ liệu thì hiển thị trạng thái trống, không tạo dữ liệu giả. Bộ lọc ngày được giữ khi làm mới dashboard.
+
+## 1.17 Sổ theo dõi hỗ trợ và lịch sử hồ sơ
+
+Cả ba endpoint thuộc nhóm `/predictions`, yêu cầu đăng nhập cố vấn hoặc quản trị viên. Sổ dùng chung theo **học phần + kỳ học + mã sinh viên**, không phụ thuộc vào phiên chat. Ghi chú được lưu trong DB, không gửi tới LLM; các thao tác này không thay đổi dự đoán hoặc tự liên hệ sinh viên.
+
+### `GET /predictions/{m}/{p}/{s}/support`
+
+Trả `{status, actions, version, updated_at, updated_by}`. Hồ sơ chưa có sổ trả `not_contacted`, `actions: []`, `version: 0`, hai trường cập nhật `null`; GET không tạo bản ghi. Hồ sơ không tồn tại trả 404.
+
+Trạng thái: `not_contacted` (Chưa liên hệ), `contacted` (Đã trao đổi), `following_up` (Đang theo dõi), `closed` (Kết thúc hỗ trợ). Cố vấn có thể đổi lại trạng thái khi tiếp tục hỗ trợ; đây là trạng thái công việc, độc lập với mức nguy cơ học tập.
+
+### `POST /predictions/{m}/{p}/{s}/support`
+
+```json
+{
+  "status": "following_up",
+  "actions": ["one_to_one", "study_plan", "monitor_progress"],
+  "note": "Đã trao đổi về tiến độ bài tập và thống nhất hướng theo dõi tiếp.",
+  "expected_version": 0,
+  "request_id": "ddaf05d9-c851-4b6f-b03d-426858d5e80e"
+}
+```
+
+`actions` nhận các mã: `contact_student`, `one_to_one`, `study_plan`, `learning_resources`, `refer_support`, `monitor_progress`, `other`. Ghi chú tối đa 4.000 ký tự, được trim; không chấp nhận NUL/Unicode hỏng. Trạng thái, hành động và định dạng UUID được kiểm tra ở backend.
+
+Mỗi lần lưu hợp lệ cập nhật sổ hiện tại, tăng `version` và thêm một ghi nhận bất biến vào `support_entries`, cùng audit `support_record`, trong **một transaction**. Audit chỉ chứa metadata, không chép nội dung ghi chú. Không có API sửa/xóa ghi nhận cũ; chỉnh lại bằng một ghi nhận mới.
+
+Response gồm trạng thái sổ và `saved_entry_id`, `replayed`. `expected_version` phải khớp phiên bản mới nhất; lệch trả 409 `support_version_conflict`. Gửi lại cùng UUID và cùng payload/actor được xử lý idempotent; UUID dùng lại với nội dung hoặc hồ sơ khác trả 409 `support_request_reused`. Không có ghi chú/thay đổi trả 400 `support_no_changes`; dữ liệu sai trả 422. Khi xung đột, giao diện giữ ghi chú đang viết, cho tải trạng thái mới trước khi lưu lại.
+
+### `GET /predictions/{m}/{p}/{s}/history?limit=20&offset=0`
+
+Trả `{items, limit, offset, has_more, snapshot_at}`. `limit` 1–50, `offset` 0–5000; có thể truyền lại `snapshot_at` (ISO có timezone) khi xem các trang tiếp theo để loại sự kiện được thêm sau lần tải đầu. Mới nhất trước, sắp ổn định theo thời gian và mã sự kiện.
+
+Mỗi sự kiện có `event_id`, `kind`, `occurred_at`, `title`, `actor_name`, `note`, `status`, `previous_status`, `actions`, `brief_id`, `brief_version`. Các loại: `support_update`, `prediction_updated`, `brief_created`, `brief_edited`, `brief_decision`.
+
+Nguồn: ghi nhận hỗ trợ; lịch sử cập nhật dự đoán đã xác nhận; dữ liệu hiện tại của hồ sơ; audit tạo/chỉnh sửa/tổng hợp bản tóm tắt; quyết định và phản hồi cố vấn. Lượt xem, bản rescore chưa xác nhận và nội dung hội thoại riêng không được đưa vào dòng thời gian. Các join đều giới hạn theo đủ ba khóa hồ sơ, kể cả khi trùng mã sinh viên giữa học phần.
+
+Bản tóm tắt cũ không có audit được hiển thị bằng mốc bản ghi hiện có. Vì việc tạo lại thay nội dung trên cùng mã brief, lịch sử hiển thị mốc tạo/chỉnh sửa và phiên bản đã ghi trong audit, **không phục dựng nội dung phiên bản cũ**. Liên kết trong dòng thời gian mở bản tóm tắt hiện tại.
+
+Cần migration `6d7e8f901234` để thêm `support_cases` và `support_entries`; không thay đổi DDL của `ml_predictions`. Trong chế độ mock, dữ liệu hỗ trợ chỉ tồn tại trong bộ nhớ cho phiên minh họa.
+
 ## 2. Trạng thái tích hợp và chế độ minh họa
 
 | Tính năng | Backend | Quy ước frontend đến khi backend sẵn sàng |
@@ -444,3 +556,7 @@ Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` the
 | States: insufficient-data, manual-review, API error | ✅ đủ 4 status + error states |
 | Route advisor-only | ✅ client-side guard theo vai (§1.12 + App.tsx): Cố vấn → hàng đợi; Quản trị → đánh giá + nhật ký; vào nhầm route → trang "Không có quyền truy cập" |
 | Component tests, a11y, container | Có kiểm thử render/control và kiểm tra bàn phím thủ công; kiểm toán khả năng tiếp cận đầy đủ và container là bước tiếp theo. |
+
+### Chặn suy luận khi ML chưa chắc chắn
+
+Với `manual_review`, backend không gọi LLM ở cả tạo tóm tắt, chat và chốt hội thoại. Tóm tắt trả `fallback_review`, `provisional: true`, không có lý do hoặc đề xuất can thiệp; chỉ yêu cầu cố vấn xác minh và bổ sung dữ liệu. Chat trả thông báo cố định `[TẠM THỜI]`, không dùng token. `insufficient_data` tiếp tục bỏ qua LLM. Chế độ mock áp dụng cùng quy tắc. Kết quả đã lưu trước thay đổi vẫn là lịch sử; cần tạo lại tóm tắt để nhận chính sách mới.

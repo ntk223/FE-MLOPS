@@ -2,6 +2,10 @@ import { build } from 'vite';
 import { resolve } from 'path';
 
 const SUITES = [
+  { entry: 'tests/test-support-tracking.ts', outFile: 'test-support-tracking' },
+  { entry: 'tests/test-admin-statistics.ts', outFile: 'test-admin-statistics' },
+  { entry: 'tests/test-class-statistics.ts', outFile: 'test-class-statistics' },
+  { entry: 'tests/test-demo-control.ts', outFile: 'test-demo-control' },
   { entry: 'tests/test-rescore.ts', outFile: 'test-rescore' },
   { entry: 'tests/test-chat.ts', outFile: 'test-chat' },
   { entry: 'tests/test-auth.ts', outFile: 'test-auth' },
@@ -29,6 +33,9 @@ async function main() {
     });
 
     const mod = await import(`./dist/${suite.outFile}.js`);
+    if (typeof mod.runSupportTrackingTests === 'function') await mod.runSupportTrackingTests();
+    if (typeof mod.runAdminStatisticsTests === 'function') await mod.runAdminStatisticsTests();
+    if (typeof mod.runClassStatisticsTests === 'function') await mod.runClassStatisticsTests();
     if (typeof mod.runPredictionDisplayTests === 'function') mod.runPredictionDisplayTests();
     if (typeof mod.runAuthTests === 'function') await mod.runAuthTests();
     if (typeof mod.runChatTests === 'function') await mod.runChatTests();

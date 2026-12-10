@@ -35,5 +35,10 @@ try {
   await assert.rejects(() => client.getQuickPrompts());
   saveSession({accessToken: 'expired', displayName: 'Advisor', role: 'advisor', expiresAt: Date.now() - 1});
   assert.equal(readSession(), null);
+  globalThis.fetch = async () => new Response(JSON.stringify({cutoff_day: 27, daily: [{day: 0, clicks: 12}, {day: 1, clicks: 0}, {day: 'bad', clicks: 8}], weeks: []}));
+  const activity = await client.getStudentActivity({codeModule: 'AAA', codePresentation: '2014J', studentKey: 'synthetic'});
+  assert.deepEqual(activity.daily, [{day: 0, clicks: 12}, {day: 1, clicks: 0}]);
+  globalThis.fetch = async () => new Response(JSON.stringify({cutoff_day: 27, weeks: []}));
+  assert.deepEqual((await client.getStudentActivity({codeModule: 'AAA', codePresentation: '2014J', studentKey: 'synthetic'})).daily, []);
   console.log('Real client: login, bearer, feedback, expiry and network errors pass.');
 } finally { globalThis.fetch = originalFetch; }

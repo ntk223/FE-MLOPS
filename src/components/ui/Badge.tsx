@@ -32,7 +32,7 @@ export function Badge({ color = 'neutral', children }: BadgeProps): ReactElement
 
 /** Vietnamese labels for the 4 PredictionStatus values. */
 const statusLabel: Record<PredictionStatus, string> = {
-  scored: 'Có điểm nguy cơ',
+  scored: 'Đã có đánh giá',
   insufficient_data: 'Thiếu dữ liệu',
   manual_review: 'Cần xem xét thủ công',
   no_prediction: 'Không có dự đoán',

@@ -1,23 +1,31 @@
 import assert from 'node:assert';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { predictionDisplay } from '../src/features/advisor/prediction-display';
+import { StudentLearningOverview } from '../src/components/predictions/StudentLearningOverview';
+import { MOCK_STUDENTS } from '../src/mocks/data';
+import { RiskBadge } from '../src/components/ui/RiskBadge';
 
 export function runPredictionDisplayTests(): void {
-  for (const status of ['insufficient_data', 'no_prediction'] as const) {
-    const display = predictionDisplay(status, 1);
-    assert.strictEqual(display.showScore, false);
-    assert.strictEqual(display.showUncertainty, false);
-    assert.strictEqual(display.label, '—');
-    assert.ok(display.note);
+  assert.strictEqual(predictionDisplay('scored', 1).label, 'Nguy cơ cao');
+  assert.strictEqual(predictionDisplay('scored', 0).label, 'Nguy cơ thấp');
+  assert.strictEqual(predictionDisplay('scored', null).label, 'Chưa xác định mức nguy cơ');
+  // A stored label must never override the data/review gates.
+  for (const label of [0, 1, null] as const) {
+    assert.strictEqual(predictionDisplay('manual_review', label).label, 'Cần cố vấn xem xét');
+    assert.strictEqual(predictionDisplay('insufficient_data', label).label, 'Chưa đủ dữ liệu');
+    assert.strictEqual(predictionDisplay('no_prediction', label).label, 'Chưa có đánh giá');
   }
-  assert.deepStrictEqual(predictionDisplay('manual_review', 0), {
-    showScore: true, showUncertainty: true, scoreLabel: 'Điểm tham khảo',
-    label: 'Tạm thời: Bình thường (0), cần cố vấn xem xét', note: null,
-  });
-  assert.strictEqual(predictionDisplay('manual_review', 1).label, 'Tạm thời: Nguy cơ (1), cần cố vấn xem xét');
-  assert.strictEqual(predictionDisplay('manual_review', null).label, '— (chưa gán nhãn)');
-  assert.deepStrictEqual(predictionDisplay('scored', 1), {
-    showScore: true, showUncertainty: true, scoreLabel: 'Điểm', label: 'Nguy cơ (1)', note: null,
-  });
-  assert.strictEqual(predictionDisplay('scored', 0).label, 'Bình thường (0)');
-  assert.strictEqual(predictionDisplay('scored', null).label, '— (chưa gán nhãn)');
+  const html = renderToStaticMarkup(createElement(RiskBadge, {status: 'scored', predictedLabel: 1}));
+  assert.match(html, /Nguy cơ cao/);
+  assert.doesNotMatch(html, /%|uncertainty|SHAP|\(1\)/);
+  const overview = renderToStaticMarkup(createElement(StudentLearningOverview, {
+    prediction: MOCK_STUDENTS[0], loading: false, error: false,
+    activity: {cutoffDay: 27, weeks: [], daily: [], activityBreakdown: [], submissions: [
+      {assessmentType: 'TMA', assessmentDay: 24, submittedDay: 29, score: 99, weight: 10, status: 'submitted'},
+    ]},
+  }));
+  assert.match(overview, /1 bài đến hạn chưa được nộp/);
+  assert.doesNotMatch(overview, /99\/100 điểm|nộp ngày 29|NaN|undefined/);
+
 }

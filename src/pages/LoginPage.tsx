@@ -77,7 +77,10 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
       .then(() => {
         // Về trang chủ theo vai: Quản trị → Tổng quan, Cố vấn → Hàng đợi.
         const session = readSession();
-        navigate(session?.role === 'admin' ? '/overview' : '/', { replace: true });
+        const from = location.state && typeof location.state === 'object' ? (location.state as { from?: unknown }).from : null;
+        const destination = import.meta.env.DEV && session?.role === 'admin' && from === '/demo-control'
+          ? '/demo-control' : session?.role === 'admin' ? '/overview' : '/';
+        navigate(destination, { replace: true });
       })
       .catch((error: unknown) => {
         setSubmitError(mapLoginError(error));

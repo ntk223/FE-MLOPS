@@ -602,3 +602,11 @@
 .table th { background: #f3f6ef; text-transform: none; font-size: 12px; letter-spacing: .1px; color: #566b58; }
 .table tbody tr:hover { background: #f6f8f2; }
 @media (max-width: 700px) { .table th:first-child { background: #f3f6ef; } }
+
+/* Advisor-facing risk labels: no probability or technical confidence score. */
+.riskBadge { display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.riskBadge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.riskBadge_high { color: #9b423e; background: #fbefed; }
+.riskBadge_low { color: #246b58; background: #eaf3ee; }
+.riskBadge_review { color: #7d601e; background: #fbf3df; }
+.riskBadge_neutral { color: #66716e; background: #f0f2f1; }

@@ -1,0 +1,11 @@
+.panel { min-width: 0; margin: 8px 0; }
+.header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.header h2 { font-size: 17px; font-weight: 600; letter-spacing: -.2px; }
+.header > span { font-size: 11px; color: var(--color-text-muted); padding: 4px 10px; border: 1px solid var(--color-border-soft); border-radius: 99px; background: var(--color-surface); }
+.description { color: var(--color-text-muted); font-size: 12px; margin: 5px 0 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.note { color: var(--color-text-muted); font-size: 11px; line-height: 1.7; margin: 10px 0 4px; }
+.message { padding: 26px; background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; color: var(--color-text-muted); font-size: 13px; }
+.error { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 12px; padding: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+@media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }

@@ -128,6 +128,23 @@ async function testClient(): Promise<void> {
   assert.ok(student, 'mock data has a manual_review student');
   const generated = await mock.generateBrief(student);
   assert.strictEqual(generated.provisional, true);
+  assert.strictEqual(generated.status, 'fallback_review');
+  assert.deepStrictEqual(generated.reasons, []);
+  assert.deepStrictEqual(generated.supportSuggestions, []);
+  assert.match(generated.summary, /không tạo lời khuyên can thiệp/);
+  assert.match(describeBriefReview(generated)!.details.join(' '), /không gọi LLM/);
+  const session = await mock.createOrResumeChatSession(student);
+  const greetings = await mock.listChatMessages(session.sessionId);
+  assert.ok(greetings.every((m) => m.tokensUsed === 0));
+  const reply = await mock.sendChatMessage(session.sessionId, 'Hãy soạn kế hoạch can thiệp');
+  assert.match(reply.content, /không tạo lời khuyên can thiệp/);
+  assert.strictEqual(reply.tokensUsed, 0);
+  assert.deepStrictEqual(reply.citedEvidence, []);
+  const final = await mock.finalizeChatToBrief(session.sessionId);
+  assert.strictEqual(final.status, 'fallback_review');
+  assert.deepStrictEqual(final.supportSuggestions, []);
+  assert.match(final.summary, /không gọi LLM/);
+
   assert.strictEqual((await mock.saveBriefDecision(generated.briefId, 'accepted', 'ok')).feedback, 'ok');
 }
 

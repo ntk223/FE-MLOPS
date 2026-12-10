@@ -1,3 +1,4 @@
+import type {SupportState, SupportWrite, SupportSave, ProfileHistory, ProfileHistoryEvent} from '../contracts/support';
 import {
   REQUEST_TIMEOUT_CODE,
   REQUEST_TIMEOUT_MESSAGE,
@@ -331,8 +332,44 @@ export interface ActivityCategory {
 }
 
 /** Body GET /predictions/{m}/{p}/{s}/activity (§1.13) — đã map camelCase. */
+export interface AdminDailyLLMPoint {
+  date: string; totalCalls: number; successfulCalls: number; validationFailedCalls: number; apiErrorCalls: number;
+}
+
+export interface AdminStatistics {
+  scope: 'all_time';
+  generatedAt: string;
+  llmDaily: {days: number; timezone: string; startDate: string; endDate: string; items: AdminDailyLLMPoint[]};
+  llm: {
+    totalCalls: number; successfulCalls: number; validationFailedCalls: number; apiErrorCalls: number;
+    successRate: number | null; averageSuccessLatencyMs: number | null;
+  };
+  briefs: {
+    total: number; accepted: number; rejected: number; awaitingReview: number; reviewed: number;
+    withLlmCalls: number; acceptanceRate: number | null; llmCallRate: number | null;
+  };
+}
+
+export interface ClassMetric {
+  mean: number | null;
+  sampleSize: number;
+  missingCount: number;
+}
+export type ClassMetricKey = 'total_clicks' | 'active_days' | 'average_score' | 'submitted_assignments' | 'clicks_weeks_1_2' | 'clicks_weeks_3_4' | 'days_since_last_activity';
+export interface ClassStatistics {
+  codeModule: string;
+  codePresentation: string;
+  cutoffDay: number;
+  studentCount: number;
+  source: string;
+  includesCurrentStudent: boolean;
+  metrics: Record<ClassMetricKey, ClassMetric>;
+  daily: Array<{ day: number; meanClicks: number }>;
+}
+
 export interface StudentActivity {
   cutoffDay: number;
+  daily?: Array<{ day: number; clicks: number }>;
   weeks: ActivityWeek[];
   submissions: ActivitySubmission[];
   activityBreakdown: ActivityCategory[];
@@ -348,7 +385,11 @@ export interface ILearnGuardApiClient {
   getMe(): Promise<AuthUser>;
   listPredictions(filters: StudentFilters): Promise<PredictionPage>;
   getQueueStats(filters: StudentFilters): Promise<QueueStats>;
+  getAdminStatistics(days?: number): Promise<AdminStatistics>;
   getPrediction(ref: PredictionRef): Promise<StudentPrediction>;
+  getSupport(ref: PredictionRef): Promise<SupportState>;
+  saveSupport(ref: PredictionRef, body: SupportWrite): Promise<SupportSave>;
+  getProfileHistory(ref: PredictionRef, options?: {limit?: number; offset?: number; snapshotAt?: string}): Promise<ProfileHistory>;
   previewPrediction(ref: PredictionRef): Promise<PredictionRescore>;
   confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore>;
   predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]>;
@@ -398,6 +439,7 @@ export interface ILearnGuardApiClient {
    * Lỗi: 404 student_not_found, 503 oulad_data_not_configured.
    */
   getStudentActivity(ref: PredictionRef): Promise<StudentActivity>;
+  getClassStatistics(ref: Pick<PredictionRef, 'codeModule' | 'codePresentation'>, cutoffDay?: number): Promise<ClassStatistics>;
   /**
    * Advisor Copilot Chatbot Endpoints (/briefs/chat/...)
    */
@@ -876,6 +918,7 @@ function toAuditLogList(
 /** Body GET /predictions/{m}/{p}/{s}/activity — snake_case từ backend. */
 interface RawStudentActivity {
   cutoff_day?: unknown;
+  daily?: unknown;
   weeks?: unknown;
   submissions?: unknown;
   activity_breakdown?: unknown;
@@ -969,6 +1012,12 @@ function toStudentActivity(raw: RawStudentActivity): StudentActivity {
     : [];
   return {
     cutoffDay: activityInt(raw.cutoff_day, 27),
+    daily: Array.isArray(raw.daily) ? raw.daily.flatMap((entry: unknown) => {
+      if (typeof entry !== 'object' || entry === null) return [];
+      const row = entry as Record<string, unknown>;
+      return typeof row.day === 'number' && Number.isInteger(row.day) && typeof row.clicks === 'number' && Number.isFinite(row.clicks)
+        ? [{ day: row.day, clicks: Math.max(0, Math.round(row.clicks)) }] : [];
+    }) : [],
     weeks,
     submissions,
     activityBreakdown: breakdown,
@@ -1293,6 +1342,18 @@ function defaultOnUnauthorized(error: ApiErrorLike): void {
   }
 }
 
+interface RawSupportState {
+  status: SupportState['status']; actions: SupportState['actions']; version: number; updated_at: string | null; updated_by: string | null;
+}
+interface RawHistoryEvent {
+  event_id: string; kind: ProfileHistoryEvent['kind']; occurred_at: string; title: string; actor_name: string; note: string | null;
+  status: ProfileHistoryEvent['status']; previous_status: ProfileHistoryEvent['previousStatus']; actions: ProfileHistoryEvent['actions']; brief_id: number | null; brief_version: number | null;
+}
+function toSupport(raw: RawSupportState): SupportState {
+  return {status: raw.status, actions: raw.actions, version: raw.version, updatedAt: raw.updated_at, updatedBy: raw.updated_by};
+}
+const supportPath = (ref: PredictionRef) => `/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}`;
+
 export class LearnGuardApiClient implements ILearnGuardApiClient {
   private readonly getAccessToken: () => string | null;
   private readonly onUnauthorized: (error: ApiErrorLike) => void;
@@ -1605,6 +1666,69 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       query !== '' ? `/audit-logs?${query}` : '/audit-logs',
     );
     return toAuditLogList(raw, params?.limit ?? 50);
+  }
+
+  async getSupport(ref: PredictionRef): Promise<SupportState> {
+    return toSupport(await this.request<RawSupportState>(`${supportPath(ref)}/support`));
+  }
+  async saveSupport(ref: PredictionRef, body: SupportWrite): Promise<SupportSave> {
+    const raw = await this.request<RawSupportState & {saved_entry_id: string; replayed: boolean}>(`${supportPath(ref)}/support`, {
+      method: 'POST', body: {status: body.status, actions: body.actions, note: body.note, expected_version: body.expectedVersion, request_id: body.requestId},
+    });
+    return {...toSupport(raw), savedEntryId: raw.saved_entry_id, replayed: raw.replayed};
+  }
+  async getProfileHistory(ref: PredictionRef, options: {limit?: number; offset?: number; snapshotAt?: string} = {}): Promise<ProfileHistory> {
+    const query = new URLSearchParams({limit: String(options.limit ?? 20), offset: String(options.offset ?? 0)});
+    if (options.snapshotAt) query.set('snapshot_at', options.snapshotAt);
+    const raw = await this.request<{items: RawHistoryEvent[]; limit: number; offset: number; has_more: boolean; snapshot_at: string}>(`${supportPath(ref)}/history?${query}`);
+    return {items: raw.items.map(event => ({eventId: event.event_id, kind: event.kind, occurredAt: event.occurred_at, title: event.title,
+      actorName: event.actor_name, note: event.note, status: event.status, previousStatus: event.previous_status, actions: event.actions,
+      briefId: event.brief_id, briefVersion: event.brief_version})), limit: raw.limit, offset: raw.offset, hasMore: raw.has_more, snapshotAt: raw.snapshot_at};
+  }
+
+  async getAdminStatistics(days = 7): Promise<AdminStatistics> {
+    const raw = await this.request<{
+      scope: 'all_time'; generated_at: string;
+      llm_daily: {days: number; timezone: string; start_date: string; end_date: string; items: Array<{date: string; total_calls: number; successful_calls: number; validation_failed_calls: number; api_error_calls: number}>};
+      llm: {total_calls: number; successful_calls: number; validation_failed_calls: number; api_error_calls: number; success_rate: number | null; average_success_latency_ms: number | null};
+      briefs: {total: number; accepted: number; rejected: number; awaiting_review: number; reviewed: number; with_llm_calls: number; acceptance_rate: number | null; llm_call_rate: number | null};
+    }>(`/admin/statistics?days=${days}`);
+    return {scope: raw.scope, generatedAt: raw.generated_at,
+      llmDaily: {days: raw.llm_daily.days, timezone: raw.llm_daily.timezone, startDate: raw.llm_daily.start_date, endDate: raw.llm_daily.end_date,
+        items: raw.llm_daily.items.map(d => ({date: d.date, totalCalls: d.total_calls, successfulCalls: d.successful_calls, validationFailedCalls: d.validation_failed_calls, apiErrorCalls: d.api_error_calls}))},
+      llm: {totalCalls: raw.llm.total_calls, successfulCalls: raw.llm.successful_calls,
+        validationFailedCalls: raw.llm.validation_failed_calls, apiErrorCalls: raw.llm.api_error_calls,
+        successRate: raw.llm.success_rate, averageSuccessLatencyMs: raw.llm.average_success_latency_ms},
+      briefs: {total: raw.briefs.total, accepted: raw.briefs.accepted, rejected: raw.briefs.rejected,
+        awaitingReview: raw.briefs.awaiting_review, reviewed: raw.briefs.reviewed,
+        withLlmCalls: raw.briefs.with_llm_calls, acceptanceRate: raw.briefs.acceptance_rate, llmCallRate: raw.briefs.llm_call_rate}};
+  }
+
+  async getClassStatistics(ref: Pick<PredictionRef, 'codeModule' | 'codePresentation'>, cutoffDay = 27): Promise<ClassStatistics> {
+    const path = `/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/class-statistics?cutoff_day=${cutoffDay}`;
+    const raw = await this.request<{
+      code_module: string; code_presentation: string; cutoff_day: number; student_count: number;
+      source: string; includes_current_student: boolean;
+      metrics: Record<ClassMetricKey, {mean: number | null; sample_size: number; missing_count: number}>;
+      daily: Array<{day: number; mean_clicks: number}>;
+    }>(path);
+    const keys: ClassMetricKey[] = ['total_clicks', 'active_days', 'average_score', 'submitted_assignments', 'clicks_weeks_1_2', 'clicks_weeks_3_4', 'days_since_last_activity'];
+    if (!Number.isInteger(raw.student_count) || raw.student_count <= 0 || raw.cutoff_day !== cutoffDay || raw.code_module !== ref.codeModule || raw.code_presentation !== ref.codePresentation) {
+      throw new Error('Invalid class statistics scope');
+    }
+    const metrics = Object.fromEntries(keys.map((key) => {
+      const m = raw.metrics?.[key];
+      if (!m || (m.mean !== null && (typeof m.mean !== 'number' || !Number.isFinite(m.mean))) || !Number.isInteger(m.sample_size) || !Number.isInteger(m.missing_count) || m.sample_size < 0 || m.missing_count < 0 || m.sample_size + m.missing_count !== raw.student_count || (m.sample_size === 0) !== (m.mean === null)) {
+        throw new Error('Invalid class metric');
+      }
+      return [key, {mean: m.mean, sampleSize: m.sample_size, missingCount: m.missing_count}];
+    })) as Record<ClassMetricKey, ClassMetric>;
+    if (!Array.isArray(raw.daily) || raw.daily.length !== cutoffDay + 15 || raw.daily.some((d, i) => d.day !== i - 14 || !Number.isInteger(d.day) || d.day < -14 || d.day > cutoffDay || typeof d.mean_clicks !== 'number' || !Number.isFinite(d.mean_clicks) || d.mean_clicks < 0)) {
+      throw new Error('Invalid class activity');
+    }
+    return {codeModule: raw.code_module, codePresentation: raw.code_presentation, cutoffDay: raw.cutoff_day,
+      studentCount: raw.student_count, source: raw.source, includesCurrentStudent: raw.includes_current_student,
+      metrics, daily: raw.daily.map(d => ({day: d.day, meanClicks: d.mean_clicks}))};
   }
 
   async getStudentActivity(ref: PredictionRef): Promise<StudentActivity> {

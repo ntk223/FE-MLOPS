@@ -72,6 +72,9 @@ function fallbackCause(brief: AdvisorBrief): string {
       if (reason === 'llm_response_not_parseable') {
         return `Phản hồi của mô hình AI không hợp lệ nên đã bị loại bỏ. ${NO_INFERENCE}`;
       }
+      if (reason === 'manual_review') {
+        return 'Mô hình chưa đủ chắc chắn: không gọi LLM, không tạo lời khuyên can thiệp tự động. Hãy xác minh và bổ sung dữ liệu.';
+      }
       if (reason === 'insufficient_data') {
         return 'Không gọi mô hình AI: dự đoán thiếu dữ liệu đầu vào (insufficient_data).';
       }

@@ -7,30 +7,28 @@ import type {
   BriefStatus,
   StudentPrediction,
 } from '../contracts/api';
-import type { StudentActivity } from '../api/client';
+import type { StudentActivity, ClassStatistics } from '../api/client';
 import { apiClient } from '../api';
+import { RiskBadge } from '../components/ui/RiskBadge';
+import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
+import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import {
   Button,
   Card,
   ErrorState,
-  RiskBar,
   Spinner,
-  StatusBadge,
 } from '../components/ui';
 import { AdvisorChatDrawer } from '../components/chat';
 import { AiReviewNotice } from '../components/ai/AiReviewNotice';
 import { describeAiError, describeBriefReview } from '../features/ai/ai-failure';
-import { FEATURE_LABELS, featureLabel, signalLabel } from '../features/advisor/feature-labels';
+import { featureLabel, signalLabel } from '../features/advisor/feature-labels';
 import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './StudentDetailPage.module.css';
 
 const advisorService = new AdvisorService(apiClient);
-
-function formatPercent(value: number | null): string {
-  return value === null ? '—' : `${Math.round(value * 100)}%`;
-}
+type ActivityLoadState = 'loading' | 'ready' | 'error' | 'hidden';
 
 function formatDateTime(iso: string | null): string {
   if (iso === null) {
@@ -86,42 +84,6 @@ function SignalObservedValue({
   return <>{formatStatValue(name, value)}</>;
 }
 
-const STATUS_EXPLANATION: Record<StudentPrediction['status'], string> = {
-  scored:
-    'Sinh viên có đủ dữ liệu để mô hình chấm điểm nguy cơ tại thời điểm cắt (cutoff day).',
-  insufficient_data:
-    'Chưa đủ dữ liệu điểm/bài tập tại thời điểm cắt nên mô hình không gán nhãn được. Dự đoán sẽ cập nhật khi có thêm dữ liệu.',
-  manual_review:
-    'Mô hình không chắc chắn về dự đoán (uncertainty cao) — cần cố vấn xem xét thủ công trước khi kết luận.',
-  no_prediction:
-    'Mô hình không sinh được dự đoán cho sinh viên này trong đợt chạy gần nhất.',
-};
-
-/** Nhãn tiếng Việt cho category click trong activity_breakdown (§1.13). */
-const ACTIVITY_CATEGORY_LABELS: Record<string, string> = {
-  forum: 'Diễn đàn',
-  resources: 'Tài liệu',
-  quiz: 'Quiz',
-  homepage: 'Trang chủ',
-  content: 'Nội dung',
-  subpage: 'Trang con',
-  oucontent: 'Nội dung học',
-  url: 'Liên kết',
-  glossary: 'Thuật ngữ',
-  wiki: 'Wiki',
-};
-
-function activityCategoryLabel(category: string): string {
-  return ACTIVITY_CATEGORY_LABELS[category] ?? category;
-}
-
-/**
- * Trạng thái tải card "Hành vi 4 tuần trước ngày cắt" (§1.13):
- * - loading → dòng chờ; error → card hiện dòng nhỏ, không chết trang;
- * - hidden → 404 student_not_found → ẩn card hoàn toàn.
- */
-type ActivityLoadState = 'loading' | 'ready' | 'error' | 'hidden';
-
 /** Bản nháp chỉnh sửa brief (PUT /briefs/{id}, docs/API_CONTRACT.md §1.10). */
 interface BriefEditDraft {
   summary: string;
@@ -136,9 +98,9 @@ interface BriefEditDraft {
  * nằm ở AiReviewNotice (describeBriefReview).
  */
 const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
-  generated: 'Brief đã tạo (LLM)',
-  fallback_review: 'Brief dự phòng — cần cố vấn xem xét',
-  unavailable: 'Brief không khả dụng — cần cố vấn xem xét',
+  generated: 'Bản tóm tắt đã tạo',
+  fallback_review: 'Cần cố vấn xem xét',
+  unavailable: 'Chưa tạo được bản tóm tắt',
   accepted: 'Đã chấp nhận',
   rejected: 'Đã từ chối',
 };
@@ -201,140 +163,6 @@ function StringListEditor({
   );
 }
 
-/** Định dạng title của 1 dot timeline bài nộp (§1.13). */
-function submissionTitle(sub: StudentActivity['submissions'][number]): string {
-  const weight =
-    sub.weight !== null ? ` · trọng số ${sub.weight}` : '';
-  if (sub.status === 'not_submitted') {
-    return `${sub.assessmentType} · không nộp · hạn ngày ${sub.assessmentDay ?? '—'}${weight}`;
-  }
-  const score = sub.score !== null ? ` · điểm ${sub.score}` : '';
-  return `${sub.assessmentType} · nộp ngày ${sub.submittedDay ?? '—'}${score}${weight}`;
-}
-
-/** Class màu của 1 dot timeline theo điểm/nộp bài. */
-function submissionDotClass(
-  sub: StudentActivity['submissions'][number],
-): string {
-  if (sub.status === 'not_submitted' || sub.score === null) {
-    return styles.timelineDotMissing;
-  }
-  if (sub.score >= 60) {
-    return styles.timelineDotGood;
-  }
-  if (sub.score >= 40) {
-    return styles.timelineDotMid;
-  }
-  return styles.timelineDotLow;
-}
-
-/**
- * Nội dung card "Hành vi 4 tuần trước ngày cắt": bar chart clicks theo tuần,
- * timeline bài nộp và chips activity_breakdown (§1.13) — thuần CSS.
- */
-function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElement {
-  const cutoff = activity.cutoffDay;
-  const weeks = activity.weeks;
-  const maxClicks = Math.max(1, ...weeks.map((week) => week.clicks));
-
-  return (
-    <div>
-      {weeks.length === 0 ? (
-        <p className={styles.muted}>Không có dữ liệu hoạt động theo tuần.</p>
-      ) : (
-        <>
-          <div className={styles.activityChart}>
-            {weeks.map((week) => {
-              const heightPct = Math.round((week.clicks / maxClicks) * 100);
-              const isPreCourse = week.fromDay < 0;
-              return (
-                <div key={week.label} className={styles.activityCol}>
-                  <span className={styles.activityValue}>
-                    {week.clicks.toLocaleString('vi-VN')}
-                  </span>
-                  <div className={styles.activityTrack}>
-                    <div
-                      className={
-                        isPreCourse
-                          ? `${styles.activityBar} ${styles.activityBarPre}`
-                          : styles.activityBar
-                      }
-                      style={{ height: `${heightPct}%` }}
-                      title={`${week.clicks} lượt · ${week.daysActive} ngày hoạt động`}
-                    />
-                  </div>
-                  <span className={styles.activityWeekLabel}>{week.label}</span>
-                </div>
-              );
-            })}
-          </div>
-          <p className={styles.activityCutoffNote}>
-            Điểm được tính tại ngày cắt {cutoff}
-          </p>
-        </>
-      )}
-
-      <div className={styles.timelineBlock}>
-        <h3 className={styles.timelineTitle}>Bài nộp trước ngày cắt</h3>
-        {activity.submissions.length === 0 ? (
-          <p className={styles.muted}>Không có bài nộp nào trước ngày cắt.</p>
-        ) : (
-          <>
-            <div className={styles.timelineLegend}>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotGood}`} />
-                Điểm ≥ 60
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotMid}`} />
-                Điểm 40–59
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotLow}`} />
-                Điểm &lt; 40
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotMissing}`} />
-                Không nộp
-              </span>
-            </div>
-            <div className={styles.activityTimeline}>
-              {activity.submissions.map((sub, index) => {
-                const day = sub.submittedDay ?? sub.assessmentDay ?? 0;
-                const leftPct = cutoff > 0 ? Math.min(100, Math.max(0, (day / cutoff) * 100)) : 0;
-                return (
-                  <span
-                    key={`${sub.assessmentType}-${index}`}
-                    className={`${styles.timelineDot} ${submissionDotClass(sub)}`}
-                    style={{ left: `${leftPct}%` }}
-                    title={submissionTitle(sub)}
-                  />
-                );
-              })}
-            </div>
-            <div className={styles.timelineScale} aria-hidden="true">
-              <span>0</span>
-              <span>Ngày trong khóa</span>
-              <span>{cutoff}</span>
-            </div>
-          </>
-        )}
-      </div>
-
-      {activity.activityBreakdown.length > 0 && (
-        <div className={styles.chipList}>
-          {activity.activityBreakdown.map((category) => (
-            <span key={category.category} className={styles.chip}>
-              {activityCategoryLabel(category.category)}:{' '}
-              {category.clicks.toLocaleString('vi-VN')} lượt
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function StudentDetailPage(): ReactElement {
   const params = useParams<{
     codeModule: string;
@@ -351,6 +179,7 @@ export function StudentDetailPage(): ReactElement {
   const [feedback, setFeedback] = useState('');
   const [decisionMessage, setDecisionMessage] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [refreshOpen, setRefreshOpen] = useState(false);
   const [editingBrief, setEditingBrief] = useState(false);
   const [editDraft, setEditDraft] = useState<BriefEditDraft | null>(null);
   const [editBusy, setEditBusy] = useState(false);
@@ -358,6 +187,9 @@ export function StudentDetailPage(): ReactElement {
   const [editValidation, setEditValidation] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
+  const [classStatsLoading, setClassStatsLoading] = useState(false);
+  const [classStatsError, setClassStatsError] = useState(false);
   const [activity, setActivity] = useState<StudentActivity | null>(null);
   const [activityState, setActivityState] = useState<ActivityLoadState>('loading');
 
@@ -385,7 +217,7 @@ export function StudentDetailPage(): ReactElement {
           setBriefError(null);
           void apiClient.getLatestBrief({codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey})
             .then((saved) => { if (!cancelled) setBrief(saved); })
-            .catch((cause: unknown) => { if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.')); });
+            .catch((cause: unknown) => { if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được bản tóm tắt đã lưu. Vui lòng tải lại trang.')); });
           setLoading(false);
         }
       })
@@ -464,6 +296,17 @@ export function StudentDetailPage(): ReactElement {
       cancelled = true;
     };
   }, [params.codeModule, params.codePresentation, params.studentKey]);
+
+  useEffect(() => {
+    if (!prediction) return;
+    let cancelled = false;
+    setClassStats(null); setClassStatsLoading(true); setClassStatsError(false);
+    void apiClient.getClassStatistics(prediction, prediction.cutoffDay)
+      .then(stats => { if (!cancelled) setClassStats(stats); })
+      .catch(() => { if (!cancelled) setClassStatsError(true); })
+      .finally(() => { if (!cancelled) setClassStatsLoading(false); });
+    return () => { cancelled = true; };
+  }, [prediction?.codeModule, prediction?.codePresentation, prediction?.cutoffDay, prediction?.runId]);
 
   async function handleGenerateBrief(): Promise<void> {
     if (prediction === null) {
@@ -615,228 +458,66 @@ export function StudentDetailPage(): ReactElement {
 
   return (
     <div className={styles.page}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/">Hồ sơ học tập</Link>
-        <span aria-hidden="true"> / </span>
-        <span>
-          {prediction.codeModule} · {prediction.codePresentation}
-        </span>
-      </nav>
-
-      <header className={styles.header}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <h1 className={styles.title}>
-              Hồ sơ học tập — {prediction.codeModule} ·{' '}
-              {prediction.codePresentation}
-            </h1>
-            <p className={styles.studentKey}>
-              Mã giả danh (student key):{' '}
-              <code>{prediction.studentKey}</code>
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            onClick={() => setChatOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            💬 Hỏi đáp Trợ lý AI (Copilot)
-          </Button>
+      <header className={styles.profileHeader}>
+        <div>
+          <Link to="/" className={styles.backLink}>← Danh sách sinh viên</Link>
+          <h1 className={styles.profileTitle}>{prediction.studentKey}</h1>
+          <p className={styles.profileSubtitle}>Học phần {prediction.codeModule} · Kỳ {prediction.codePresentation} · Tuần {Math.floor(prediction.cutoffDay / 7) + 1}</p>
+        </div>
+        <div className={styles.headerActions}>
+          {IS_MOCK_MODE && <span className={styles.demoLabel}>Dữ liệu minh họa</span>}
+          <Button variant="secondary" onClick={() => setChatOpen(true)}>Hỏi trợ lý AI</Button>
+          <Button onClick={() => {
+            setRefreshOpen(true);
+            requestAnimationFrame(() => {
+              const section = document.getElementById('update-student-status');
+              section?.querySelector('summary')?.focus({ preventScroll: true });
+              section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+          }}>Cập nhật tình trạng sinh viên</Button>
         </div>
       </header>
-
-      <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
-        prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
-        onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
-      />
-      {brief?.predictionStale && <p role="status">Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.</p>}
-
-      <Card>
-        <div className={styles.statusRow}>
-          {prediction.reviewReason !== null ? (
-            <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
-          ) : (
-            <StatusBadge status={prediction.status} />
-          )}
-          <p className={styles.statusExplanation}>
-            {STATUS_EXPLANATION[prediction.status]}
-          </p>
-        </div>
-        <dl className={styles.metaGrid}>
-          <div>
-            <dt>Điểm nguy cơ</dt>
-            <dd>
-              {display.showScore ? (
-                <RiskBar
-                  riskScore={prediction.riskScore}
-                  threshold={prediction.threshold}
-                  uncertainty={prediction.uncertainty}
-                  scoreLabel={display.scoreLabel}
-                />
-              ) : <>— <span className={styles.muted}>{display.note}</span></>}
-            </dd>
-          </div>
-          <div>
-            <dt>Độ không chắc chắn</dt>
-            <dd>{display.showUncertainty ? `${formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy` : '—'}</dd>
-          </div>
-          <div>
-            <dt>Nhãn dự đoán</dt>
-            <dd>
-              {display.label}
-            </dd>
-          </div>
-          <div>
-            <dt>Thời điểm chấm</dt>
-            <dd>{formatDateTime(prediction.scoredAt)}</dd>
-          </div>
-        </dl>
-        <details className={styles.techDetails}>
-          <summary>Thông tin kỹ thuật (dành cho kiểm tra/audit)</summary>
-          <dl className={styles.metaGrid}>
-            <div>
-              <dt>Ngưỡng quyết định</dt>
-              <dd>{prediction.threshold ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>Cutoff day</dt>
-              <dd>{prediction.cutoffDay}</dd>
-            </div>
-            <div>
-              <dt>Phiên bản model</dt>
-              <dd>
-                <code>{prediction.modelVersion}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Phiên bản dữ liệu</dt>
-              <dd>
-                <code>{prediction.snapshotVersion}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Batch (run id)</dt>
-              <dd>
-                <code>{prediction.runId}</code>
-              </dd>
-            </div>
-          </dl>
-        </details>
-      </Card>
-
-      <Card>
-        <h2 className={styles.sectionTitle}>
-          Thống kê học tập (tại thời điểm cắt — day {prediction.cutoffDay})
-        </h2>
-        {Object.keys(prediction.features).length === 0 ? (
-          <p className={styles.muted}>
-            Chưa có thống kê học tập cho sinh viên này.
-          </p>
-        ) : (
-          <dl className={styles.metaGrid}>
-            {Object.entries(FEATURE_LABELS).map(([name, label]) => {
-              const value = prediction.features[name];
-              return (
-                <div key={name}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {value === null ? (
-                      '—'
-                    ) : (
-                      formatStatValue(name, value)
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-        <p className={styles.disclaimer}>
-          Số liệu được tổng hợp từ hoạt động học tập trên hệ thống tính đến
-          thời điểm cắt (cutoff day {prediction.cutoffDay}) — trước khi kết thúc kỳ học.
-        </p>
-      </Card>
-
-      <Card>
-        <h2 className={styles.sectionTitle}>Tín hiệu đóng góp chính</h2>
-        {prediction.topSignals.length === 0 ? (
-          <p className={styles.muted}>
-            Không có tín hiệu nào cho dự đoán này.
-          </p>
-        ) : (
-          <div className={styles.signalScroll} role="region" aria-label="Bảng tín hiệu học tập" tabIndex={0}>
-          <table className={styles.signalTable}>
-            <caption className={styles.visuallyHidden}>
-              Các tín hiệu đóng góp vào điểm nguy cơ (SHAP) cùng giá trị quan
-              sát được của sinh viên
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Chỉ số</th>
-                <th scope="col">Giá trị của sinh viên</th>
-                <th scope="col">Mức đóng góp (SHAP)</th>
-                <th scope="col">Chiều tác động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {prediction.topSignals.map((signal) => (
-                <tr key={signal.featureName}>
-                  <td>
-                    {signalLabel(businessFeatureName(signal.featureName))}
-                    <span className={styles.signalRawName}>
-                      <code>{signal.featureName}</code>
-                    </span>
-                  </td>
-                  <td>
-                    <SignalObservedValue
-                      featureName={signal.featureName}
-                      features={prediction.features}
-                    />
-                  </td>
-                  <td>{signal.contribution.toFixed(3)}</td>
-                  <td>
-                    {signal.direction === 'increases_risk'
-                      ? 'Tăng nguy cơ'
-                      : 'Giảm nguy cơ'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-        <p className={styles.disclaimer}>
-          Mức đóng góp tính bằng Linear SHAP trên nền dữ liệu huấn luyện
-          (train-background). ⚠️ Tín hiệu thể hiện tương quan thống kê, không
-          phải quan hệ nhân quả. Điểm nguy cơ là đầu vào tham khảo cho cố vấn —
-          mọi quyết định hỗ trợ cần xác minh trực tiếp với sinh viên.
-        </p>
-      </Card>
-
-      {activityState !== 'hidden' && (
+      <nav className={styles.profileNavigation} aria-label="Nội dung hồ sơ"><a href="#advisor-brief">Bản tóm tắt tư vấn</a><a href="#support-tracking">Sổ hỗ trợ &amp; lịch sử hồ sơ</a></nav>
+      <section className={`${styles.riskSummary} ${styles[`riskSummary_${display.tone}`]}`} aria-label="Tình trạng cần quan tâm">
+        <div><RiskBadge status={prediction.status} predictedLabel={prediction.predictedLabel} /><p>{display.note}</p></div>
+        <span>Cập nhật: {formatDateTime(prediction.scoredAt)}</span>
+      </section>
+      <StudentLearningOverview key={prediction.studentKey} prediction={prediction} activity={activityState === 'ready' ? activity : null} loading={activityState === 'loading'} error={activityState === 'error'} classStats={classStats} classStatsLoading={classStatsLoading} classStatsError={classStatsError} />
+      <p className={styles.profileNote}>Kết quả là gợi ý để cố vấn xem xét. Hãy đối chiếu dữ liệu và trao đổi với sinh viên trước khi lựa chọn hỗ trợ.</p>
+      <details id="update-student-status" className={styles.refreshDisclosure} open={refreshOpen} onToggle={(event) => setRefreshOpen(event.currentTarget.open)}>
+        <summary>Cập nhật tình trạng &amp; lịch sử đánh giá</summary>
+        <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+          prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
+          onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
+        />
+      </details>
+      {brief?.predictionStale && <p role="status">Tình trạng đã được cập nhật. Hãy tạo lại bản tóm tắt theo dữ liệu mới trước khi duyệt.</p>}
+      <details className={styles.technicalDisclosure}>
+        <summary>Thông tin chi tiết về kết quả đánh giá</summary>
         <Card>
-          <h2 className={styles.sectionTitle}>
-            Hành vi 4 tuần trước ngày cắt (day {prediction.cutoffDay})
-          </h2>
-          {activityState === 'loading' && (
-            <p className={styles.muted}>Đang tải dữ liệu hành vi…</p>
-          )}
-          {activityState === 'error' && (
-            <p className={styles.activityLoadError} role="alert">
-              Không tải được dữ liệu hành vi.
-            </p>
-          )}
-          {activityState === 'ready' && activity !== null && (
-            <ActivityPanel activity={activity} />
-          )}
+          <h2 className={styles.sectionTitle}>Dữ liệu liên quan đến đánh giá</h2>
+          <div className={styles.signalScroll}><table className={styles.signalTable}>
+            <thead><tr><th>Chỉ số học tập</th><th>Giá trị của sinh viên</th><th>Ảnh hưởng tới đánh giá</th></tr></thead>
+            <tbody>{prediction.topSignals.map((signal) => <tr key={signal.featureName}><td>{signalLabel(businessFeatureName(signal.featureName))}</td><td><SignalObservedValue featureName={signal.featureName} features={prediction.features} /></td><td>{signal.direction === 'increases_risk' ? 'Cần lưu ý' : 'Tín hiệu tích cực'}</td></tr>)}</tbody>
+          </table></div>
+          {!prediction.topSignals.length && <p className={styles.muted}>Chưa có dữ liệu giải thích cho kết quả này.</p>}
+          <details className={styles.techDetails}><summary>Thông tin kỹ thuật để đối chiếu</summary>
+            <dl className={styles.metaGrid}>
+              <div><dt>Điểm dự đoán nội bộ</dt><dd>{prediction.riskScore ?? '—'}</dd></div>
+              <div><dt>Ngưỡng đánh giá</dt><dd>{prediction.threshold ?? '—'}</dd></div>
+              <div><dt>Phiên bản mô hình</dt><dd><code>{prediction.modelVersion}</code></dd></div>
+              <div><dt>Phiên bản dữ liệu</dt><dd><code>{prediction.snapshotVersion}</code></dd></div>
+              <div><dt>Đợt xử lý</dt><dd><code>{prediction.runId}</code></dd></div>
+            </dl>
+          </details>
         </Card>
-      )}
+      </details>
 
       <Card>
-        <h2 className={styles.sectionTitle}>Bản tóm tắt tư vấn (brief)</h2>
+        <h2 id="advisor-brief" className={styles.sectionTitle}>Bản tóm tắt dành cho cố vấn</h2>
         {IS_MOCK_MODE && (
           <p className={styles.demoNote}>
-            Chế độ demo — nội dung bên dưới chỉ để minh họa, không phải phản hồi từ LLM thật.
+            Chế độ demo — nội dung bên dưới chỉ để minh họa, không phải phản hồi AI thật.
           </p>
         )}
         {brief === null ? (
@@ -845,7 +526,7 @@ export function StudentDetailPage(): ReactElement {
               variant="primary"
               onClick={() => setChatOpen(true)}
             >
-              💬 Hỏi đáp Trợ lý AI & Chốt Brief
+              Trao đổi với trợ lý và tạo tóm tắt
             </Button>
             <Button
               variant="secondary"
@@ -908,7 +589,7 @@ export function StudentDetailPage(): ReactElement {
                     <div className={styles.chipList}>
                       {reason.evidenceFeatures.map((feature) => (
                         <span key={feature} className={styles.chip}>
-                          <code>{feature}</code>
+                          {signalLabel(businessFeatureName(feature))}
                         </span>
                       ))}
                     </div>
@@ -916,8 +597,7 @@ export function StudentDetailPage(): ReactElement {
                 </div>
               ))}
               <p className={styles.editHint}>
-                Các chỉ số evidence (ô vuông nhỏ) giữ nguyên từ LLM — không
-                chỉnh sửa được ở chế độ này.
+                Các chỉ số được trích dẫn giữ nguyên theo dữ liệu gốc.
               </p>
             </div>
             <StringListEditor
@@ -959,7 +639,7 @@ export function StudentDetailPage(): ReactElement {
           <div className={styles.briefBody}>
             <p>
               <strong>
-                Brief #{brief.briefId} · version {brief.version} ·{' '}
+                Bản tóm tắt #{brief.briefId} · lần {brief.version} ·{' '}
                 {IS_MOCK_MODE ? 'Bản tóm tắt minh họa' : BRIEF_STATUS_LABEL[brief.status]}
               </strong>
               {brief.createdAt !== null && brief.createdAt !== undefined && (
@@ -1035,13 +715,16 @@ export function StudentDetailPage(): ReactElement {
                 }}
                 disabled={briefBusy}
               >
-                {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại brief (version + 1)'}
+                {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại bản tóm tắt'}
               </Button>
             </div>
           </div>
         )}
       </Card>
 
+      <ProfileSupportPanel key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+        profile={{codeModule: prediction.codeModule, codePresentation: prediction.codePresentation, studentKey: prediction.studentKey}}
+        refreshToken={[prediction.runId, brief?.briefId, brief?.version, brief?.reviewStatus, brief?.editedAt].join('|')} />
       <AdvisorChatDrawer
         open={chatOpen}
         onClose={() => setChatOpen(false)}

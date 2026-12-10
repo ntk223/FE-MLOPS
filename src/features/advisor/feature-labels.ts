@@ -8,7 +8,7 @@
 
 /** features_json → nhãn hiển thị (giữ thứ tự hiển thị mong muốn). */
 export const FEATURE_LABELS: Readonly<Record<string, string>> = {
-  n_clicks_before_cutoff: 'Tổng lượt tương tác trên hệ thống (VLE)',
+  n_clicks_before_cutoff: 'Tổng lượt tương tác',
   click_trend_w3_w4: 'Biến động tương tác (tuần 3–4 so với tuần 1–2)',
   n_submitted_before_cutoff: 'Số bài đã nộp',
   avg_score_submitted: 'Điểm trung bình các bài đã nộp (0–100)',
@@ -18,7 +18,7 @@ export const FEATURE_LABELS: Readonly<Record<string, string>> = {
 
 /** Tên feature trong top_signals → nhãn ngắn gọn cho bảng tín hiệu. */
 export const SIGNAL_LABELS: Readonly<Record<string, string>> = {
-  n_clicks_before_cutoff: 'Lượt tương tác (VLE)',
+  n_clicks_before_cutoff: 'Lượt tương tác',
   click_trend_w3_w4: 'Biến động tương tác tuần 3–4',
   n_submitted_before_cutoff: 'Số bài đã nộp',
   avg_score_submitted: 'Điểm TB bài đã nộp',
@@ -26,7 +26,7 @@ export const SIGNAL_LABELS: Readonly<Record<string, string>> = {
   num_of_prev_attempts: 'Số lần học lại',
   studied_credits: 'Số tín chỉ đăng ký',
   highest_education: 'Trình độ học vấn',
-  imd_band: 'Vùng deprivation (imd_band)',
+  imd_band: 'Nhóm điều kiện khu vực',
   age_band: 'Nhóm tuổi',
   gender: 'Giới tính',
   region: 'Khu vực',
