@@ -5,7 +5,7 @@
  * Field naming: backend returns snake_case; this layer maps to camelCase.
  */
 
-export type UserRole = 'advisor' | 'admin';
+export type UserRole = 'advisor' | 'admin' | 'manager';
 
 /** 4 giá trị khớp PredictionStatus phía pipeline (ml-data scoring.py). */
 export type PredictionStatus =
@@ -203,6 +203,22 @@ export interface CreateChatSessionParams {
 
 export interface FinalizeBriefParams {
   advisorNotes?: string;
+}
+
+/** Status-update fields the assistant read from the advisor's note; values are the contact endpoint's enums. */
+export interface SuggestedFields {
+  channel?: string;
+  status?: string;
+  needs_support?: string;
+  barrier?: string;
+  support_given?: string;
+  follow_up_date?: string;
+  note?: string;
+}
+
+export interface UpdateSuggestion {
+  fields: SuggestedFields;
+  source: 'llm' | 'rules';
 }
 
 export interface ApiError {

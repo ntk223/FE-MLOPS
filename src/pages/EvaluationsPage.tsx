@@ -11,8 +11,8 @@ import type {
 } from '../api/client';
 import { parseJudgeRows } from '../api/client';
 import { apiClient } from '../api';
-import { Button, EmptyState, ErrorState } from '../components/ui';
-import styles from './EvaluationsPage.module.css';
+import { Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Panel, Table } from '../components/ui';
+import styles from '../components/ui/ui.module.css';
 
 const LIST_LIMIT = 20;
 /** Chu kỳ poll GET /evaluations/run-status khi đang chạy (FROZEN CONTRACT). */
@@ -30,42 +30,33 @@ const SUBJECT_FILTERS: Array<{ value: SubjectFilter; label: string }> = [
   { value: 'llm', label: 'LLM' },
 ];
 
-/** Nhãn tiếng Việt + mô tả ngắn của từng subject (gate). */
 const SUBJECT_META: Record<string, { title: string; hint: string }> = {
-  data: { title: 'Data', hint: 'Chất lượng dữ liệu đầu vào' },
-  ml: { title: 'ML', hint: 'Chất lượng mô hình dự đoán' },
-  llm: { title: 'LLM', hint: 'Chất lượng sinh brief tư vấn' },
+  data: { title: 'Data', hint: 'Dữ liệu đầu vào' },
+  ml: { title: 'ML', hint: 'Mô hình dự đoán' },
+  llm: { title: 'LLM', hint: 'Bản tóm tắt tư vấn' },
+  simulated: { title: 'Phát lại', hint: 'Kết quả từ OULAD' },
 };
 
-function subjectMeta(subject: string): { title: string; hint: string } {
+export function subjectMeta(subject: string): { title: string; hint: string } {
   return SUBJECT_META[subject] ?? { title: subject, hint: 'Gate khác' };
 }
 
 const STATUS_LABEL: Record<EvaluationCheckStatus, string> = {
-  pass: 'PASS',
-  warn: 'WARN',
-  fail: 'FAIL',
-  skipped: 'SKIPPED',
+  pass: 'Đạt',
+  warn: 'Cảnh báo',
+  fail: 'Không đạt',
+  skipped: 'Bỏ qua',
 };
 
 const STATUS_CLASS: Record<EvaluationCheckStatus, string> = {
-  pass: styles.statusPass,
-  warn: styles.statusWarn,
-  fail: styles.statusFail,
-  skipped: styles.statusSkipped,
+  pass: styles.ok,
+  warn: styles.warn,
+  fail: styles.danger,
+  skipped: '',
 };
 
-/** Badge trạng thái tổng/check — PASS xanh / WARN vàng / FAIL đỏ / SKIPPED xám. */
-function EvalStatusBadge({
-  status,
-}: {
-  status: EvaluationCheckStatus;
-}): ReactElement {
-  return (
-    <span className={`${styles.statusBadge} ${STATUS_CLASS[status]}`}>
-      {STATUS_LABEL[status]}
-    </span>
-  );
+function EvalStatusBadge({ status }: { status: EvaluationCheckStatus }): ReactElement {
+  return <span className={`${styles.badge} ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
 function toApiError(error: unknown): ApiError {
@@ -126,167 +117,65 @@ function nowTimeString(): string {
   return TIME_FORMATTER.format(new Date());
 }
 
-/** Skeleton shimmer thay spinner — 4 hàng nhấp nháy nhẹ khi tải. */
-function SkeletonRows({ rows = 4 }: { rows?: number }): ReactElement {
-  return (
-    <div className={styles.skeleton} role="status" aria-label="Đang tải dữ liệu…">
-      {Array.from({ length: rows }, (_, index) => (
-        <div
-          key={index}
-          className={styles.skeletonRow}
-          style={{ width: `${100 - index * 7}%` }}
-        />
-      ))}
-    </div>
-  );
+function scoreTone(overall: number | null): string {
+  if (overall === null) return '';
+  if (overall >= 4) return styles.ok;
+  return overall >= 3 ? styles.warn : styles.danger;
 }
 
-/* ------------------------------------------------------------------ */
-/* Bảng điểm judge — check 'judge_quality' (subject llm)               */
-/* ------------------------------------------------------------------ */
-
-/** Class nền của ô Overall: ≥4 xanh, 3–3.9 vàng, <3 đỏ. */
-function judgeScoreClass(overall: number | null): string {
-  if (overall === null) {
-    return styles.judgeScoreNA;
-  }
-  if (overall >= 4) {
-    return styles.judgeScoreHigh;
-  }
-  if (overall >= 3) {
-    return styles.judgeScoreMid;
-  }
-  return styles.judgeScoreLow;
-}
-
+/** Per-brief judge scores of the 'judge_quality' check. */
 function JudgeTable({ check }: { check: EvaluationCheck }): ReactElement | null {
   const rows = parseJudgeRows(check.observedRaw?.['per_brief']);
-  if (rows.length === 0) {
-    return null;
-  }
+  if (rows.length === 0) return null;
   const judgeModelRaw = check.observedRaw?.['judge_model'];
-  const judgeModel =
-    typeof judgeModelRaw === 'string' && judgeModelRaw !== ''
-      ? judgeModelRaw
-      : null;
+  const judgeModel = typeof judgeModelRaw === 'string' && judgeModelRaw !== '' ? judgeModelRaw : null;
   const scored = rows.filter((row) => row.overall !== null);
-  const average =
-    scored.length > 0
-      ? scored.reduce((sum, row) => sum + (row.overall ?? 0), 0) / scored.length
-      : null;
+  const average = scored.length > 0 ? scored.reduce((sum, row) => sum + (row.overall ?? 0), 0) / scored.length : null;
 
   return (
-    <div className={styles.judgeWrap}>
-      <table className={styles.judgeTable}>
-        <caption className="srOnly">
-          Bảng điểm judgeQuality của từng brief
-        </caption>
+    <details className={styles.details}>
+      <summary>
+        Điểm TB {average !== null ? average.toFixed(2) : '—'} · {scored.length} brief{judgeModel !== null ? ` · ${judgeModel}` : ''}
+      </summary>
+      <Table caption="Bảng điểm judgeQuality của từng brief">
         <thead>
-          <tr>
-            <th scope="col">Brief</th>
-            <th scope="col">Grounded</th>
-            <th scope="col">Useful</th>
-            <th scope="col">No-fabrication</th>
-            <th scope="col">Clarity</th>
-            <th scope="col">Overall</th>
-            <th scope="col">Ghi chú</th>
-          </tr>
+          <tr>{['Brief', 'Grounded', 'Useful', 'No-fabrication', 'Clarity', 'Overall', 'Ghi chú'].map((head) => <th key={head} scope="col">{head}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
             <tr key={`${row.brief}-${index}`}>
-              <td>
-                <span className={styles.judgeBriefId}>{row.brief}</span>
-              </td>
-              <td className={styles.judgeNum}>{row.grounded ?? '—'}</td>
-              <td className={styles.judgeNum}>{row.useful ?? '—'}</td>
-              <td className={styles.judgeNum}>{row.noFabrication ?? '—'}</td>
-              <td className={styles.judgeNum}>{row.clarity ?? '—'}</td>
-              <td>
-                <span className={judgeScoreClass(row.overall)}>
-                  {row.overall ?? '—'}
-                </span>
-              </td>
-              <td>
-                {row.notes !== '' ? (
-                  <span className={styles.judgeNotes}>{row.notes}</span>
-                ) : (
-                  <span className={styles.judgeNA}>—</span>
-                )}
-              </td>
+              <td>{row.brief}</td>
+              <td>{row.grounded ?? '—'}</td>
+              <td>{row.useful ?? '—'}</td>
+              <td>{row.noFabrication ?? '—'}</td>
+              <td>{row.clarity ?? '—'}</td>
+              <td><span className={`${styles.badge} ${scoreTone(row.overall)}`}>{row.overall ?? '—'}</span></td>
+              <td>{row.notes !== '' ? row.notes : '—'}</td>
             </tr>
           ))}
         </tbody>
-      </table>
-      <p className={styles.judgeFooter}>
-        Điểm TB:{' '}
-        <strong>{average !== null ? average.toFixed(2) : '—'}</strong>
-        {' · '}
-        Đã chấm: <strong>{scored.length}</strong> brief
-        {judgeModel !== null ? (
-          <>
-            {' · '}
-            Model: <strong>{judgeModel}</strong>
-          </>
-        ) : null}
-      </p>
-    </div>
+      </Table>
+    </details>
   );
 }
 
-/** Dòng đếm tóm tắt — chỉ hiển thị các nhóm khác 0. */
-function summaryChipList(counts: EvaluationScorecard['summary']): Array<{
-  key: string;
-  label: string;
-  value: number;
-  className: string;
-}> {
-  const chips = [
-    { key: 'total', label: 'Tổng', value: counts.total, className: styles.chipTotal },
-    { key: 'pass', label: 'Pass', value: counts.pass, className: styles.chipPass },
-    { key: 'warn', label: 'Warn', value: counts.warn, className: styles.chipWarn },
-    { key: 'fail', label: 'Fail', value: counts.fail, className: styles.chipFail },
-    { key: 'skipped', label: 'Skipped', value: counts.skipped, className: styles.chipSkipped },
-  ];
-  return chips.filter(
-    (chip) => chip.key === 'total' || chip.value > 0,
-  );
+/** "10 đạt · 1 cảnh báo · 2 không đạt", zero groups left out. */
+function countsText(counts: EvaluationScorecard['summary'] | EvaluationRunSummary['combinedSummary']): string {
+  const text = (['pass', 'warn', 'fail', 'skipped'] as const)
+    .filter((key) => counts[key] > 0)
+    .map((key) => `${counts[key]} ${STATUS_LABEL[key].toLowerCase()}`)
+    .join(' · ');
+  return text || 'Không có check nào';
 }
 
-/** Dòng đếm gọn trong bảng danh sách: "10 pass · 1 warn · 2 fail". */
-function compactCounts(counts: EvaluationRunSummary['combinedSummary']): ReactElement {
-  const entries = [
-    { key: 'pass', value: counts.pass, className: styles.countPass },
-    { key: 'warn', value: counts.warn, className: styles.countWarn },
-    { key: 'fail', value: counts.fail, className: styles.countFail },
-    { key: 'skipped', value: counts.skipped, className: styles.countSkipped },
-  ].filter((entry) => entry.value > 0);
-  if (entries.length === 0) {
-    return <span className={styles.mutedText}>Không có check nào</span>;
-  }
-  return (
-    <span className={styles.countsCell}>
-      {entries.map((entry) => (
-        <span key={entry.key} className={entry.className}>
-          {entry.value} {entry.key}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Quan sát được: ngắn → text; dài → <details> mở rộng được. */
+/** Long observed values stay folded. */
 function ObservedCell({ observed }: { observed: string }): ReactElement {
-  if (observed === '—') {
-    return <span className={styles.mutedText}>—</span>;
-  }
-  if (observed.length <= 48) {
-    return <span className={styles.observedPreview}>{observed}</span>;
-  }
+  if (observed === '—') return <span className={styles.muted}>—</span>;
+  if (observed.length <= 48) return <>{observed}</>;
   return (
-    <details className={styles.observedDetails}>
+    <details className={styles.details}>
       <summary>{observed.slice(0, 48)}…</summary>
-      <pre className={styles.observedFull}>{observed}</pre>
+      <pre>{observed}</pre>
     </details>
   );
 }
@@ -298,94 +187,46 @@ function CheckRow({ check }: { check: EvaluationCheck }): ReactElement {
     parseJudgeRows(check.observedRaw['per_brief']).length > 0;
   return (
     <tr>
-      <td>
-        <EvalStatusBadge status={check.status} />
-      </td>
-      <td>
-        <span className={styles.checkName}>{check.name}</span>
-        <span className={styles.checkId}>{check.id}</span>
-      </td>
-      <td>
-        {isJudgeQuality ? (
-          <JudgeTable check={check} />
-        ) : (
-          <ObservedCell observed={check.observed} />
-        )}
-      </td>
-      <td>
-        {check.threshold !== null ? (
-          <span className={styles.thresholdText}>ngưỡng {check.threshold}</span>
-        ) : (
-          <span className={styles.mutedText}>—</span>
-        )}
-      </td>
-      <td>
-        {check.details !== '' ? (
-          <span className={styles.checkDetails}>{check.details}</span>
-        ) : (
-          <span className={styles.mutedText}>—</span>
-        )}
-      </td>
+      <td><EvalStatusBadge status={check.status} /></td>
+      <td title={check.id}>{check.name}</td>
+      <td>{isJudgeQuality ? <JudgeTable check={check} /> : <ObservedCell observed={check.observed} />}</td>
+      <td>{check.threshold !== null ? check.threshold : '—'}</td>
+      <td>{check.details !== '' ? <ObservedCell observed={check.details} /> : <span className={styles.muted}>—</span>}</td>
     </tr>
   );
 }
 
-function SubjectSection({
-  scorecard,
-}: {
-  scorecard: EvaluationScorecard;
-}): ReactElement {
+function SubjectSection({ scorecard }: { scorecard: EvaluationScorecard }): ReactElement {
   const meta = subjectMeta(scorecard.subject);
+  const inputs = scorecard.inputs !== '—' && scorecard.inputs !== '' ? scorecard.inputs : null;
   return (
-    <section
-      className={styles.subjectSection}
-      aria-label={`Scorecard gate ${meta.title}`}
-    >
-      <div className={styles.subjectHeader}>
-        <h3 className={styles.subjectTitle}>
-          Gate {meta.title}
-          <span className={styles.subjectTitleHint}>{meta.hint}</span>
-        </h3>
-        <div className={styles.summaryChips}>
-          {summaryChipList(scorecard.summary).map((chip) => (
-            <span key={chip.key} className={`${styles.summaryChip} ${chip.className}`}>
-              {chip.value} {chip.label}
-            </span>
-          ))}
-        </div>
-      </div>
-      {scorecard.inputs !== '—' && scorecard.inputs !== '' ? (
-        <p className={styles.inputsLine}>Đầu vào: {scorecard.inputs}</p>
-      ) : null}
-      <div className={styles.card}>
-        {scorecard.checks.length === 0 ? (
-          <div className={styles.emptyWrap}>
-            <EmptyState title="Gate này không có check nào." />
-          </div>
-        ) : (
-          <table className={styles.checksTable}>
-            <caption className="srOnly">
-              {`Danh sách check của gate ${meta.title}`}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">Kiểm tra</th>
-                <th scope="col">Quan sát được</th>
-                <th scope="col">Ngưỡng</th>
-                <th scope="col">Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scorecard.checks.map((check) => (
-                <CheckRow key={check.id} check={check} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </section>
+    <Panel flush title={`${meta.title} · ${meta.hint}`} help={inputs ? <InfoTip>Đầu vào: {inputs}</InfoTip> : undefined}
+      actions={<span className={styles.muted}>{countsText(scorecard.summary)}</span>}>
+      {scorecard.checks.length === 0 ? (
+        <EmptyState title="Gate này không có check nào." />
+      ) : (
+        <Table caption={`Danh sách check của gate ${meta.title}`}>
+          <thead>
+            <tr>{['Trạng thái', 'Kiểm tra', 'Quan sát được', 'Ngưỡng', 'Chi tiết'].map((head) => <th key={head} scope="col">{head}</th>)}</tr>
+          </thead>
+          <tbody>
+            {scorecard.checks.map((check) => <CheckRow key={check.id} check={check} />)}
+          </tbody>
+        </Table>
+      )}
+    </Panel>
   );
+}
+
+export function triggerErrorMessage(code: string): string {
+  if (code === 'HTTP_409') return 'Một lần đánh giá đang chạy — vui lòng đợi run hiện tại hoàn tất.';
+  if (code === 'HTTP_503') return 'Máy chủ chưa được cấu hình để chạy đánh giá.';
+  return 'Không thể chạy đánh giá. Vui lòng thử lại.';
+}
+
+/** The server's run error is an internal English string; the banner shows its own text. */
+export function fromRunStatus(next: EvaluationRunStatusInfo): EvaluationRunStatusInfo {
+  return { ...next, error: null };
 }
 
 export function EvaluationsPage(): ReactElement {
@@ -407,7 +248,7 @@ export function EvaluationsPage(): ReactElement {
     null,
   );
   const [triggering, setTriggering] = useState(false);
-  /** Banner "✅ Hoàn tất …" — tự ẩn sau 10s. */
+  /** Success banner, hidden after 10s. */
   const [successNote, setSuccessNote] = useState<string | null>(null);
   /** "Cập nhật lúc HH:mm:ss" — set sau mỗi lần fetch danh sách thành công. */
   const [listUpdatedAt, setListUpdatedAt] = useState<string | null>(null);
@@ -427,8 +268,8 @@ export function EvaluationsPage(): ReactElement {
       const runId = next.runId ?? '(không rõ)';
       setSuccessNote(
         counts !== null
-          ? `✅ Hoàn tất — run ${runId}: ${counts.pass} pass · ${counts.warn} warn · ${counts.fail} fail`
-          : `✅ Hoàn tất — run ${runId}`,
+          ? `Hoàn tất ${runId}: ${countsText(counts)}`
+          : `Hoàn tất ${runId}`,
       );
     }
   }
@@ -441,7 +282,7 @@ export function EvaluationsPage(): ReactElement {
       .getEvaluationRunStatus()
       .then((next) => {
         if (!cancelled) {
-          applyRunStatus(next);
+          applyRunStatus(fromRunStatus(next));
         }
       })
       .catch(() => {
@@ -462,7 +303,7 @@ export function EvaluationsPage(): ReactElement {
       apiClient
         .getEvaluationRunStatus()
         .then((next) => {
-          applyRunStatus(next);
+          applyRunStatus(fromRunStatus(next));
         })
         .catch(() => {
           // Lỗi poll tạm thời — đợi chu kỳ tiếp theo.
@@ -495,13 +336,7 @@ export function EvaluationsPage(): ReactElement {
         error: null,
       });
     } catch (cause) {
-      const error = toApiError(cause);
-      const message =
-        error.code === 'HTTP_409'
-          ? 'Một lần đánh giá đang chạy — vui lòng đợi run hiện tại hoàn tất.'
-          : error.code === 'HTTP_503'
-            ? 'Chưa cấu hình runner trên backend (ml_runner_not_configured / evaluations_dir_not_configured).'
-            : error.message;
+      const message = triggerErrorMessage(toApiError(cause).code);
       applyRunStatus({
         status: 'error',
         runId: null,
@@ -515,7 +350,7 @@ export function EvaluationsPage(): ReactElement {
     }
   }
 
-  /** ⬇ Tải JSON — toàn bộ reports của run hiện tại (Blob + a[download]). */
+  /** Download every report of the open run as JSON. */
   function downloadReport(): void {
     if (detail === null) {
       return;
@@ -619,261 +454,96 @@ export function EvaluationsPage(): ReactElement {
         subjectFilter === 'all' || scorecard.subject === subjectFilter,
     ) ?? [];
 
+  const reload = (): void => setReloadToken((token) => token + 1);
+  const overall: EvaluationCheckStatus = detail?.reports.every((scorecard) => scorecard.summary.fail === 0)
+    ? detail.reports.every((scorecard) => scorecard.summary.warn === 0) ? 'pass' : 'warn'
+    : 'fail';
+  const loading = (text: string) => <div className={styles.body}><p className={styles.loading} role="status">{text}</p></div>;
+
   return (
     <div className={styles.page}>
       {selectedRunId === null ? (
         <>
-          <header className={styles.header}>
-            <div className={styles.headerRow}>
-              <div>
-                <h1 className={styles.title}>Đánh giá tự động</h1>
-                <p className={styles.subtitle}>
-                  Scorecard 3 gates (data / ml / llm) — kết quả đánh giá tự động
-                  sau mỗi lần chạy pipeline.
-                </p>
-              </div>
-              <div className={styles.refreshButton}>
-                <Button
-                  variant="primary"
-                  loading={triggering}
-                  disabled={runStatus?.status === 'running'}
-                  onClick={() => {
-                    void handleTriggerRun();
-                  }}
-                >
-                  ▶ Chạy đánh giá ngay
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={listLoading}
-                  onClick={() => setReloadToken((token) => token + 1)}
-                >
-                  Làm mới
-                </Button>
-              </div>
-            </div>
-          </header>
+          <PageHeader title="Đánh giá tự động" meta={listUpdatedAt !== null ? `Cập nhật lúc ${listUpdatedAt}` : undefined}>
+            <Button variant="secondary" loading={listLoading} onClick={reload}>Làm mới</Button>
+            <Button variant="primary" loading={triggering} disabled={runStatus?.status === 'running'}
+              onClick={() => { void handleTriggerRun(); }}>
+              Chạy đánh giá
+            </Button>
+          </PageHeader>
 
-          {/* Banner trạng thái run thủ công */}
           {runStatus?.status === 'running' ? (
-            <div className={styles.bannerRunning} role="status">
-              ⏳ Đang chạy đánh giá tự động (bắt đầu{' '}
-              {formatTime(runStatus.startedAt)})…
-            </div>
+            <p className={styles.notice} role="status">Đang chạy đánh giá (bắt đầu {formatTime(runStatus.startedAt)})…</p>
           ) : null}
-          {successNote !== null ? (
-            <div className={styles.bannerSuccess} role="status">
-              {successNote}
-            </div>
-          ) : null}
+          {successNote !== null ? <p className={`${styles.notice} ${styles.ok}`} role="status">{successNote}</p> : null}
           {runStatus?.status === 'error' ? (
-            <div className={styles.bannerError} role="alert">
-              <span>❌ {runStatus.error ?? 'Lần chạy đánh giá đã lỗi.'}</span>
-              <Button variant="secondary" onClick={() => {
-                void handleTriggerRun();
-              }}>
-                Thử lại
-              </Button>
+            <div className={`${styles.notice} ${styles.danger}`} role="alert">
+              <p>{runStatus.error ?? 'Lần chạy đánh giá đã lỗi.'}</p>
+              <Button variant="secondary" onClick={() => { void handleTriggerRun(); }}>Thử lại</Button>
             </div>
           ) : null}
 
-          <div className={styles.card} aria-busy={listLoading}>
+          <Panel flush>
             {listLoading ? (
-              <SkeletonRows rows={4} />
+              loading('Đang tải dữ liệu…')
             ) : listError !== null ? (
-              <div className={styles.errorBox}>
-                <ErrorState
-                  code={listError.code}
-                  message={listError.message}
-                  requestId={listError.requestId}
-                />
-                <div className={styles.errorActions}>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setReloadToken((token) => token + 1)}
-                  >
-                    Thử lại
-                  </Button>
-                </div>
+              <div className={styles.body}>
+                <ErrorState code={listError.code} message={listError.message} requestId={listError.requestId}
+                  action={<Button variant="secondary" onClick={reload}>Thử lại</Button>} />
               </div>
             ) : runs.length === 0 ? (
-              <div className={styles.emptyWrap}>
-                <EmptyState
-                  title="Chưa có lần đánh giá nào"
-                  description="Chạy 'learnguard evaluate all' để tạo scorecard đầu tiên."
-                />
-              </div>
+              <EmptyState title="Chưa có lần đánh giá nào" description="Bấm Chạy đánh giá để tạo kết quả đầu tiên." />
             ) : (
-              <table className={styles.checksTable}>
-                <caption className="srOnly">
-                  Danh sách các lần chạy đánh giá tự động
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Mã lần chạy</th>
-                    <th scope="col">Thời gian</th>
-                    <th scope="col">Trạng thái tổng</th>
-                    <th scope="col">Kết quả</th>
-                    <th scope="col">Gates</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map((run) => (
-                    <tr key={run.runId}>
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.runLink}
-                          onClick={() => openRun(run.runId)}
-                        >
-                          {run.runId !== '' ? run.runId : '(không có mã)'}
-                        </button>
-                      </td>
-                      <td>
-                        <span className={styles.mutedText}>
-                          {formatDateTime(run.createdAt)}
-                        </span>
-                      </td>
-                      <td>
-                        <EvalStatusBadge status={run.overallStatus} />
-                      </td>
-                      <td>{compactCounts(run.combinedSummary)}</td>
-                      <td>
-                        <span className={styles.mutedText}>
-                          {run.subjects.length > 0
-                            ? run.subjects.join(' · ')
-                            : '—'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <>
+                <Table caption="Danh sách các lần chạy đánh giá tự động">
+                  <thead>
+                    <tr>{['Thời gian', 'Trạng thái', 'Kết quả', 'Nhóm', 'Việc'].map((head) => <th key={head} scope="col">{head}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {runs.map((run) => (
+                      <tr key={run.runId}>
+                        <td title={run.runId}>{formatDateTime(run.createdAt)}</td>
+                        <td><EvalStatusBadge status={run.overallStatus} /></td>
+                        <td>{countsText(run.combinedSummary)}</td>
+                        <td>{run.subjects.length > 0 ? run.subjects.map((subject) => subjectMeta(subject).title).join(' · ') : '—'}</td>
+                        <td><button type="button" className={styles.small} onClick={() => openRun(run.runId)}>Xem chi tiết</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+                <p className={styles.pager}><span className={styles.muted}>{runs.length} trên {total} lần gần nhất</span></p>
+              </>
             )}
-          </div>
-          {!listLoading && listError === null && runs.length > 0 ? (
-            <p className={styles.mutedText}>
-              Hiển thị {runs.length} trên {total} lần đánh giá gần nhất.
-            </p>
-          ) : null}
-          {listUpdatedAt !== null ? (
-            <p className={styles.updatedAt}>Cập nhật lúc {listUpdatedAt}</p>
-          ) : null}
+          </Panel>
         </>
       ) : (
         <>
-          <header className={styles.header}>
-            <div className={styles.headerRow}>
-              <div>
-                <div className={styles.backRow}>
-                  <Button variant="ghost" onClick={closeRun}>
-                    ← Danh sách đánh giá
-                  </Button>
-                </div>
-                <h1 className={styles.title}>Chi tiết đánh giá</h1>
-                <p className={styles.runMeta}>
-                  <span className={styles.runMetaStrong}>{selectedRunId}</span>
-                  {detail !== null && detail.createdAt !== '' ? (
-                    <span>· {formatDateTime(detail.createdAt)}</span>
-                  ) : null}
-                  {detail === null ? (
-                    <span>· Đang tải…</span>
-                  ) : (
-                    <EvalStatusBadge
-                      status={
-                        detail.reports.every(
-                          (scorecard) => scorecard.summary.fail === 0,
-                        )
-                          ? detail.reports.every(
-                              (scorecard) => scorecard.summary.warn === 0,
-                            )
-                            ? 'pass'
-                            : 'warn'
-                          : 'fail'
-                      }
-                    />
-                  )}
-                </p>
-              </div>
-              <div className={styles.refreshButton}>
-                <Button
-                  variant="secondary"
-                  disabled={detail === null}
-                  onClick={downloadReport}
-                >
-                  ⬇ Tải JSON
-                </Button>
-                <Button
-                  variant="secondary"
-                  loading={detailLoading}
-                  onClick={() => setReloadToken((token) => token + 1)}
-                >
-                  Làm mới
-                </Button>
-              </div>
-            </div>
-          </header>
+          <div><button type="button" className={`${styles.quiet} ${styles.small}`} onClick={closeRun}><Icon name="back" /> Danh sách đánh giá</button></div>
+          <PageHeader title="Chi tiết đánh giá"
+            meta={<>{selectedRunId}{detail !== null && detail.createdAt !== '' ? ` · ${formatDateTime(detail.createdAt)}` : ''} {detail !== null && <EvalStatusBadge status={overall} />}</>}>
+            <Button variant="secondary" loading={detailLoading} onClick={reload}>Làm mới</Button>
+            <Button variant="secondary" disabled={detail === null} onClick={downloadReport}><Icon name="download" /> Tải JSON</Button>
+          </PageHeader>
 
           <div className={styles.tabs} role="group" aria-label="Lọc theo gate">
             {SUBJECT_FILTERS.map((filter) => (
-              <button
-                key={filter.value}
-                type="button"
-                className={`${styles.tab} ${
-                  subjectFilter === filter.value ? styles.tabActive : ''
-                }`}
-                aria-pressed={subjectFilter === filter.value}
-                onClick={() => setSubjectFilter(filter.value)}
-              >
+              <button key={filter.value} type="button" aria-pressed={subjectFilter === filter.value} onClick={() => setSubjectFilter(filter.value)}>
                 {filter.label}
               </button>
             ))}
           </div>
 
-          <div className={styles.card} aria-busy={detailLoading}>
-            {detailLoading ? (
-              <SkeletonRows rows={4} />
-            ) : detailError !== null ? (
-              <div className={styles.errorBox}>
-                <ErrorState
-                  code={detailError.code}
-                  message={detailError.message}
-                  requestId={detailError.requestId}
-                />
-                <div className={styles.errorActions}>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setReloadToken((token) => token + 1)}
-                  >
-                    Thử lại
-                  </Button>
-                  <Button variant="ghost" onClick={closeRun}>
-                    ← Về danh sách
-                  </Button>
-                </div>
-              </div>
-            ) : visibleReports.length === 0 ? (
-              <div className={styles.emptyWrap}>
-                <EmptyState
-                  title={
-                    detail !== null && detail.reports.length > 0
-                      ? 'Không có scorecard nào cho gate đã chọn.'
-                      : 'Run này không có scorecard nào.'
-                  }
-                />
-              </div>
-            ) : (
-              visibleReports.map((scorecard) => (
-                <SubjectSection
-                  key={scorecard.subject}
-                  scorecard={scorecard}
-                />
-              ))
-            )}
-          </div>
-          {detailUpdatedAt !== null && detailError === null ? (
-            <p className={styles.updatedAt}>Cập nhật lúc {detailUpdatedAt}</p>
-          ) : null}
+          {detailLoading ? (
+            <p className={styles.loading} role="status">Đang tải dữ liệu…</p>
+          ) : detailError !== null ? (
+            <ErrorState code={detailError.code} message={detailError.message} requestId={detailError.requestId}
+              action={<Button variant="secondary" onClick={reload}>Thử lại</Button>} />
+          ) : visibleReports.length === 0 ? (
+            <EmptyState title={detail !== null && detail.reports.length > 0 ? 'Không có scorecard nào cho gate đã chọn.' : 'Run này không có scorecard nào.'} />
+          ) : (
+            visibleReports.map((scorecard) => <SubjectSection key={scorecard.subject} scorecard={scorecard} />)
+          )}
+          {detailUpdatedAt !== null && detailError === null ? <p className={styles.meta}>Cập nhật lúc {detailUpdatedAt}</p> : null}
         </>
       )}
     </div>

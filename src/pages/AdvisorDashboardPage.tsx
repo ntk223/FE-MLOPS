@@ -13,15 +13,20 @@ import { apiClient } from '../api';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import {
   Button,
-  DataTable,
   EmptyState,
   ErrorState,
+  Icon,
+  InfoTip,
+  PageHeader,
+  Panel,
   RiskBar,
   Select,
   StatusBadge,
+  Table,
 } from '../components/ui';
-import type { DataTableColumn, SelectOption } from '../components/ui';
-import styles from './AdvisorDashboardPage.module.css';
+import { useScopeOptions } from '../features/reports/scope-options';
+import type { SelectOption } from '../components/ui';
+import styles from '../components/ui/ui.module.css';
 
 export interface AdvisorDashboardPageProps {
   /**
@@ -60,14 +65,6 @@ const MODULE_OPTIONS: SelectOption[] = [
   { value: 'EEE', label: 'EEE' },
   { value: 'FFF', label: 'FFF' },
   { value: 'GGG', label: 'GGG' },
-];
-
-const PRESENTATION_OPTIONS: SelectOption[] = [
-  { value: '', label: 'Tất cả' },
-  { value: '2013B', label: '2013B' },
-  { value: '2013J', label: '2013J' },
-  { value: '2014B', label: '2014B' },
-  { value: '2014J', label: '2014J' },
 ];
 
 const SORT_OPTIONS: SelectOption[] = [
@@ -135,7 +132,7 @@ function toApiError(error: unknown): ApiError {
   };
 }
 
-/** Stable unique key of a prediction row (same as DataTable getRowKey). */
+/** Stable unique key of a prediction row. */
 function rowKey(row: StudentPrediction): string {
   return `${row.codeModule}-${row.codePresentation}-${row.studentKey}`;
 }
@@ -144,6 +141,8 @@ export function AdvisorDashboardPage({
   onSelect,
 }: AdvisorDashboardPageProps): ReactElement {
   const navigate = useNavigate();
+  const { presentations } = useScopeOptions();
+  const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map(value => ({ value, label: value }))];
   const [filters, setFilters] = useState<QueueFilters>(DEFAULT_FILTERS);
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<StudentPrediction[]>([]);
@@ -211,206 +210,73 @@ export function AdvisorDashboardPage({
     );
   }
 
-  const columns: Array<DataTableColumn<StudentPrediction>> = [
-    {
-      key: 'student',
-      header: 'Sinh viên',
-      render: (row) => (
-        <button
-          type="button"
-          className={styles.studentLink}
-          onClick={() => openProfile(row)}
-        >
-          <span className={styles.studentAvatar} aria-hidden="true">SV</span>
-          <span>{row.studentKey}</span>
-        </button>
-      ),
-    },
-    {
-      key: 'module',
-      header: 'Học phần / Kỳ',
-      render: (row) => `${row.codeModule} · ${row.codePresentation}`,
-    },
-    {
-      key: 'risk',
-      header: 'Điểm nguy cơ',
-      render: (row) => {
-        if (row.status === 'scored') {
-          return (
-            <RiskBar
-              riskScore={row.riskScore}
-              threshold={row.threshold}
-              uncertainty={row.uncertainty}
-            />
-          );
-        }
-        return (
-          <span
-            className={
-              row.status === 'insufficient_data'
-                ? styles.noScoreReason
-                : `${styles.noScoreReason} ${styles.noScoreReasonWarn}`
-            }
-          >
-            {NO_SCORE_REASONS[row.status]}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'status',
-      header: 'Trạng thái',
-      render: (row) =>
-        row.reviewReason !== null ? (
-          <StatusBadge status={row.status} reason={row.reviewReason} />
-        ) : (
-          <StatusBadge status={row.status} />
-        ),
-    },
-    {
-      key: 'actions',
-      header: 'Hành động',
-      render: (row) => (
-        <Button
-          variant="secondary"
-          onClick={() => openProfile(row)}
-        >
-          Xem hồ sơ
-        </Button>
-      ),
-    },
-  ];
-
-  const rangeStart = rows.length > 0 ? offset + 1 : 0;
-  const rangeEnd = offset + rows.length;
-  // Backend trả total thật — phân trang chính xác, không cần heuristic.
-  const totalLabel = `${total}`;
+  const sortLabel = SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label;
+  const pristine = Object.entries(filters).every(([key, value]) => value === DEFAULT_FILTERS[key as keyof QueueFilters]);
+  const reset = (): void => { setFilters(DEFAULT_FILTERS); setOffset(0); };
+  const reload = (): void => setReloadToken((token) => token + 1);
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-        <p className={styles.eyebrow}>Đồng hành cùng sinh viên</p>
-        <h1 className={styles.title}>Theo dõi học tập</h1>
-        <p className={styles.subtitle}>
-          Nhận diện hồ sơ cần quan tâm, đối chiếu dữ liệu và lựa chọn hướng hỗ trợ phù hợp.
-        </p>
-        </div>
-        <Button variant="secondary" disabled={loading} onClick={() => setReloadToken((token) => token + 1)}>Tải lại</Button>
-      </header>
+      <PageHeader title="Hồ sơ học tập" meta={queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt}` : undefined}>
+        <InfoTip end>Vạch trên thanh điểm là ngưỡng cảnh báo. Độ không chắc chắn đo độ gần 50%, không phải khoảng tin cậy.</InfoTip>
+        <Button variant="secondary" disabled={loading} onClick={reload}>Tải lại</Button>
+      </PageHeader>
 
-      <section className={styles.supportGuide} aria-label="Quy trình hỗ trợ học tập">
-        <div><span className={styles.stepNumber}>01</span><span><strong>Quan sát</strong><small>Xem điểm và trạng thái hồ sơ</small></span></div>
-        <div><span className={styles.stepNumber}>02</span><span><strong>Thấu hiểu</strong><small>Đối chiếu tín hiệu học tập</small></span></div>
-        <div><span className={styles.stepNumber}>03</span><span><strong>Đồng hành</strong><small>Rà soát, trao đổi và ghi nhận</small></span></div>
-      </section>
-      <section className={styles.filterBar} aria-label="Bộ lọc danh sách">
-        <Select
-          id="filter-module"
-          label="Học phần"
-          options={MODULE_OPTIONS}
-          value={filters.moduleCode}
-          onChange={(event) =>
-            handleFilterChange({ moduleCode: event.target.value })
-          }
-        />
-        <Select
-          id="filter-presentation"
-          label="Kỳ học"
-          options={PRESENTATION_OPTIONS}
-          value={filters.presentationCode}
-          onChange={(event) =>
-            handleFilterChange({ presentationCode: event.target.value })
-          }
-        />
-        <Select
-          id="filter-status"
-          label="Trạng thái"
-          options={STATUS_OPTIONS}
-          value={filters.riskState}
-          onChange={(event) =>
-            handleFilterChange({ riskState: event.target.value })
-          }
-        />
+      <section className={styles.filters} aria-label="Bộ lọc danh sách">
+        <Select id="filter-module" label="Học phần" options={MODULE_OPTIONS} value={filters.moduleCode}
+          onChange={(event) => handleFilterChange({ moduleCode: event.target.value })} />
+        <Select id="filter-presentation" label="Kỳ học" options={presentationOptions} value={filters.presentationCode}
+          onChange={(event) => handleFilterChange({ presentationCode: event.target.value })} />
+        <Select id="filter-status" label="Trạng thái" options={STATUS_OPTIONS} value={filters.riskState}
+          onChange={(event) => handleFilterChange({ riskState: event.target.value })} />
         <Select id="filter-sort" label="Sắp xếp theo" options={SORT_OPTIONS} value={filters.sortBy}
           onChange={(event) => handleFilterChange({ sortBy: event.target.value as PredictionOrderBy })} />
-        <Button variant="ghost" disabled={Object.entries(filters).every(([key, value]) => value === DEFAULT_FILTERS[key as keyof QueueFilters])}
-          onClick={() => { setFilters(DEFAULT_FILTERS); setOffset(0); }}>Đặt lại</Button>
+        {!pristine && <Button variant="ghost" onClick={reset}>Đặt lại</Button>}
       </section>
 
-      <div className={styles.resultsInfo}>
-        <p role="status" aria-live="polite">{loading ? 'Đang tải danh sách…' : error ? 'Chưa tải được danh sách' : `${total.toLocaleString('vi-VN')} hồ sơ · ${SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label}`}</p>
-        <span className={styles.scrollHint}>Vuốt ngang để xem đủ bảng</span>
-      </div>
-      <div className={styles.tableRegion} aria-busy={loading}>
-        <div className={styles.tableCard}>
-          {loading ? (
-            <div className={styles.skeleton} role="status" aria-label="Đang tải danh sách ưu tiên…">
-              {Array.from({ length: 4 }, (_, index) => (
-                <div
-                  key={index}
-                  className={styles.skeletonRow}
-                  style={{ width: `${100 - index * 7}%` }}
-                />
-              ))}
+      <Panel flush title={loading ? 'Đang tải danh sách…' : error ? 'Chưa tải được danh sách' : `${total.toLocaleString('vi-VN')} hồ sơ`}>
+        {loading ? (
+          <div className={styles.body}><p className={styles.loading} role="status">Đang tải danh sách ưu tiên…</p></div>
+        ) : error !== null ? (
+          <div className={styles.body}>
+            <ErrorState code={error.code} message={error.message} requestId={error.requestId}
+              action={<Button variant="secondary" onClick={reload}>Thử lại</Button>} />
+          </div>
+        ) : rows.length === 0 ? (
+          <EmptyState title="Không có hồ sơ khớp bộ lọc" description="Thử chọn học phần, kỳ học khác hoặc đặt lại bộ lọc."
+            action={<Button variant="secondary" onClick={reset}>Đặt lại bộ lọc</Button>} />
+        ) : (
+          <>
+            <Table caption={`Danh sách hồ sơ: ${sortLabel}`}>
+              <thead>
+                <tr>{['Sinh viên', 'Học phần / Kỳ', 'Điểm nguy cơ', 'Trạng thái', 'Hành động'].map((head) => <th key={head} scope="col">{head}</th>)}</tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={rowKey(row)}>
+                    <td><strong>{row.studentKey}</strong></td>
+                    <td className={styles.nowrap}>{row.codeModule} · {row.codePresentation}</td>
+                    <td>
+                      {row.status === 'scored'
+                        ? <RiskBar riskScore={row.riskScore} threshold={row.threshold} uncertainty={row.uncertainty} />
+                        : <span className={styles.muted}>{NO_SCORE_REASONS[row.status]}</span>}
+                    </td>
+                    <td>{row.reviewReason !== null ? <StatusBadge status={row.status} reason={row.reviewReason} /> : <StatusBadge status={row.status} />}</td>
+                    <td><button type="button" className={styles.small} onClick={() => openProfile(row)}>Xem hồ sơ</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <div className={styles.pager}>
+              <span className={styles.muted}>{offset + 1}–{offset + rows.length} trên {total}</span>
+              <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+                <Icon name="back" /> Trước
+              </Button>
+              <Button variant="secondary" disabled={!hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>Sau</Button>
             </div>
-          ) : error !== null ? (
-            <div className={styles.errorBox}>
-              <ErrorState
-                code={error.code}
-                message={error.message}
-                requestId={error.requestId}
-              />
-              <div className={styles.errorActions}>
-                <Button
-                  variant="secondary"
-                  onClick={() => setReloadToken((token) => token + 1)}
-                >
-                  Thử lại
-                </Button>
-              </div>
-            </div>
-          ) : rows.length === 0 ? (
-            <EmptyState title="Không có hồ sơ khớp bộ lọc" description="Thử chọn học phần, kỳ học khác hoặc đặt lại bộ lọc."
-              action={<Button variant="secondary" onClick={() => { setFilters(DEFAULT_FILTERS); setOffset(0); }}>Đặt lại bộ lọc</Button>} />
-          ) : (
-            <>
-              <DataTable
-                columns={columns}
-                rows={rows}
-                getRowKey={rowKey}
-                caption={`Danh sách hồ sơ: ${SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label}`}
-              />
-              <div className={styles.tableFooter}>
-                <span className={styles.rangeText}>
-                  Hiển thị <strong>{rangeStart}–{rangeEnd}</strong> trên{' '}
-                  <strong>{totalLabel}</strong> sinh viên
-                </span>
-                <div className={styles.paginationActions}>
-                  <Button
-                    variant="secondary"
-                    disabled={offset === 0}
-                    onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                  >
-                    ← Trước
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={!hasMore}
-                    onClick={() => setOffset(offset + PAGE_SIZE)}
-                  >
-                    Sau →
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-        <p className={styles.updatedAt}>
-          {queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt} · ` : ''}
-          Vạch trên thanh điểm là ngưỡng cảnh báo. Chỉ số không chắc chắn đo độ gần 50%, không phải khoảng tin cậy. Trạng thái thiếu dữ liệu cần được xem xét riêng.
-        </p>
-      </div>
+          </>
+        )}
+      </Panel>
     </div>
   );
 }

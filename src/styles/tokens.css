@@ -1,146 +1,53 @@
-/** LearnGuard academic theme: forest green, warm paper and quiet surfaces. */
+/** LearnGuard design tokens: ink sidebar, white work surface, one cobalt accent. */
 :root {
-  /* ---- Forest-green academic identity ---- */
-  --color-primary: #246b58; /* forest */
-  --color-primary-hover: #1b5747; /* forest hover */
-  --color-primary-active: #16483b; /* forest active */
-  --color-primary-soft: #eaf3ee; /* pale sage */
-  --color-primary-soft-alpha: rgb(36 107 88 / 0.1); /* active-nav pill */
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-subtle: #f9fafb;
+  --color-border: #e2e4e9;
+  --color-border-strong: #c4c8d1;
+
+  --color-text: #161a23;
+  --color-text-muted: #454c5c;
+  --color-text-faint: #5f6677;
+
+  --color-primary: #2a55c9;
+  --color-primary-hover: #1f439f;
+  --color-primary-soft: #e8eefc;
   --color-on-primary: #ffffff;
 
-  --accent-gradient: linear-gradient(120deg, #246b58 0%, #246b58 100%);
-  --accent-gradient-hover: linear-gradient(120deg, #1b5747 0%, #1b5747 100%);
-  --accent-glow: 0 4px 14px rgb(36 107 88 / 0.25);
+  --color-ink: #141a2b;
+  --color-ink-raised: #232c45;
+  --color-on-ink: #ffffff;
+  --color-on-ink-muted: #aeb7cc;
 
-  --color-secondary: #1e293b; /* slate-800 */
-  --color-secondary-hover: #43594e;
-  --color-danger: #dc2626; /* red-600 */
-  --color-danger-hover: #b91c1c;
-  --color-ghost: transparent;
+  --color-danger: #a61b1b;
+  --color-danger-soft: #fdecec;
+  --color-warn: #7a4b00;
+  --color-warn-soft: #fff1d1;
+  --color-ok: #146238;
+  --color-ok-soft: #e3f4e9;
+  --color-neutral-soft: #eceef2;
 
-  /* ---- Neutrals ---- */
-  --color-bg: #f5f6f0; /* neutral page background */
-  --color-bg-subtle: #f8faf6; /* table head / footer tint */
-  --color-bg-muted: #eff3ec; /* hover fills on light chrome */
-  --color-row-hover: #f8faf6; /* table row hover highlight */
-  --color-surface: #fffefa;
-  --color-border: #dfe6db; /* slate-200 — table/card hairlines */
-  --color-border-soft: #edf1e8; /* card edges, table row seams */
-  --color-border-strong: #c2cec0; /* slate-300 — input + control borders */
-  --color-text: #243a31; /* slate-900 */
-  --color-text-secondary: #43594e; /* slate-700 */
-  --color-text-muted: #65766a; /* slate-500 — secondary copy */
-  --color-text-faint: #65766a; /* labels, table headers */
-  --color-text-placeholder: #94a3b8; /* slate-400 */
-  --color-text-disabled: #a3adb9; /* muted disabled nav items */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.5rem;
 
-  /* ---- Semantic status palette (soft 10–12% fills + bold dark text) ---- */
-  --status-success: #059669;
-  --status-success-text: #047857;
-  --status-success-bg: rgb(5 150 105 / 0.1);
-  --status-warn: #d97706;
-  --status-warn-text: #b45309;
-  --status-warn-bg: rgb(217 119 6 / 0.12);
-  --status-danger: #dc2626;
-  --status-danger-text: #b91c1c;
-  --status-danger-bg: rgb(220 38 38 / 0.1);
-  --status-neutral: #65766a;
-  --status-neutral-text: #475569;
-  --status-neutral-bg: rgb(100 116 139 / 0.12);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
 
-  /* ---- PredictionStatus badge colors (4 statuses) ---- */
-  /* scored — amber/warning: #92400E on soft amber */
-  --status-scored-bg: rgb(217 119 6 / 0.12);
-  --status-scored-border: rgb(217 119 6 / 0.28);
-  --status-scored-text: #b45309;
-  /* insufficient_data — gray */
-  --status-insufficient-bg: rgb(100 116 139 / 0.12);
-  --status-insufficient-border: rgb(100 116 139 / 0.26);
-  --status-insufficient-text: #475569;
-  /* manual_review — violet */
-  --status-manual-bg: rgb(61 104 122 / 0.1);
-  --status-manual-border: rgb(61 104 122 / 0.28);
-  --status-manual-text: #285f70;
-  /* no_prediction — red */
-  --status-no-prediction-bg: rgb(220 38 38 / 0.1);
-  --status-no-prediction-border: rgb(220 38 38 / 0.28);
-  --status-no-prediction-text: #b91c1c;
-  /* Softer pill borders used by badges */
-  --status-scored-soft-border: rgb(217 119 6 / 0.28);
-  --status-insufficient-soft-border: rgb(100 116 139 / 0.26);
-  --status-manual-soft-border: rgb(61 104 122 / 0.28);
-  --status-no-prediction-soft-border: rgb(220 38 38 / 0.28);
-
-  /* ---- Stat-card accent per semantic status (3px top border) ---- */
-  --stat-accent-total: #246b58; /* forest accent */
-  --stat-accent-scored: #f59e0b; /* amber-500 */
-  --stat-accent-insufficient: #94a3b8; /* gray-400 */
-  --stat-accent-manual: #4b7180; /* slate blue */
-  --stat-accent-no-prediction: #dc2626; /* red-600 */
-
-  /* ---- Risk-bar scale (green → amber → red by proximity to threshold) ---- */
-  --risk-track: #e8edf2;
-  --risk-teal-from: #246b58;
-  --risk-teal-to: #3d826d;
-  --risk-amber-from: #b45309;
-  --risk-amber-to: #d97706;
-  --risk-red-from: #b91c1c;
-  --risk-red-to: #dc2626;
-  --risk-marker: #dc2626;
-  --risk-marker-text: #b91c1c;
-
-  /* ---- Feedback ---- */
-  --color-error: #dc2626;
-  --color-error-bg: rgb(220 38 38 / 0.08);
-  --color-success: #059669;
-
-  /* ---- Spacing scale (4px base) ---- */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-
-  /* ---- Radius ---- */
-  --radius-sm: 8px; /* controls */
-  --radius-md: 10px;
-  --radius-lg: 12px; /* cards */
-  --radius-full: 9999px;
-
-  /* ---- Shadow (two-tier, slate-based) ---- */
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06); /* controls */
-  --shadow-card: 0 2px 7px rgb(35 58 44 / 0.035);
-  --shadow-md: 0 1px 3px rgb(15 23 42 / 0.08), 0 4px 12px rgb(15 23 42 / 0.04);
-  --shadow-lg: 0 12px 40px rgb(35 58 44 / 0.12);
-
-  /* ---- Typography ---- */
-  --font-family: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial,
-    'Noto Sans', system-ui, sans-serif;
-  --font-heading: Georgia, 'Times New Roman', serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono',
-    Menlo, Consolas, monospace;
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.8125rem;
-  --font-size-base: 0.9375rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.375rem;
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --line-height: 1.5;
-
-  /* ---- Layout ---- */
-  --container-width: 1180px;
-  --sidebar-width: 240px;
-  --focus-ring: 0 0 0 3px rgb(36 107 88 / 0.4);
-  --focus-ring-inset: inset 0 0 0 2px rgb(36 107 88 / 0.4);
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --transition-ui: 160ms ease-out;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 1px 2px rgb(20 26 43 / 0.06);
+  --shadow-pop: 0 12px 32px rgb(20 26 43 / 0.18);
+  --control-height: 2.5rem;
+  --sidebar-width: 15rem;
+  --dock-width: clamp(22rem, 30vw, 32rem);
+  --speed: 160ms;
 }

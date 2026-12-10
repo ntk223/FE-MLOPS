@@ -20,13 +20,9 @@ export function TextField({
 
   return (
     <div className={styles.field}>
-      <label className={styles.label} htmlFor={id}>
+      <label htmlFor={id}>
         {label}
-        {required ? (
-          <span className={styles.requiredMark} aria-hidden="true">
-            *
-          </span>
-        ) : null}
+        {required ? <span aria-hidden="true"> *</span> : null}
       </label>
       <input
         id={id}
@@ -37,7 +33,7 @@ export function TextField({
         {...rest}
       />
       {error ? (
-        <span className={styles.errorText} id={errorId} role="alert">
+        <span className={styles.fieldError} id={errorId} role="alert">
           {error}
         </span>
       ) : null}

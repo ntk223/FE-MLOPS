@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import styles from './ui.module.css';
 
 export interface RiskBarProps {
-  /** Predicted risk score in [0, 1], or null when unavailable. */
+  /** Predicted risk score in [0, 1], or null when unavailable. Admin screens only. */
   riskScore: number | null;
   /** Decision threshold in [0, 1] shown as a vertical marker. */
   threshold: number | null;
@@ -11,83 +11,32 @@ export interface RiskBarProps {
   scoreLabel?: string;
 }
 
-/**
- * Score distance (absolute) below the threshold that counts as
- * "approaching" — the fill turns amber in this band, red at/over the
- * threshold, teal when far below. Matches the redesign mockup
- * (47% vs ngưỡng 60% = amber).
- */
+/** Below the threshold by less than this counts as "approaching". */
 const APPROACH_BAND = 0.15;
 
-type FillTone = 'teal' | 'amber' | 'red';
-
-const fillToneClass: Record<FillTone, string> = {
-  teal: styles.riskBarFillTeal,
-  amber: styles.riskBarFillAmber,
-  red: styles.riskBarFillRed,
-};
-
-/** Teal far below → amber approaching → red at/over the threshold. */
-function resolveFillTone(score: number, threshold: number | null): FillTone {
-  if (threshold === null) {
-    return score >= 0.6 ? 'red' : 'teal';
-  }
-  if (score >= threshold) {
-    return 'red';
-  }
-  return score >= threshold - APPROACH_BAND ? 'amber' : 'teal';
+function resolveTone(score: number, threshold: number | null): string {
+  const line = threshold ?? 0.6;
+  if (score >= line) return styles.riskHigh;
+  return threshold !== null && score >= threshold - APPROACH_BAND ? styles.riskNear : styles.riskLow;
 }
 
 function formatPercent(value: number | null): string {
-  if (value === null) {
-    return '—';
-  }
-  return `${Math.round(value * 100)}%`;
+  return value === null ? '—' : `${Math.round(value * 100)}%`;
 }
 
-export function RiskBar({
-  riskScore,
-  threshold,
-  uncertainty,
-  scoreLabel = 'Điểm',
-}: RiskBarProps): ReactElement {
-  if (riskScore === null) {
-    return (
-      <div className={styles.riskBar}>
-        <span className={styles.riskBarNoScore}>Không có điểm</span>
-      </div>
-    );
-  }
-
+export function RiskBar({ riskScore, threshold, uncertainty, scoreLabel = 'Điểm' }: RiskBarProps): ReactElement {
+  if (riskScore === null) return <span className={styles.meta}>Không có điểm</span>;
   const clamped = Math.min(1, Math.max(0, riskScore));
-  const tone = resolveFillTone(clamped, threshold);
-
   return (
-    <div className={styles.riskBar}>
-      <div
-        className={styles.riskBarTrack}
-        role="img"
-        aria-label={`Điểm nguy cơ ${formatPercent(riskScore)}, ngưỡng ${formatPercent(threshold)}`}
-      >
-        <div
-          className={`${styles.riskBarFill} ${fillToneClass[tone]}`}
-          style={{ width: `${clamped * 100}%` }}
-        />
-        {threshold !== null ? (
-          <div
-            className={styles.riskBarThreshold}
-            style={{ left: `calc(${Math.min(1, Math.max(0, threshold)) * 100}% - 1px)` }}
-          />
-        ) : null}
+    <div className={styles.risk}>
+      <div className={styles.riskTrack} role="img" aria-label={`Điểm nguy cơ ${formatPercent(riskScore)}, ngưỡng ${formatPercent(threshold)}`}>
+        <div className={`${styles.riskFill} ${resolveTone(clamped, threshold)}`} style={{ width: `${clamped * 100}%` }} />
+        {threshold !== null ? <div className={styles.riskMark} style={{ left: `calc(${Math.min(1, Math.max(0, threshold)) * 100}% - 1px)` }} /> : null}
       </div>
-      <div className={styles.riskBarLabels}>
-        <span className={styles.riskBarScore}>{scoreLabel} {formatPercent(riskScore)}</span>
-        {uncertainty !== null ? (
-          <span className={styles.riskBarUncertainty}>
-            Không chắc {formatPercent(uncertainty)}
-          </span>
-        ) : null}
-      </div>
+      <span className={styles.meta}>
+        {scoreLabel} <strong>{formatPercent(riskScore)}</strong>
+        {uncertainty !== null ? ` · bất định ${formatPercent(uncertainty)}` : ''}
+      </span>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { AcademicMark } from '../components/brand/AcademicMark';
 import { Button, TextField } from '../components/ui';
 import { consumeAuthNotice, readSession } from '../utils/session';
 import styles from './LoginPage.module.css';
+import ui from '../components/ui/ui.module.css';
 import { mapLoginError } from '../features/auth/login-error';
 
 export interface LoginPageProps {
@@ -89,86 +90,50 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.grid} aria-hidden="true" />
-      <div className={styles.layout}>
-        <aside className={styles.hero}>
-          <div className={styles.heroBrand}>
-            <AcademicMark className={styles.heroAcademicMark} />
-            <span className={styles.heroName}>
-              Learn<span>Guard</span>
-            </span>
-          </div>
-          <div className={styles.heroIntro}>
-            <p className={styles.heroEyebrow}>Không gian cố vấn học tập</p>
-            <h2 className={styles.heroHeadline}>Thấu hiểu dữ liệu.<br />Đồng hành cùng sinh viên.</h2>
-            <p className={styles.heroTagline}>Mỗi tín hiệu học tập là một cơ hội để lắng nghe và hỗ trợ kịp thời.</p>
-          </div>
-          <ul className={styles.heroValues}>
-            <li>Theo dõi hành trình học tập</li>
-            <li>Nhận diện hồ sơ cần quan tâm</li>
-            <li>Đối chiếu dữ liệu và bằng chứng</li>
-            <li>Ghi nhận nhận định của cố vấn</li>
-          </ul>
-          <p className={styles.heroFoot}>
-            Điểm nguy cơ là đầu vào tham khảo — không phải kết luận.
-          </p>
-        </aside>
-
-        <div className={styles.card}>
-          <header className={styles.header}>
-            <p className={styles.formKicker}><AcademicMark className={styles.formMark} /> LearnGuard · Cổng cố vấn</p>
-            <div className={styles.brand}>
-              <h1 className={styles.title}>Chào mừng trở lại</h1>
-            </div>
-            <p className={styles.tagline}>
-              Đăng nhập để tiếp tục công việc cố vấn và hỗ trợ sinh viên.
-            </p>
-          </header>
+    <main className={styles.page}>
+      <div className={styles.card}>
+        <header className={styles.header}>
+          <AcademicMark size={44} />
+          <h1>Đăng nhập LearnGuard</h1>
+        </header>
 
         {submitError !== null ? (
-          <p ref={errorRef} tabIndex={-1} className={styles.formError} role="alert">
+          <p ref={errorRef} tabIndex={-1} className={`${ui.notice} ${ui.danger}`} role="alert">
             {submitError}
           </p>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className={styles.fieldStack}>
-            <TextField
-              id="login-email"
-              label="Email"
-              type="email"
-              autoComplete="email"
-              placeholder="ten@learnguard.vn"
-              value={email}
-              error={fieldErrors.email}
-              disabled={submitting}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            <TextField
-              id="login-password"
-              label="Mật khẩu"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={password}
-              error={fieldErrors.password}
-              disabled={submitting}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <label className={styles.passwordToggle}>
-              <input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />
-              Hiện mật khẩu
-            </label>
-            <Button type="submit" loading={submitting} className={styles.submitButton}>
-              {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
-            </Button>
-          </div>
+        <form onSubmit={handleSubmit} noValidate className={ui.stack}>
+          <TextField
+            id="login-email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            placeholder="ten@learnguard.vn"
+            value={email}
+            error={fieldErrors.email}
+            disabled={submitting}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <TextField
+            id="login-password"
+            label="Mật khẩu"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            error={fieldErrors.password}
+            disabled={submitting}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <label className={ui.check}>
+            <input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />
+            Hiện mật khẩu
+          </label>
+          <Button type="submit" loading={submitting}>
+            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          </Button>
         </form>
-
-
-        </div>
       </div>
-    </div>
+    </main>
   );
 }

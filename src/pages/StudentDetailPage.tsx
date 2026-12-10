@@ -13,12 +13,16 @@ import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import {
   Button,
-  Card,
   ErrorState,
+  Icon,
+  InfoTip,
+  PageHeader,
+  Panel,
   RiskBar,
-  Spinner,
   StatusBadge,
+  Table,
 } from '../components/ui';
+import ui from '../components/ui/ui.module.css';
 import { AdvisorChatDrawer } from '../components/chat';
 import { AiReviewNotice } from '../components/ai/AiReviewNotice';
 import { describeAiError, describeBriefReview } from '../features/ai/ai-failure';
@@ -78,23 +82,19 @@ function SignalObservedValue({
   const name = businessFeatureName(featureName);
   const value = features[name];
   if (value === undefined) {
-    return <span className={styles.muted}>—</span>;
+    return <span className={ui.muted}>—</span>;
   }
   if (value === null) {
-    return <span className={styles.muted}>Không có dữ liệu</span>;
+    return <span className={ui.muted}>Không có dữ liệu</span>;
   }
   return <>{formatStatValue(name, value)}</>;
 }
 
 const STATUS_EXPLANATION: Record<StudentPrediction['status'], string> = {
-  scored:
-    'Sinh viên có đủ dữ liệu để mô hình chấm điểm nguy cơ tại thời điểm cắt (cutoff day).',
-  insufficient_data:
-    'Chưa đủ dữ liệu điểm/bài tập tại thời điểm cắt nên mô hình không gán nhãn được. Dự đoán sẽ cập nhật khi có thêm dữ liệu.',
-  manual_review:
-    'Mô hình không chắc chắn về dự đoán (uncertainty cao) — cần cố vấn xem xét thủ công trước khi kết luận.',
-  no_prediction:
-    'Mô hình không sinh được dự đoán cho sinh viên này trong đợt chạy gần nhất.',
+  scored: 'Đủ dữ liệu để mô hình chấm điểm tại ngày cắt.',
+  insufficient_data: 'Chưa đủ dữ liệu điểm và bài tập tại ngày cắt. Dự đoán sẽ cập nhật khi có thêm dữ liệu.',
+  manual_review: 'Mô hình không chắc chắn. Cần xem xét thủ công trước khi kết luận.',
+  no_prediction: 'Mô hình không sinh được dự đoán trong đợt chạy gần nhất.',
 };
 
 /** Nhãn tiếng Việt cho category click trong activity_breakdown (§1.13). */
@@ -109,11 +109,31 @@ const ACTIVITY_CATEGORY_LABELS: Record<string, string> = {
   url: 'Liên kết',
   glossary: 'Thuật ngữ',
   wiki: 'Wiki',
+  resource: 'Tài liệu',
+  forumng: 'Diễn đàn',
+  oucollaborate: 'Lớp trực tuyến',
+  ouelluminate: 'Lớp trực tuyến',
+  ouwiki: 'Wiki',
+  externalquiz: 'Quiz ngoài',
+  page: 'Trang bài học',
+  questionnaire: 'Khảo sát',
+  folder: 'Thư mục',
+  sharedsubpage: 'Trang dùng chung',
+  dataplus: 'Công cụ dữ liệu',
+  dualpane: 'Trang hai cột',
+  htmlactivity: 'Hoạt động tương tác',
+  repeatactivity: 'Hoạt động lặp lại',
 };
 
-function activityCategoryLabel(category: string): string {
-  return ACTIVITY_CATEGORY_LABELS[category] ?? category;
+export function activityCategoryLabel(category: string): string {
+  return ACTIVITY_CATEGORY_LABELS[category] ?? 'Hoạt động khác';
 }
+
+const ASSESSMENT_TYPE_LABELS: Record<string, string> = {
+  TMA: 'Bài giảng viên chấm',
+  CMA: 'Bài máy chấm',
+  Exam: 'Bài thi',
+};
 
 /**
  * Trạng thái tải card "Hành vi 4 tuần trước ngày cắt" (§1.13):
@@ -162,12 +182,11 @@ function StringListEditor({
   onChange(items: string[]): void;
 }): ReactElement {
   return (
-    <div className={styles.editField}>
-      <span className={styles.editLabel}>{label}</span>
+    <fieldset className={ui.stackTight}>
+      <legend>{label}</legend>
       {items.map((item, index) => (
         <div key={index} className={styles.listRow}>
           <input
-            className={styles.textInput}
             value={item}
             disabled={busy}
             aria-label={`${label} #${index + 1}`}
@@ -188,148 +207,77 @@ function StringListEditor({
           </Button>
         </div>
       ))}
-      <div className={styles.addRow}>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => onChange([...items, ''])}
-        >
-          + Thêm dòng
-        </Button>
-      </div>
-    </div>
+      <Button
+        variant="secondary"
+        disabled={busy}
+        onClick={() => onChange([...items, ''])}
+      >
+        Thêm dòng
+      </Button>
+    </fieldset>
   );
 }
 
 /** Định dạng title của 1 dot timeline bài nộp (§1.13). */
-function submissionTitle(sub: StudentActivity['submissions'][number]): string {
+export function submissionTitle(sub: StudentActivity['submissions'][number]): string {
+  const type = ASSESSMENT_TYPE_LABELS[sub.assessmentType] ?? 'Bài đánh giá';
   const weight =
     sub.weight !== null ? ` · trọng số ${sub.weight}` : '';
   if (sub.status === 'not_submitted') {
-    return `${sub.assessmentType} · không nộp · hạn ngày ${sub.assessmentDay ?? '—'}${weight}`;
+    return `${type} · không nộp · hạn ngày ${sub.assessmentDay ?? '—'}${weight}`;
   }
   const score = sub.score !== null ? ` · điểm ${sub.score}` : '';
-  return `${sub.assessmentType} · nộp ngày ${sub.submittedDay ?? '—'}${score}${weight}`;
+  return `${type} · nộp ngày ${sub.submittedDay ?? '—'}${score}${weight}`;
 }
 
-/** Class màu của 1 dot timeline theo điểm/nộp bài. */
-function submissionDotClass(
-  sub: StudentActivity['submissions'][number],
-): string {
-  if (sub.status === 'not_submitted' || sub.score === null) {
-    return styles.timelineDotMissing;
-  }
-  if (sub.score >= 60) {
-    return styles.timelineDotGood;
-  }
-  if (sub.score >= 40) {
-    return styles.timelineDotMid;
-  }
-  return styles.timelineDotLow;
+function scoreTone(sub: StudentActivity['submissions'][number]): string {
+  if (sub.status === 'not_submitted' || sub.score === null) return '';
+  if (sub.score >= 60) return ui.ok;
+  return sub.score >= 40 ? ui.warn : ui.danger;
 }
 
-/**
- * Nội dung card "Hành vi 4 tuần trước ngày cắt": bar chart clicks theo tuần,
- * timeline bài nộp và chips activity_breakdown (§1.13) — thuần CSS.
- */
+/** Weekly clicks, submissions before the cutoff and the click breakdown. */
 function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElement {
-  const cutoff = activity.cutoffDay;
   const weeks = activity.weeks;
   const maxClicks = Math.max(1, ...weeks.map((week) => week.clicks));
 
   return (
-    <div>
+    <div className={ui.stack}>
       {weeks.length === 0 ? (
-        <p className={styles.muted}>Không có dữ liệu hoạt động theo tuần.</p>
+        <p className={ui.muted}>Không có dữ liệu hoạt động theo tuần.</p>
       ) : (
-        <>
-          <div className={styles.activityChart}>
-            {weeks.map((week) => {
-              const heightPct = Math.round((week.clicks / maxClicks) * 100);
-              const isPreCourse = week.fromDay < 0;
-              return (
-                <div key={week.label} className={styles.activityCol}>
-                  <span className={styles.activityValue}>
-                    {week.clicks.toLocaleString('vi-VN')}
-                  </span>
-                  <div className={styles.activityTrack}>
-                    <div
-                      className={
-                        isPreCourse
-                          ? `${styles.activityBar} ${styles.activityBarPre}`
-                          : styles.activityBar
-                      }
-                      style={{ height: `${heightPct}%` }}
-                      title={`${week.clicks} lượt · ${week.daysActive} ngày hoạt động`}
-                    />
-                  </div>
-                  <span className={styles.activityWeekLabel}>{week.label}</span>
-                </div>
-              );
-            })}
-          </div>
-          <p className={styles.activityCutoffNote}>
-            Điểm được tính tại ngày cắt {cutoff}
-          </p>
-        </>
+        <div className={ui.stackTight}>
+          <h3>Lượt nhấp theo tuần</h3>
+          {weeks.map((week) => (
+            <div key={week.label} className={ui.barRow} title={`${week.daysActive} ngày hoạt động`}>
+              <span>{week.label}</span>
+              <div className={ui.bar}><span className={week.fromDay < 0 ? ui.barTodo : ui.barDone} style={{ width: `${Math.round((week.clicks / maxClicks) * 100)}%` }} /></div>
+              <span className={ui.nowrap}>{week.clicks.toLocaleString('vi-VN')}</span>
+            </div>
+          ))}
+        </div>
       )}
 
-      <div className={styles.timelineBlock}>
-        <h3 className={styles.timelineTitle}>Bài nộp trước ngày cắt</h3>
+      <div className={ui.stackTight}>
+        <h3>Bài nộp trước ngày cắt</h3>
         {activity.submissions.length === 0 ? (
-          <p className={styles.muted}>Không có bài nộp nào trước ngày cắt.</p>
+          <p className={ui.muted}>Không có bài nộp nào trước ngày cắt.</p>
         ) : (
-          <>
-            <div className={styles.timelineLegend}>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotGood}`} />
-                Điểm ≥ 60
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotMid}`} />
-                Điểm 40–59
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotLow}`} />
-                Điểm &lt; 40
-              </span>
-              <span>
-                <i className={`${styles.legendDot} ${styles.timelineDotMissing}`} />
-                Không nộp
-              </span>
-            </div>
-            <div className={styles.activityTimeline}>
-              {activity.submissions.map((sub, index) => {
-                const day = sub.submittedDay ?? sub.assessmentDay ?? 0;
-                const leftPct = cutoff > 0 ? Math.min(100, Math.max(0, (day / cutoff) * 100)) : 0;
-                return (
-                  <span
-                    key={`${sub.assessmentType}-${index}`}
-                    className={`${styles.timelineDot} ${submissionDotClass(sub)}`}
-                    style={{ left: `${leftPct}%` }}
-                    title={submissionTitle(sub)}
-                  />
-                );
-              })}
-            </div>
-            <div className={styles.timelineScale} aria-hidden="true">
-              <span>0</span>
-              <span>Ngày trong khóa</span>
-              <span>{cutoff}</span>
-            </div>
-          </>
+          <ul className={ui.plainList}>
+            {activity.submissions.map((sub, index) => (
+              <li key={`${sub.assessmentType}-${index}`} className={ui.inline}>
+                <span className={`${ui.badge} ${scoreTone(sub)}`}>{sub.status === 'not_submitted' ? 'Không nộp' : sub.score !== null ? `Điểm ${sub.score}` : 'Chưa có điểm'}</span>
+                <span className={ui.meta}>{submissionTitle(sub)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
       {activity.activityBreakdown.length > 0 && (
-        <div className={styles.chipList}>
-          {activity.activityBreakdown.map((category) => (
-            <span key={category.category} className={styles.chip}>
-              {activityCategoryLabel(category.category)}:{' '}
-              {category.clicks.toLocaleString('vi-VN')} lượt
-            </span>
-          ))}
-        </div>
+        <p className={ui.meta}>
+          {activity.activityBreakdown.map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`).join(' · ')}
+        </p>
       )}
     </div>
   );
@@ -584,26 +532,21 @@ export function StudentDetailPage(): ReactElement {
     setEditDraft((previous) => (previous === null ? previous : { ...previous, ...patch }));
   }
 
+  const back = { to: '/', label: 'Hồ sơ học tập' };
   if (loading) {
-    return (
-      <div className={styles.center}>
-        <Spinner label="Đang tải hồ sơ dự đoán…" />
-      </div>
-    );
+    return <div className={ui.page}><p className={ui.loading} role="status">Đang tải hồ sơ dự đoán…</p></div>;
   }
   if (error !== null) {
     return (
-      <div className={styles.center}>
-        <ErrorState code={error.code} message={error.message} />
-        <Button variant="secondary" onClick={() => navigate(-1)}>
-          Quay lại danh sách
-        </Button>
+      <div className={ui.page}>
+        <ErrorState code={error.code} message={error.message}
+          action={<Button variant="secondary" onClick={() => navigate(-1)}>Quay lại danh sách</Button>} />
       </div>
     );
   }
   if (prediction === null) {
     return (
-      <div className={styles.center}>
+      <div className={ui.page}>
         <p>Không tìm thấy dự đoán.</p>
         <Link to="/">Quay lại danh sách</Link>
       </div>
@@ -612,435 +555,192 @@ export function StudentDetailPage(): ReactElement {
 
   const display = predictionDisplay(prediction.status, prediction.predictedLabel);
   const briefReview = brief === null ? null : describeBriefReview(brief);
+  const reviewText = brief?.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief?.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét';
+  const list = (title: string, items: Array<{ key: string; text: string }>) => items.length > 0 && (
+    <div className={ui.stackTight}>
+      <h3>{title}</h3>
+      <ul>{items.map((item) => <li key={item.key}>{item.text}</li>)}</ul>
+    </div>
+  );
 
   return (
-    <div className={styles.page}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/">Hồ sơ học tập</Link>
-        <span aria-hidden="true"> / </span>
-        <span>
-          {prediction.codeModule} · {prediction.codePresentation}
-        </span>
-      </nav>
+    <div className={ui.page}>
+      <PageHeader title={prediction.studentKey} back={back}
+        meta={`${prediction.codeModule} · ${prediction.codePresentation} · chấm lúc ${formatDateTime(prediction.scoredAt)}`}>
+        <Button variant="primary" onClick={() => setChatOpen(true)}>
+          <Icon name="chat" /> Hỏi trợ lý AI
+        </Button>
+      </PageHeader>
 
-      <header className={styles.header}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <h1 className={styles.title}>
-              Hồ sơ học tập — {prediction.codeModule} ·{' '}
-              {prediction.codePresentation}
-            </h1>
-            <p className={styles.studentKey}>
-              Mã giả danh (student key):{' '}
-              <code>{prediction.studentKey}</code>
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            onClick={() => setChatOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            💬 Hỏi đáp Trợ lý AI (Copilot)
-          </Button>
-        </div>
-      </header>
+      {brief?.predictionStale && <p role="status" className={`${ui.notice} ${ui.warn}`}>Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.</p>}
 
-      <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
-        prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
-        onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
-      />
-      {brief?.predictionStale && <p role="status">Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.</p>}
+      <div className={ui.split}>
+        <div className={ui.stack}>
+          <Panel title="Dự đoán" help={<InfoTip>{STATUS_EXPLANATION[prediction.status]} Độ không chắc chắn đo độ gần ranh giới 50%, không phải khoảng tin cậy.</InfoTip>}
+            actions={prediction.reviewReason !== null
+              ? <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
+              : <StatusBadge status={prediction.status} />}>
+            <dl className={ui.definitions}>
+              <div>
+                <dt>Điểm nguy cơ</dt>
+                <dd>
+                  {display.showScore ? (
+                    <RiskBar riskScore={prediction.riskScore} threshold={prediction.threshold} uncertainty={prediction.uncertainty} scoreLabel={display.scoreLabel} />
+                  ) : <>— <span className={ui.muted}>{display.note}</span></>}
+                </dd>
+              </div>
+              <div>
+                <dt>Nhãn dự đoán</dt>
+                <dd>{display.label}</dd>
+              </div>
+              <div>
+                <dt>Độ không chắc chắn</dt>
+                <dd>{display.showUncertainty ? formatPercent(prediction.uncertainty) : '—'}</dd>
+              </div>
+            </dl>
+            <details className={ui.details}>
+              <summary>Thông tin kỹ thuật</summary>
+              <dl className={ui.definitions}>
+                <div><dt>Ngưỡng quyết định</dt><dd>{prediction.threshold ?? '—'}</dd></div>
+                <div><dt>Ngày cắt</dt><dd>{prediction.cutoffDay}</dd></div>
+                <div><dt>Phiên bản model</dt><dd><code>{prediction.modelVersion}</code></dd></div>
+                <div><dt>Phiên bản dữ liệu</dt><dd><code>{prediction.snapshotVersion}</code></dd></div>
+                <div><dt>Đợt chạy</dt><dd><code>{prediction.runId}</code></dd></div>
+              </dl>
+            </details>
+          </Panel>
 
-      <Card>
-        <div className={styles.statusRow}>
-          {prediction.reviewReason !== null ? (
-            <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
-          ) : (
-            <StatusBadge status={prediction.status} />
-          )}
-          <p className={styles.statusExplanation}>
-            {STATUS_EXPLANATION[prediction.status]}
-          </p>
-        </div>
-        <dl className={styles.metaGrid}>
-          <div>
-            <dt>Điểm nguy cơ</dt>
-            <dd>
-              {display.showScore ? (
-                <RiskBar
-                  riskScore={prediction.riskScore}
-                  threshold={prediction.threshold}
-                  uncertainty={prediction.uncertainty}
-                  scoreLabel={display.scoreLabel}
-                />
-              ) : <>— <span className={styles.muted}>{display.note}</span></>}
-            </dd>
-          </div>
-          <div>
-            <dt>Độ không chắc chắn</dt>
-            <dd>{display.showUncertainty ? `${formatPercent(prediction.uncertainty)} — chỉ số gần ranh giới 50%, không phải khoảng tin cậy` : '—'}</dd>
-          </div>
-          <div>
-            <dt>Nhãn dự đoán</dt>
-            <dd>
-              {display.label}
-            </dd>
-          </div>
-          <div>
-            <dt>Thời điểm chấm</dt>
-            <dd>{formatDateTime(prediction.scoredAt)}</dd>
-          </div>
-        </dl>
-        <details className={styles.techDetails}>
-          <summary>Thông tin kỹ thuật (dành cho kiểm tra/audit)</summary>
-          <dl className={styles.metaGrid}>
-            <div>
-              <dt>Ngưỡng quyết định</dt>
-              <dd>{prediction.threshold ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>Cutoff day</dt>
-              <dd>{prediction.cutoffDay}</dd>
-            </div>
-            <div>
-              <dt>Phiên bản model</dt>
-              <dd>
-                <code>{prediction.modelVersion}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Phiên bản dữ liệu</dt>
-              <dd>
-                <code>{prediction.snapshotVersion}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Batch (run id)</dt>
-              <dd>
-                <code>{prediction.runId}</code>
-              </dd>
-            </div>
-          </dl>
-        </details>
-      </Card>
+          <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+            prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
+            onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
+          />
 
-      <Card>
-        <h2 className={styles.sectionTitle}>
-          Thống kê học tập (tại thời điểm cắt — day {prediction.cutoffDay})
-        </h2>
-        {Object.keys(prediction.features).length === 0 ? (
-          <p className={styles.muted}>
-            Chưa có thống kê học tập cho sinh viên này.
-          </p>
-        ) : (
-          <dl className={styles.metaGrid}>
-            {Object.entries(FEATURE_LABELS).map(([name, label]) => {
-              const value = prediction.features[name];
-              return (
-                <div key={name}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {value === null ? (
-                      '—'
-                    ) : (
-                      formatStatValue(name, value)
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-        <p className={styles.disclaimer}>
-          Số liệu được tổng hợp từ hoạt động học tập trên hệ thống tính đến
-          thời điểm cắt (cutoff day {prediction.cutoffDay}) — trước khi kết thúc kỳ học.
-        </p>
-      </Card>
-
-      <Card>
-        <h2 className={styles.sectionTitle}>Tín hiệu đóng góp chính</h2>
-        {prediction.topSignals.length === 0 ? (
-          <p className={styles.muted}>
-            Không có tín hiệu nào cho dự đoán này.
-          </p>
-        ) : (
-          <div className={styles.signalScroll} role="region" aria-label="Bảng tín hiệu học tập" tabIndex={0}>
-          <table className={styles.signalTable}>
-            <caption className={styles.visuallyHidden}>
-              Các tín hiệu đóng góp vào điểm nguy cơ (SHAP) cùng giá trị quan
-              sát được của sinh viên
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Chỉ số</th>
-                <th scope="col">Giá trị của sinh viên</th>
-                <th scope="col">Mức đóng góp (SHAP)</th>
-                <th scope="col">Chiều tác động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {prediction.topSignals.map((signal) => (
-                <tr key={signal.featureName}>
-                  <td>
-                    {signalLabel(businessFeatureName(signal.featureName))}
-                    <span className={styles.signalRawName}>
-                      <code>{signal.featureName}</code>
-                    </span>
-                  </td>
-                  <td>
-                    <SignalObservedValue
-                      featureName={signal.featureName}
-                      features={prediction.features}
-                    />
-                  </td>
-                  <td>{signal.contribution.toFixed(3)}</td>
-                  <td>
-                    {signal.direction === 'increases_risk'
-                      ? 'Tăng nguy cơ'
-                      : 'Giảm nguy cơ'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-        <p className={styles.disclaimer}>
-          Mức đóng góp tính bằng Linear SHAP trên nền dữ liệu huấn luyện
-          (train-background). ⚠️ Tín hiệu thể hiện tương quan thống kê, không
-          phải quan hệ nhân quả. Điểm nguy cơ là đầu vào tham khảo cho cố vấn —
-          mọi quyết định hỗ trợ cần xác minh trực tiếp với sinh viên.
-        </p>
-      </Card>
-
-      {activityState !== 'hidden' && (
-        <Card>
-          <h2 className={styles.sectionTitle}>
-            Hành vi 4 tuần trước ngày cắt (day {prediction.cutoffDay})
-          </h2>
-          {activityState === 'loading' && (
-            <p className={styles.muted}>Đang tải dữ liệu hành vi…</p>
-          )}
-          {activityState === 'error' && (
-            <p className={styles.activityLoadError} role="alert">
-              Không tải được dữ liệu hành vi.
-            </p>
-          )}
-          {activityState === 'ready' && activity !== null && (
-            <ActivityPanel activity={activity} />
-          )}
-        </Card>
-      )}
-
-      <Card>
-        <h2 className={styles.sectionTitle}>Bản tóm tắt tư vấn (brief)</h2>
-        {IS_MOCK_MODE && (
-          <p className={styles.demoNote}>
-            Chế độ demo — nội dung bên dưới chỉ để minh họa, không phải phản hồi từ LLM thật.
-          </p>
-        )}
-        {brief === null ? (
-          <div className={styles.briefActions}>
-            <Button
-              variant="primary"
-              onClick={() => setChatOpen(true)}
-            >
-              💬 Hỏi đáp Trợ lý AI & Chốt Brief
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void handleGenerateBrief();
-              }}
-              disabled={briefBusy}
-            >
-              {briefAction === 'generate' ? 'Đang tạo…' : 'Tạo bản tóm tắt nhanh'}
-            </Button>
-            {briefError !== null && (
-              <p className={styles.briefError} role="alert">
-                {briefError}
-              </p>
+          <Panel title={`Học tập đến ngày ${prediction.cutoffDay}`}>
+            {Object.keys(prediction.features).length === 0 ? (
+              <p className={ui.muted}>Chưa có thống kê học tập cho sinh viên này.</p>
+            ) : (
+              <dl className={ui.definitions}>
+                {Object.entries(FEATURE_LABELS).map(([name, label]) => {
+                  const value = prediction.features[name];
+                  return <div key={name}><dt>{label}</dt><dd>{value === null ? '—' : formatStatValue(name, value)}</dd></div>;
+                })}
+              </dl>
             )}
-          </div>
-        ) : editingBrief && editDraft !== null ? (
-          <form
-            className={styles.editForm}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleSaveBriefEdit();
-            }}
-          >
-            <div className={styles.editField}>
-              <label className={styles.editLabel} htmlFor="brief-edit-summary">
+          </Panel>
+
+          <Panel flush title="Tín hiệu đóng góp chính"
+            help={<InfoTip>Mức đóng góp tính bằng Linear SHAP. Tín hiệu là tương quan thống kê, không phải nhân quả; cần xác minh trực tiếp với sinh viên.</InfoTip>}>
+            {prediction.topSignals.length === 0 ? (
+              <p className={ui.muted}>Không có tín hiệu nào cho dự đoán này.</p>
+            ) : (
+              <Table caption="Các tín hiệu đóng góp vào điểm nguy cơ (SHAP) cùng giá trị quan sát được">
+                <thead>
+                  <tr>
+                    <th scope="col">Chỉ số</th>
+                    <th scope="col">Giá trị</th>
+                    <th scope="col">Đóng góp (SHAP)</th>
+                    <th scope="col">Chiều tác động</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {prediction.topSignals.map((signal) => (
+                    <tr key={signal.featureName}>
+                      <td title={signal.featureName}>{signalLabel(businessFeatureName(signal.featureName))}</td>
+                      <td><SignalObservedValue featureName={signal.featureName} features={prediction.features} /></td>
+                      <td>{signal.contribution.toFixed(3)}</td>
+                      <td>{signal.direction === 'increases_risk' ? 'Tăng nguy cơ' : 'Giảm nguy cơ'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </Panel>
+
+          {activityState !== 'hidden' && (
+            <Panel title="Hành vi 4 tuần trước ngày cắt">
+              {activityState === 'loading' && <p className={ui.loading} role="status">Đang tải dữ liệu hành vi…</p>}
+              {activityState === 'error' && <p className={`${ui.notice} ${ui.danger}`} role="alert">Không tải được dữ liệu hành vi.</p>}
+              {activityState === 'ready' && activity !== null && <ActivityPanel activity={activity} />}
+            </Panel>
+          )}
+        </div>
+
+        <Panel title="Bản tóm tắt tư vấn">
+          {IS_MOCK_MODE && <p className={ui.notice}>Chế độ demo — nội dung chỉ để minh họa, không phải phản hồi từ LLM thật.</p>}
+          {brief === null ? (
+            <div className={ui.stack}>
+              <p className={ui.muted}>Chưa có bản tóm tắt.</p>
+              <div className={ui.inline}>
+                <Button variant="secondary" onClick={() => { void handleGenerateBrief(); }} disabled={briefBusy}>
+                  {briefAction === 'generate' ? 'Đang tạo…' : 'Tạo bản tóm tắt'}
+                </Button>
+              </div>
+              {briefError !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{briefError}</p>}
+            </div>
+          ) : editingBrief && editDraft !== null ? (
+            <form className={ui.stack} onSubmit={(event) => { event.preventDefault(); void handleSaveBriefEdit(); }}>
+              <label className={ui.field}>
                 Tóm tắt
+                <textarea id="brief-edit-summary" rows={4} value={editDraft.summary} disabled={editBusy}
+                  onChange={(event) => updateEditDraft({ summary: event.target.value })} />
               </label>
-              <textarea
-                id="brief-edit-summary"
-                className={styles.textArea}
-                rows={4}
-                value={editDraft.summary}
-                disabled={editBusy}
-                onChange={(event) =>
-                  updateEditDraft({ summary: event.target.value })
-                }
-              />
-            </div>
-            <div className={styles.editField}>
-              <span className={styles.editLabel}>Lý do</span>
-              {editDraft.reasons.map((reason, index) => (
-                <div key={index} className={styles.reasonEditRow}>
-                  <input
-                    className={styles.textInput}
-                    value={reason.text}
-                    disabled={editBusy}
-                    placeholder={`Nội dung lý do #${index + 1}`}
-                    aria-label={`Nội dung lý do #${index + 1}`}
-                    onChange={(event) => {
-                      const next = editDraft.reasons.map((entry, entryIndex) =>
-                        entryIndex === index
-                          ? { ...entry, text: event.target.value }
-                          : entry,
-                      );
-                      updateEditDraft({ reasons: next });
-                    }}
-                  />
-                  {reason.evidenceFeatures.length > 0 && (
-                    <div className={styles.chipList}>
-                      {reason.evidenceFeatures.map((feature) => (
-                        <span key={feature} className={styles.chip}>
-                          <code>{feature}</code>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-              <p className={styles.editHint}>
-                Các chỉ số evidence (ô vuông nhỏ) giữ nguyên từ LLM — không
-                chỉnh sửa được ở chế độ này.
+              <fieldset className={ui.stackTight}>
+                <legend>Lý do</legend>
+                {editDraft.reasons.map((reason, index) => (
+                  <div key={index} className={ui.stackTight}>
+                    <input value={reason.text} disabled={editBusy} placeholder={`Nội dung lý do #${index + 1}`} aria-label={`Nội dung lý do #${index + 1}`}
+                      onChange={(event) => {
+                        const next = editDraft.reasons.map((entry, entryIndex) => (entryIndex === index ? { ...entry, text: event.target.value } : entry));
+                        updateEditDraft({ reasons: next });
+                      }}
+                    />
+                    {reason.evidenceFeatures.length > 0 && <p className={ui.meta}>Dựa trên: {reason.evidenceFeatures.map((name) => signalLabel(businessFeatureName(name))).join(', ')}</p>}
+                  </div>
+                ))}
+              </fieldset>
+              <StringListEditor label="Đề xuất hỗ trợ" items={editDraft.supportSuggestions} busy={editBusy}
+                onChange={(items) => updateEditDraft({ supportSuggestions: items })} />
+              <StringListEditor label="Hạn chế" items={editDraft.limitations} busy={editBusy}
+                onChange={(items) => updateEditDraft({ limitations: items })} />
+              {editValidation !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{editValidation}</p>}
+              {editError !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{editError}</p>}
+              <div className={ui.inline}>
+                <Button type="submit" disabled={editBusy} loading={editBusy}>{editBusy ? 'Đang lưu…' : 'Lưu chỉnh sửa'}</Button>
+                <Button variant="secondary" disabled={editBusy} onClick={handleCancelEditBrief}>Huỷ</Button>
+              </div>
+            </form>
+          ) : (
+            <div className={ui.stack}>
+              <p className={ui.meta}>
+                {IS_MOCK_MODE ? 'Bản tóm tắt minh họa' : BRIEF_STATUS_LABEL[brief.status]} · #{brief.briefId} v{brief.version}
+                {brief.createdAt ? ` · ${formatDateTime(brief.createdAt)}` : ''}
+                {brief.editedAt ? ` · cố vấn sửa ${formatDateTime(brief.editedAt)}` : ''}
               </p>
+              {briefReview !== null && <AiReviewNotice notice={briefReview} role="alert" />}
+              <p>{brief.summary}</p>
+              {list('Lý do', brief.reasons.map((reason, index) => ({ key: `${index}-${reason.text}`, text: reason.text })))}
+              {list('Đề xuất hỗ trợ', brief.supportSuggestions.map((text) => ({ key: text, text })))}
+              {list('Hạn chế', brief.limitations.map((text) => ({ key: text, text })))}
+              <p className={ui.muted}>Trạng thái xem xét: {reviewText}</p>
+              <label className={ui.field} htmlFor="advisor-feedback">
+                Phản hồi của cố vấn (không bắt buộc)
+                <textarea id="advisor-feedback" rows={3} value={feedback} maxLength={4000} disabled={briefBusy}
+                  onChange={(event) => setFeedback(event.target.value)} />
+              </label>
+              {decisionMessage && <p role="status" className={`${ui.notice} ${ui.ok}`}>{decisionMessage}</p>}
+              {briefError && <p className={`${ui.notice} ${ui.danger}`} role="alert">{briefError}</p>}
+              <div className={ui.inline}>
+                <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
+                <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
+                <Button variant="ghost" onClick={handleStartEditBrief} disabled={briefBusy}>Chỉnh sửa</Button>
+                <Button variant="ghost" onClick={() => { void handleGenerateBrief(); }} disabled={briefBusy}>
+                  {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại'}
+                </Button>
+              </div>
             </div>
-            <StringListEditor
-              label="Đề xuất hỗ trợ"
-              items={editDraft.supportSuggestions}
-              busy={editBusy}
-              onChange={(items) => updateEditDraft({ supportSuggestions: items })}
-            />
-            <StringListEditor
-              label="Hạn chế"
-              items={editDraft.limitations}
-              busy={editBusy}
-              onChange={(items) => updateEditDraft({ limitations: items })}
-            />
-            {editValidation !== null && (
-              <p className={styles.validationError} role="alert">
-                {editValidation}
-              </p>
-            )}
-            {editError !== null && (
-              <p className={styles.briefError} role="alert">
-                {editError}
-              </p>
-            )}
-            <div className={styles.editActions}>
-              <Button type="submit" disabled={editBusy} loading={editBusy}>
-                {editBusy ? 'Đang lưu…' : 'Lưu chỉnh sửa'}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={editBusy}
-                onClick={handleCancelEditBrief}
-              >
-                Huỷ
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className={styles.briefBody}>
-            <p>
-              <strong>
-                Brief #{brief.briefId} · version {brief.version} ·{' '}
-                {IS_MOCK_MODE ? 'Bản tóm tắt minh họa' : BRIEF_STATUS_LABEL[brief.status]}
-              </strong>
-              {brief.createdAt !== null && brief.createdAt !== undefined && (
-                <span> · {formatDateTime(brief.createdAt)}</span>
-              )}
-            </p>
-            {brief.editedAt !== null && brief.editedAt !== undefined && (
-              <p className={styles.editedBadge}>
-                Đã chỉnh sửa bởi cố vấn · {formatDateTime(brief.editedAt)}
-              </p>
-            )}
-            {briefReview !== null && (
-              <AiReviewNotice notice={briefReview} role="alert" />
-            )}
-            <p>{brief.summary}</p>
-            {brief.reasons.length > 0 && (
-              <>
-                <h3>Lý do</h3>
-                <ul>
-                  {brief.reasons.map((reason) => (
-                    <li key={reason.evidenceFeatures.join('|')}>{reason.text}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {brief.supportSuggestions.length > 0 && (
-              <>
-                <h3>Đề xuất hỗ trợ</h3>
-                <ul>
-                  {brief.supportSuggestions.map((suggestion) => (
-                    <li key={suggestion}>{suggestion}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {brief.limitations.length > 0 && (
-              <>
-                <h3>Hạn chế</h3>
-                <ul>
-                  {brief.limitations.map((limitation) => (
-                    <li key={limitation}>{limitation}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <p>Trạng thái xem xét: {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}</p>
-            <label htmlFor="advisor-feedback">Phản hồi của cố vấn (lý do hoặc ghi chú)</label>
-            <textarea id="advisor-feedback" className={styles.textArea} rows={3} placeholder="Ghi lý do chấp nhận, từ chối hoặc điều cần xác minh…" aria-describedby="feedback-hint" value={feedback} maxLength={4000}
-              onChange={(event) => setFeedback(event.target.value)} disabled={briefBusy} />
-            <p id="feedback-hint" className={styles.editHint}>Ghi chú tùy chọn · {feedback.length.toLocaleString('vi-VN')} / 4.000 ký tự. Chấp nhận chỉ lưu quyết định, không tự gửi thông báo.</p>
-            {decisionMessage && <p role="status">{decisionMessage}</p>}
-            {briefError && <p className={styles.briefError} role="alert">{briefError}</p>}
-            <div className={styles.briefActions}>
-              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
-              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
-              <Button
-                variant="secondary"
-                onClick={() => setChatOpen(true)}
-              >
-                💬 Trao đổi với Trợ lý AI
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={handleStartEditBrief}
-                disabled={briefBusy}
-              >
-                Chỉnh sửa
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void handleGenerateBrief();
-                }}
-                disabled={briefBusy}
-              >
-                {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại brief (version + 1)'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </Panel>
+      </div>
 
       <AdvisorChatDrawer
         open={chatOpen}

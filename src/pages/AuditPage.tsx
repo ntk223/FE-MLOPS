@@ -1,21 +1,36 @@
 import { useEffect, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { FormEvent, ReactElement } from 'react';
 import type { ApiError } from '../contracts/api';
-import type { AuditLogListResult, AuditLog } from '../api/client';
+import type { AuditLogListResult, AuditLog, AuditLogQuery } from '../api/client';
 import { apiClient } from '../api';
-import { actionLabel, actionTone } from '../features/audit/audit-labels';
-import { Button, EmptyState, ErrorState, Select } from '../components/ui';
-import styles from './AuditPage.module.css';
+import { actionLabel, actionTone, entityLabel } from '../features/audit/audit-labels';
+import { workApi } from '../features/advisor/work-api';
+import { isForbidden } from '../features/advisor/work';
+import { LoadError } from '../components/ui/LoadError';
+import { Button, ErrorState, PageHeader, Panel, Select, Table, TextField } from '../components/ui';
+import styles from '../components/ui/ui.module.css';
 
 const LIST_LIMIT = 50;
 
+export interface AuditFilters { userId: string; studentKey: string; action: string; entity: string; from: string; to: string }
+export const emptyAuditFilters: AuditFilters = { userId: '', studentKey: '', action: '', entity: '', from: '', to: '' };
+
+export function auditQuery(filters: AuditFilters, offset: number): AuditLogQuery {
+  const query: AuditLogQuery = { limit: LIST_LIMIT };
+  for (const [name, value] of Object.entries(filters) as [keyof AuditFilters, string][]) {
+    if (value.trim()) query[name] = value.trim();
+  }
+  // The API takes timestamps; the picked days are Vietnam days and "Đến" includes the whole day.
+  if (query.from) query.from = `${query.from}T00:00:00+07:00`;
+  if (query.to) query.to = `${query.to}T23:59:59.999+07:00`;
+  if (offset > 0) query.offset = offset;
+  return query;
+}
+
+export const toneClass: Record<string, string> = { indigo: styles.info, success: styles.ok, warn: styles.warn, danger: styles.danger, neutral: '' };
+
 function ActionBadge({ action }: { action: string }): ReactElement {
-  const tone = actionTone(action);
-  return (
-    <span className={`${styles.actionBadge} ${styles[`tone${tone.charAt(0).toUpperCase()}${tone.slice(1)}`]}`}>
-      {actionLabel(action)}
-    </span>
-  );
+  return <span className={`${styles.badge} ${toneClass[actionTone(action)]}`}>{actionLabel(action)}</span>;
 }
 
 function toApiError(error: unknown): ApiError {
@@ -36,59 +51,21 @@ function toApiError(error: unknown): ApiError {
   };
 }
 
-/** Thời gian vi-VN đầy đủ: "Thứ Sáu, 6 tháng 11, 2026 09:42:10". */
-const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'full',
-  timeStyle: 'medium',
-});
+const DATE_TIME = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-function formatFullDateTime(iso: string): string {
-  if (iso === '') {
-    return '—';
-  }
+function formatDateTime(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return FULL_DATE_FORMATTER.format(date);
+  if (iso === '') return '—';
+  return Number.isNaN(date.getTime()) ? iso : DATE_TIME.format(date);
 }
 
-const TIME_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
-
-/** "Cập nhật lúc HH:mm:ss" sau mỗi lần fetch thành công. */
-function nowTimeString(): string {
-  return TIME_FORMATTER.format(new Date());
-}
-
-/** Skeleton shimmer — 6 hàng nhấp nháy nhẹ khi tải danh sách log. */
-function SkeletonRows({ rows = 6 }: { rows?: number }): ReactElement {
-  return (
-    <div className={styles.skeleton} role="status" aria-label="Đang tải nhật ký…">
-      {Array.from({ length: rows }, (_, index) => (
-        <div
-          key={index}
-          className={styles.skeletonRow}
-          style={{ width: `${100 - (index % 4) * 6}%` }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Chi tiết payload — <details> JSON pretty, monospace; null → "—". */
+/** Raw payload stays folded away. */
 function PayloadCell({ log }: { log: AuditLog }): ReactElement {
-  if (log.payload === null || Object.keys(log.payload).length === 0) {
-    return <span className={styles.mutedText}>—</span>;
-  }
-  const pretty = JSON.stringify(log.payload, null, 2);
+  if (log.payload === null || Object.keys(log.payload).length === 0) return <span className={styles.muted}>—</span>;
   return (
-    <details className={styles.payloadDetails}>
-      <summary>Xem chi tiết</summary>
-      <pre className={styles.payloadPre}>{pretty}</pre>
+    <details className={styles.details}>
+      <summary className={styles.nowrap}>Xem chi tiết</summary>
+      <pre>{JSON.stringify(log.payload, null, 2)}</pre>
     </details>
   );
 }
@@ -97,199 +74,163 @@ function LogRow({ log }: { log: AuditLog }): ReactElement {
   const isSystem = log.actorName === null && log.actorEmail === null;
   return (
     <tr>
-      <td>
-        <span className={styles.atText}>{formatFullDateTime(log.at)}</span>
-      </td>
-      <td>
-        {isSystem ? (
-          <span className={styles.systemActor}>Hệ thống</span>
-        ) : (
-          <span className={styles.actorWrap}>
-            <span className={styles.actorName}>{log.actorName}</span>
-            <span className={styles.actorEmail}>{log.actorEmail}</span>
-          </span>
-        )}
-      </td>
-      <td>
-        <ActionBadge action={log.action} />
-      </td>
-      <td>
-        <span className={styles.entityWrap}>
-          <code className={styles.entityName}>{log.entity}</code>
-          {log.entityId !== null ? (
-            <span className={styles.entityId}>#{log.entityId}</span>
-          ) : null}
-        </span>
-      </td>
-      <td>
-        <PayloadCell log={log} />
-      </td>
+      <td>{formatDateTime(log.at)}</td>
+      <td>{isSystem ? <span className={styles.muted}>Hệ thống</span> : <>{log.actorName}<br /><span className={styles.meta}>{log.actorEmail}</span></>}</td>
+      <td><ActionBadge action={log.action} /></td>
+      <td>{entityLabel(log.entity)}{log.entityId !== null ? <span className={styles.meta}> #{log.entityId}</span> : null}</td>
+      <td>{log.action === 'authorization_denied' ? 'Từ chối' : 'Cho phép'}</td>
+      <td><PayloadCell log={log} /></td>
     </tr>
+  );
+}
+
+export interface AuditViewProps {
+  result: AuditLogListResult | null;
+  error: unknown;
+  offset: number;
+  onPage: (offset: number) => void;
+  onRetry: () => void;
+}
+
+export function AuditView({ result, error, offset, onPage, onRetry }: AuditViewProps): ReactElement {
+  if (error) {
+    const failure = toApiError(error);
+    if (isForbidden(error)) return <LoadError error={error} message="" onRetry={onRetry} />;
+    return (
+      <div className={styles.body}>
+        <ErrorState
+          code={failure.code}
+          message={failure.code === 'HTTP_503'
+            ? 'Nhật ký hệ thống chưa sẵn sàng — máy chủ chưa cấu hình cơ sở dữ liệu.'
+            : 'Không thể tải nhật ký.'}
+          requestId={failure.requestId}
+          action={<Button variant="secondary" onClick={onRetry}>Thử lại</Button>}
+        />
+      </div>
+    );
+  }
+  if (!result) return <div className={styles.body}><p className={styles.loading} role="status">Đang tải nhật ký…</p></div>;
+  const { logs, total } = result;
+  return (
+    <>
+      {logs.length === 0 ? (
+        <p className={`${styles.muted} ${styles.body}`}>Không có bản ghi khớp bộ lọc.</p>
+      ) : (
+        <Table caption="Danh sách nhật ký hệ thống">
+          <thead>
+            <tr>
+              <th scope="col">Thời điểm</th>
+              <th scope="col">Người</th>
+              <th scope="col">Hành động</th>
+              <th scope="col">Đối tượng</th>
+              <th scope="col">Kết quả</th>
+              <th scope="col">Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody>
+            {logs.map((log) => <LogRow key={log.logId} log={log} />)}
+          </tbody>
+        </Table>
+      )}
+      <nav aria-label="Phân trang nhật ký" className={styles.pager}>
+        <Button variant="secondary" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - LIST_LIMIT))}>Trang trước</Button>
+        <span className={styles.muted}>{logs.length ? `${offset + 1}–${offset + logs.length}` : '0'} trong {total}</span>
+        <Button variant="secondary" disabled={offset + logs.length >= total || logs.length === 0} onClick={() => onPage(offset + LIST_LIMIT)}>Trang sau</Button>
+      </nav>
+    </>
   );
 }
 
 export function AuditPage(): ReactElement {
   const [result, setResult] = useState<AuditLogListResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  /** Bộ lọc: 'all' → không gửi param tương ứng lên API. */
-  const [actionFilter, setActionFilter] = useState('all');
-  const [entityFilter, setEntityFilter] = useState('all');
-  /** Tăng mỗi lần bấm "Làm mới" → refetch. */
-  const [reloadToken, setReloadToken] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  const [draft, setDraft] = useState<AuditFilters>(emptyAuditFilters);
+  /** Applied filters and page; replaced by "Lọc", the pager and "Làm mới". */
+  const [applied, setApplied] = useState({ filters: emptyAuditFilters, offset: 0, token: 0 });
+  /** "Người" options: advisors plus every actor seen in the logs. */
+  const [people, setPeople] = useState<Record<string, string>>({});
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
+    workApi.advisors()
+      .then((list) => setPeople((known) => ({ ...known, ...Object.fromEntries(list.items.map((a) => [String(a.user_id), a.full_name])) })))
+      .catch(() => undefined);
+  }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setResult(null);
+    setError(null);
     apiClient
-      .listAuditLogs({
-        limit: LIST_LIMIT,
-        ...(actionFilter !== 'all' ? { action: actionFilter } : {}),
-        ...(entityFilter !== 'all' ? { entity: entityFilter } : {}),
-      })
+      .listAuditLogs(auditQuery(applied.filters, applied.offset))
       .then((next) => {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
         setResult(next);
-        setUpdatedAt(nowTimeString());
-        setLoading(false);
+        setUpdatedAt(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }));
+        setPeople((known) => ({
+          ...known,
+          ...Object.fromEntries(next.logs.filter((log) => log.userId !== null).map((log) => [String(log.userId), log.actorName ?? log.actorEmail ?? String(log.userId)])),
+        }));
       })
       .catch((cause: unknown) => {
-        if (cancelled) {
-          return;
-        }
-        setError(toApiError(cause));
-        setLoading(false);
+        if (!cancelled) setError(cause);
       });
-
     return () => {
       cancelled = true;
     };
-  }, [actionFilter, entityFilter, reloadToken]);
+  }, [applied]);
 
-  const logs = result?.logs ?? [];
-  const actions = result?.actions ?? [];
-  const entities = result?.entities ?? [];
-  /** 503 database_not_configured (backend đang code song song). */
-  const isDbNotConfigured = error?.code === 'HTTP_503';
+  const set = (name: keyof AuditFilters, value: string) => setDraft((current) => ({ ...current, [name]: value }));
+  const refresh = () => setApplied((current) => ({ ...current, token: current.token + 1 }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setApplied((current) => ({ filters: draft, offset: 0, token: current.token + 1 }));
+  };
+  const loading = result === null && error === null;
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerRow}>
-          <div>
-            <h1 className={styles.title}>Nhật ký hệ thống</h1>
-            <p className={styles.subtitle}>
-              Ghi nhận toàn bộ hoạt động trên nền tảng — brief, quyết định cố
-              vấn, đánh giá tự động và đăng nhập.
-            </p>
-            {updatedAt !== null ? (
-              <p className={styles.updatedAt}>Cập nhật lúc {updatedAt}</p>
-            ) : null}
-          </div>
-          <div className={styles.refreshButton}>
-            <Button
-              variant="secondary"
-              loading={loading}
-              onClick={() => setReloadToken((token) => token + 1)}
-            >
-              Làm mới
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PageHeader title="Nhật ký kiểm toán" meta={updatedAt !== null ? `Cập nhật lúc ${updatedAt}` : 'Chỉ đọc'}>
+        <Button variant="secondary" loading={loading} onClick={refresh}>Làm mới</Button>
+      </PageHeader>
 
-      <div className={styles.filterBar} aria-label="Bộ lọc nhật ký">
+      <form className={styles.filters} aria-label="Bộ lọc nhật ký" onSubmit={submit}>
+        <Select
+          id="audit-user-filter"
+          label="Người"
+          value={draft.userId}
+          onChange={(event) => set('userId', event.target.value)}
+          options={[{ value: '', label: 'Tất cả' }, ...Object.entries(people).map(([value, label]) => ({ value, label }))]}
+        />
+        <TextField id="audit-student-filter" label="Mã sinh viên" value={draft.studentKey} onChange={(event) => set('studentKey', event.target.value)} />
         <Select
           id="audit-action-filter"
           label="Hành động"
-          value={actionFilter}
-          onChange={(event) => setActionFilter(event.target.value)}
-          options={[
-            { value: 'all', label: 'Tất cả' },
-            ...actions.map((action) => ({
-              value: action,
-              label: actionLabel(action),
-            })),
-          ]}
+          value={draft.action}
+          onChange={(event) => set('action', event.target.value)}
+          options={[{ value: '', label: 'Tất cả' }, ...(result?.actions ?? (draft.action ? [draft.action] : [])).map((action) => ({ value: action, label: actionLabel(action) }))]}
         />
         <Select
           id="audit-entity-filter"
           label="Đối tượng"
-          value={entityFilter}
-          onChange={(event) => setEntityFilter(event.target.value)}
-          options={[
-            { value: 'all', label: 'Tất cả' },
-            ...entities.map((entity) => ({ value: entity, label: entity })),
-          ]}
+          value={draft.entity}
+          onChange={(event) => set('entity', event.target.value)}
+          options={[{ value: '', label: 'Tất cả' }, ...(result?.entities ?? (draft.entity ? [draft.entity] : [])).map((entity) => ({ value: entity, label: entityLabel(entity) }))]}
         />
-        {!loading && error === null ? (
-          <span className={styles.countText}>
-            {logs.length}/{result?.total ?? 0} bản ghi
-          </span>
-        ) : null}
-      </div>
+        <TextField id="audit-from-filter" label="Từ" type="date" value={draft.from} onChange={(event) => set('from', event.target.value)} />
+        <TextField id="audit-to-filter" label="Đến" type="date" value={draft.to} onChange={(event) => set('to', event.target.value)} />
+        <Button variant="primary" type="submit">Lọc</Button>
+      </form>
 
-      <div className={styles.card} aria-busy={loading}>
-        {loading ? (
-          <SkeletonRows rows={6} />
-        ) : error !== null ? (
-          <div className={styles.errorBox}>
-            <ErrorState
-              code={error.code}
-              message={
-                isDbNotConfigured
-                  ? 'Nhật ký hệ thống chưa sẵn sàng — backend chưa cấu hình database (database_not_configured).'
-                  : error.message
-              }
-              requestId={error.requestId}
-            />
-            <div className={styles.errorActions}>
-              <Button
-                variant="secondary"
-                onClick={() => setReloadToken((token) => token + 1)}
-              >
-                Thử lại
-              </Button>
-            </div>
-          </div>
-        ) : logs.length === 0 ? (
-          <div className={styles.emptyWrap}>
-            <EmptyState
-              title="Chưa có nhật ký nào"
-              description="Không có bản ghi nào khớp bộ lọc hiện tại. Thử chọn 'Tất cả' ở bộ lọc Hành động / Đối tượng."
-            />
-          </div>
-        ) : (
-          <table className={styles.logsTable}>
-            <caption className="srOnly">Danh sách nhật ký hệ thống</caption>
-            <thead>
-              <tr>
-                <th scope="col">Thời gian</th>
-                <th scope="col">Người thực hiện</th>
-                <th scope="col">Hành động</th>
-                <th scope="col">Đối tượng</th>
-                <th scope="col">Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
-                <LogRow key={log.logId} log={log} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {!loading && error === null && logs.length > 0 ? (
-        <p className={styles.mutedText}>
-          Hiển thị {logs.length} bản ghi gần nhất (tối đa {result?.limit ?? LIST_LIMIT}).
-        </p>
-      ) : null}
+      <Panel flush>
+        <AuditView
+          result={result}
+          error={error}
+          offset={applied.offset}
+          onPage={(offset) => setApplied((current) => ({ ...current, offset }))}
+          onRetry={refresh}
+        />
+      </Panel>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import type {
   CitedEvidence,
   CreateChatSessionParams,
   FinalizeBriefParams,
+  UpdateSuggestion,
   PredictionPage,
   PredictionRef,
   StudentFilters,
@@ -113,6 +114,11 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
       weekIndex === 0
         ? Math.min(7, Math.ceil(value / 12))
         : Math.min(spans[weekIndex][1] - spans[weekIndex][0] + 1, Math.ceil(value / 22)),
+    // Demo mode has no class distribution.
+    classP25: null,
+    classMedian: null,
+    classP75: null,
+    classMedianDaysActive: null,
   }));
 
   // 2–3 bài nộp: TMA/CMA với hạn cố định theo tuần, điểm theo trạng thái.
@@ -138,6 +144,7 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
       score,
       weight: weights[subIndex % weights.length],
       status,
+      classMedianScore: null,
     };
   });
 
@@ -151,9 +158,10 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
       catIndex < categories.length - 1
         ? Math.round(totalClicks * share[catIndex])
         : Math.max(0, totalClicks - Math.round(totalClicks * 0.78)),
+    classMedianClicks: null,
   }));
 
-  return { cutoffDay: cutoff, weeks, submissions, activityBreakdown };
+  return { cutoffDay: cutoff, weeks, submissions, activityBreakdown, days: [], classSize: null, summary: null };
 }
 
 /**
@@ -162,6 +170,23 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
  * so the UI can be developed contract-first. Chỉ còn auth (M6) là mock-only;
  * briefs đã có real API (M8) nhưng mock giữ nguyên cho chế độ demo.
  */
+/** Keyword fallback for suggest-update: only what the note clearly says. */
+export function suggestByKeyword(note: string, today = new Date()): UpdateSuggestion['fields'] {
+  const text = note.toLowerCase();
+  const pick = (rules: [string, RegExp][]) => rules.find(([, pattern]) => pattern.test(text))?.[0];
+  const plus = (days: number) => new Date(today.getTime() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const fields: UpdateSuggestion['fields'] = {
+    channel: pick([['phone', /gọi|điện thoại/], ['email', /e-?mail/], ['in_person', /gặp trực tiếp|gặp mặt/], ['online_meeting', /zoom|meet|trực tuyến/]]),
+    status: pick([['no_response', /không (nghe|bắt) máy|không (trả lời|phản hồi)/], ['contacted', /đã (gọi|nói chuyện|liên hệ|gặp|trao đổi)/]]),
+    needs_support: pick([['no', /không cần (hỗ trợ|giúp)/], ['yes', /cần (hỗ trợ|giúp)/]]),
+    barrier: pick([['work', /đi làm|làm thêm/], ['course_difficulty', /không hiểu|bài khó|môn khó/], ['technical', /mạng|máy tính|đăng nhập/], ['motivation', /chán|động lực/], ['health_family', /ốm|bệnh|gia đình/]]),
+    support_given: pick([['extension', /gia hạn/], ['study_guidance', /hướng dẫn/], ['referral', /giới thiệu|chuyển sang/], ['reminder', /nhắc/]]),
+    follow_up_date: /ngày mai/.test(text) ? plus(1) : /tuần sau/.test(text) ? plus(7) : undefined,
+    note: note.trim(),
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
+}
+
 export class MockApiClient implements ILearnGuardApiClient {
   private students: StudentPrediction[];
   private rescores: PredictionRescore[] = [];
@@ -986,7 +1011,11 @@ export class MockApiClient implements ILearnGuardApiClient {
     let replyText = '';
     const citedEvidence: CitedEvidence[] = [];
 
-    if (
+    if (normalized.includes('mở đầu cuộc gọi')) {
+      replyText = `Gợi ý mở đầu cuộc gọi:\n\n- Chào em, thầy/cô gọi để hỏi thăm việc học môn ${session.codeModule}. Em có vài phút không?\n- Dạo này việc học của em thế nào, có gì đang làm khó em không?`;
+    } else if (normalized.includes('soạn một tin nhắn')) {
+      replyText = `Tin nhắn gợi ý:\n\n> Chào em, thầy/cô muốn hỏi thăm việc học môn ${session.codeModule}. Nếu em đang gặp khó khăn gì, em trả lời tin này để thầy/cô hỗ trợ nhé.`;
+    } else if (
       normalized.includes('nguy cơ') ||
       normalized.includes('tại sao') ||
       normalized.includes('rủi ro') ||
@@ -1080,7 +1109,7 @@ export class MockApiClient implements ILearnGuardApiClient {
         `- Hẹn gặp tư vấn trực tuyến 15 phút nếu sinh viên phản hồi.\n` +
         `- Chuyển tài liệu tóm tắt kiến thức tuần 3-4 cho sinh viên.`;
     } else {
-      replyText = `Cảm ơn câu hỏi của bạn. Dựa trên hồ sơ học tập của sinh viên ${session.studentKey} trong học phần ${session.codeModule}-${session.codePresentation}, sinh viên đang thuộc nhóm cần theo dõi sát sao. Bạn có thể hỏi sâu hơn về lịch sử tương tác VLE, các bài tập nộp trễ, hoặc yêu cầu soạn thảo kế hoạch can thiệp cụ thể. Khi hoàn tất, bạn có thể bấm **"Chốt & Tạo Brief chính thức"** để lưu kết quả.`;
+      replyText = `Cảm ơn câu hỏi của bạn. Dựa trên hồ sơ học tập của sinh viên ${session.studentKey} trong học phần ${session.codeModule}-${session.codePresentation}, sinh viên đang thuộc nhóm cần theo dõi sát sao. Bạn có thể hỏi sâu hơn về lịch sử tương tác VLE, các bài tập nộp trễ, hoặc yêu cầu soạn thảo kế hoạch can thiệp cụ thể. Khi xong, bạn có thể bấm **"Kết thúc và tóm tắt"** để lưu bản tóm tắt.`;
     }
 
     const tokensUsed = 180 + Math.floor(Math.random() * 80);
@@ -1098,6 +1127,14 @@ export class MockApiClient implements ILearnGuardApiClient {
 
     session.updatedAt = new Date().toISOString();
     return assistantMsg;
+  }
+
+  async suggestUpdate(sessionId: number, advisorNote: string): Promise<UpdateSuggestion> {
+    await this.delay();
+    if (!this.chatSessions.some((s) => s.sessionId === sessionId)) {
+      throw { code: 'session_not_found', message: 'Không tìm thấy phiên chat.' };
+    }
+    return { fields: suggestByKeyword(advisorNote), source: 'rules' };
   }
 
   async finalizeChatToBrief(

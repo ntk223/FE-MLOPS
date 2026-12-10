@@ -1,4 +1,4 @@
-/** Minimal reset + base typography. */
+/** Reset and element defaults. Every plain control already looks like the product. */
 *,
 *::before,
 *::after {
@@ -11,22 +11,62 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 body {
-  font-family: var(--font-family);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-normal);
-  line-height: var(--line-height);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: 1.5;
   color: var(--color-text);
-  background-color: var(--color-bg);
+  background: var(--color-bg);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+h1 {
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: var(--text-lg);
+  line-height: 1.35;
+}
+
+h3,
+h4 {
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+ul,
+ol {
+  padding-left: 1.2em;
 }
 
 img,
 svg {
   display: block;
   max-width: 100%;
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 button,
@@ -38,25 +78,94 @@ textarea {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
+  transition: background-color var(--speed), border-color var(--speed);
 }
 
-a {
-  color: var(--color-primary);
+button:hover:not(:disabled) {
+  background: var(--color-neutral-soft);
 }
 
-/* Visible focus ring for keyboard users. */
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  min-height: var(--control-height);
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  caret-color: var(--color-primary);
+}
+
+textarea {
+  min-height: 5.5rem;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-faint);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--color-neutral-soft);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  accent-color: var(--color-primary);
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
 :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+[tabindex='-1']:focus {
   outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
 }
 
-#root {
-  min-height: 100vh;
-}
-
-/* Visually hidden but available to screen readers. */
 .srOnly {
   position: absolute;
   width: 1px;
@@ -69,20 +178,11 @@ a {
   border: 0;
 }
 
-/* Tabular (monospaced-width) numerals for aligned numeric columns. */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
-}
-
-/* Respect users who prefer reduced motion: kill transforms/animations. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transform: none !important;
+    animation: none !important;
+    transition: none !important;
   }
 }

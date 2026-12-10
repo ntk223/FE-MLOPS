@@ -16,6 +16,7 @@ import type {
   CitedEvidence,
   CreateChatSessionParams,
   FinalizeBriefParams,
+  UpdateSuggestion,
   PredictionPage,
   PredictionRef,
   PredictionSignal,
@@ -286,6 +287,12 @@ export interface AuditLogQuery {
   limit?: number;
   action?: string;
   entity?: string;
+  /** C-9: người thực hiện, mã sinh viên, khoảng thời gian (ISO 8601) và phân trang. */
+  userId?: string;
+  studentKey?: string;
+  from?: string;
+  to?: string;
+  offset?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -304,6 +311,42 @@ export interface ActivityWeek {
   clicks: number;
   /** Số ngày có hoạt động (≥ 1 click). */
   daysActive: number;
+  /** Phân vị lượt click của cả lớp — null khi lớp < 10 hoặc không có dữ liệu. */
+  classP25: number | null;
+  classMedian: number | null;
+  classP75: number | null;
+  classMedianDaysActive: number | null;
+}
+
+/** Lượt click của sinh viên trong 1 ngày khóa (-14..27) và phân vị của lớp. */
+export interface ActivityDay {
+  day: number;
+  clicks: number;
+  classP25: number | null;
+  classMedian: number | null;
+  classP75: number | null;
+}
+
+/** Tổng hợp ngày 0..27 của sinh viên so với mức giữa của lớp. */
+export interface ActivitySummary {
+  clicks: number;
+  classMedianClicks: number | null;
+  daysActive: number;
+  classMedianDaysActive: number | null;
+  avgScore: number | null;
+  classMedianAvgScore: number | null;
+  submitted: number;
+  due: number;
+  /** 0..100: tỉ lệ sinh viên trong lớp thấp hơn. */
+  clicksPercentile: number | null;
+  avgScorePercentile: number | null;
+  /** Lượt click tuần 1–2 và tuần 3–4. */
+  clicksW12: number | null;
+  clicksW34: number | null;
+  classMedianClicksW12: number | null;
+  classMedianClicksW34: number | null;
+  classMedianSubmitted: number | null;
+  classMedianDaysSinceActive: number | null;
 }
 
 /** Trạng thái nộp bài của 1 bài assessed. */
@@ -322,12 +365,14 @@ export interface ActivitySubmission {
   /** Trọng số % — null nếu không có. */
   weight: number | null;
   status: ActivitySubmissionStatus;
+  classMedianScore: number | null;
 }
 
 /** 1 nhóm click theo category site (forum, resources, …). */
 export interface ActivityCategory {
   category: string;
   clicks: number;
+  classMedianClicks: number | null;
 }
 
 /** Body GET /predictions/{m}/{p}/{s}/activity (§1.13) — đã map camelCase. */
@@ -336,6 +381,10 @@ export interface StudentActivity {
   weeks: ActivityWeek[];
   submissions: ActivitySubmission[];
   activityBreakdown: ActivityCategory[];
+  days: ActivityDay[];
+  classSize: number | null;
+  /** null khi backend không gửi phần tổng hợp. */
+  summary: ActivitySummary | null;
 }
 
 /**
@@ -410,6 +459,8 @@ export interface ILearnGuardApiClient {
     offset?: number,
   ): Promise<ChatMessage[]>;
   sendChatMessage(sessionId: number, content: string): Promise<ChatMessage>;
+  /** POST /briefs/chat/sessions/{id}/suggest-update — suggests form fields; saves nothing. */
+  suggestUpdate(sessionId: number, advisorNote: string): Promise<UpdateSuggestion>;
   finalizeChatToBrief(
     sessionId: number,
     params?: FinalizeBriefParams,
@@ -813,7 +864,7 @@ function toAuditPayload(raw: unknown): Record<string, unknown> | null {
 }
 
 /** Map 1 dòng audit log defensively — trường lạ/null về giá trị an toàn. */
-function toAuditLog(raw: RawAuditLog): AuditLog {
+function toAuditLog(raw: RawAuditLog, index: number): AuditLog {
   const nullableString = (value: unknown): string | null =>
     typeof value === 'string' && value !== '' ? value : null;
   const stringOrNumber = (value: unknown): string | null => {
@@ -826,9 +877,10 @@ function toAuditLog(raw: RawAuditLog): AuditLog {
     return null;
   };
   return {
-    logId: nullableString(raw.log_id) ?? `log-${Date.now()}`,
+    // Backend trả log_id, user_id dạng số.
+    logId: stringOrNumber(raw.log_id) ?? `log-${index}`,
     at: nullableString(raw.at) ?? '',
-    userId: nullableString(raw.user_id),
+    userId: stringOrNumber(raw.user_id),
     actorEmail: nullableString(raw.actor_email),
     actorName: nullableString(raw.actor_name),
     action: nullableString(raw.action) ?? 'unknown',
@@ -844,11 +896,12 @@ function toAuditLogList(
   fallbackLimit: number,
 ): AuditLogListResult {
   const logs = Array.isArray(raw.logs)
-    ? raw.logs.map((entry) =>
+    ? raw.logs.map((entry, index) =>
         toAuditLog(
           (typeof entry === 'object' && entry !== null
             ? entry
             : {}) as RawAuditLog,
+          index,
         ),
       )
     : [];
@@ -879,6 +932,9 @@ interface RawStudentActivity {
   weeks?: unknown;
   submissions?: unknown;
   activity_breakdown?: unknown;
+  days?: unknown;
+  class_size?: unknown;
+  summary?: unknown;
 }
 
 const ACTIVITY_SUBMISSION_STATUSES: readonly ActivitySubmissionStatus[] = [
@@ -913,6 +969,45 @@ function toActivityWeek(raw: unknown, index: number): ActivityWeek {
     toDay: activityInt(record['to_day'], 0),
     clicks: Math.max(0, activityInt(record['clicks'], 0)),
     daysActive: Math.max(0, activityInt(record['days_active'], 0)),
+    classP25: activityNullableNumber(record['class_p25']),
+    classMedian: activityNullableNumber(record['class_median']),
+    classP75: activityNullableNumber(record['class_p75']),
+    classMedianDaysActive: activityNullableNumber(record['class_median_days_active']),
+  };
+}
+
+function toActivityDay(raw: unknown): ActivityDay | null {
+  const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const day = activityNullableNumber(record['day']);
+  return day === null ? null : {
+    day,
+    clicks: Math.max(0, activityInt(record['clicks'], 0)),
+    classP25: activityNullableNumber(record['class_p25']),
+    classMedian: activityNullableNumber(record['class_median']),
+    classP75: activityNullableNumber(record['class_p75']),
+  };
+}
+
+function toActivitySummary(raw: unknown): ActivitySummary | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  return {
+    clicks: activityInt(record['clicks'], 0),
+    classMedianClicks: activityNullableNumber(record['class_median_clicks']),
+    daysActive: activityInt(record['days_active'], 0),
+    classMedianDaysActive: activityNullableNumber(record['class_median_days_active']),
+    avgScore: activityNullableNumber(record['avg_score']),
+    classMedianAvgScore: activityNullableNumber(record['class_median_avg_score']),
+    submitted: activityInt(record['submitted'], 0),
+    due: activityInt(record['due'], 0),
+    clicksPercentile: activityNullableNumber(record['clicks_percentile']),
+    avgScorePercentile: activityNullableNumber(record['avg_score_percentile']),
+    clicksW12: activityNullableNumber(record['clicks_w12']),
+    clicksW34: activityNullableNumber(record['clicks_w34']),
+    classMedianClicksW12: activityNullableNumber(record['class_median_clicks_w12']),
+    classMedianClicksW34: activityNullableNumber(record['class_median_clicks_w34']),
+    classMedianSubmitted: activityNullableNumber(record['class_median_submitted']),
+    classMedianDaysSinceActive: activityNullableNumber(record['class_median_days_since_active']),
   };
 }
 
@@ -938,6 +1033,7 @@ function toActivitySubmission(raw: unknown): ActivitySubmission {
     score: activityNullableNumber(record['score']),
     weight: activityNullableNumber(record['weight']),
     status,
+    classMedianScore: activityNullableNumber(record['class_median_score']),
   };
 }
 
@@ -953,6 +1049,7 @@ function toActivityCategory(raw: unknown): ActivityCategory {
         ? record['category']
         : 'other',
     clicks: Math.max(0, activityInt(record['clicks'], 0)),
+    classMedianClicks: activityNullableNumber(record['class_median_clicks']),
   };
 }
 
@@ -972,6 +1069,11 @@ function toStudentActivity(raw: RawStudentActivity): StudentActivity {
     weeks,
     submissions,
     activityBreakdown: breakdown,
+    days: Array.isArray(raw.days)
+      ? raw.days.map(toActivityDay).filter((day): day is ActivityDay => day !== null)
+      : [],
+    classSize: activityNullableNumber(raw.class_size),
+    summary: toActivitySummary(raw.summary),
   };
 }
 
@@ -1274,7 +1376,7 @@ interface RawAuthMeResponse {
 }
 
 function parseUserRole(raw: unknown): UserRole | null {
-  return raw === 'advisor' || raw === 'admin' ? raw : null;
+  return raw === 'advisor' || raw === 'admin' || raw === 'manager' ? raw : null;
 }
 
 let redirectingToLogin = false;
@@ -1600,6 +1702,16 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     if (params?.entity !== undefined && params.entity !== '') {
       requestParams.set('entity', params.entity);
     }
+    const filters: Array<[string, string | undefined]> = [
+      ['user_id', params?.userId],
+      ['student_key', params?.studentKey],
+      ['from', params?.from],
+      ['to', params?.to],
+      ['offset', params?.offset ? String(params.offset) : undefined],
+    ];
+    for (const [name, value] of filters) {
+      if (value !== undefined && value !== '') requestParams.set(name, value);
+    }
     const query = requestParams.toString();
     const raw = await this.request<RawAuditLogList>(
       query !== '' ? `/audit-logs?${query}` : '/audit-logs',
@@ -1674,6 +1786,17 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return toChatMessage(raw);
   }
 
+  async suggestUpdate(
+    sessionId: number,
+    advisorNote: string,
+  ): Promise<UpdateSuggestion> {
+    const raw = await this.request<Partial<UpdateSuggestion>>(
+      `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/suggest-update`,
+      { method: 'POST', body: { advisor_note: advisorNote } },
+    );
+    return { fields: raw.fields ?? {}, source: raw.source === 'llm' ? 'llm' : 'rules' };
+  }
+
   async finalizeChatToBrief(
     sessionId: number,
     params?: FinalizeBriefParams,
@@ -1688,12 +1811,12 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return toBrief(raw);
   }
 
-  private async request<T>(
+  async request<T>(
     path: string,
-    init?: { method?: 'POST' | 'PUT'; body?: unknown; skipAuth?: boolean },
+    init?: { method?: 'POST' | 'PUT' | 'PATCH'; body?: unknown; skipAuth?: boolean; blob?: boolean },
   ): Promise<T> {
     const controller = new AbortController();
-    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$|\/rescore$/.test(path) && init?.method === 'POST';
+    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$|\/suggest-update$|\/rescore$/.test(path) && init?.method === 'POST';
     const timer = setTimeout(() => controller.abort(), isGeneration ? Math.max(this.timeoutMs, 240_000) : this.timeoutMs);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init?.body !== undefined) {
@@ -1734,9 +1857,10 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       if (response.status === 401 && !init?.skipAuth) {
         this.onUnauthorized(error);
       }
+      if (response.status === 403) error.status = 403;
       throw error;
     }
-    return (await response.json()) as T;
+    return (await (init?.blob ? response.blob() : response.json())) as T;
   }
 
   private async readErrorPayload(
@@ -1800,6 +1924,7 @@ export interface ApiErrorLike {
   code: string;
   message: string;
   requestId?: string;
+  status?: number;
 }
 
 interface RawRescore {

@@ -31,12 +31,7 @@ export function Button({
       aria-busy={loading}
       {...rest}
     >
-      {loading ? <SpinnerLight /> : null}
       {children}
     </button>
   );
-}
-
-function SpinnerLight(): ReactElement {
-  return <span className={`${styles.spinner} ${styles.spinnerSmall} ${styles.spinnerLight}`} aria-hidden="true" />;
 }

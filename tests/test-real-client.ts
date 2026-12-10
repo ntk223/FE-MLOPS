@@ -35,5 +35,10 @@ try {
   await assert.rejects(() => client.getQuickPrompts());
   saveSession({accessToken: 'expired', displayName: 'Advisor', role: 'advisor', expiresAt: Date.now() - 1});
   assert.equal(readSession(), null);
+  // Audit log ids arrive as numbers; every row needs its own React key.
+  globalThis.fetch = async () => new Response(JSON.stringify({logs: [{log_id: 11, user_id: 1}, {log_id: 10, user_id: 1}, {}, {}], total: 4, limit: 4}));
+  const audit = await client.listAuditLogs({limit: 4});
+  assert.deepEqual(audit.logs.slice(0, 2).map((log) => [log.logId, log.userId]), [['11', '1'], ['10', '1']]);
+  assert.equal(new Set(audit.logs.map((log) => log.logId)).size, 4);
   console.log('Real client: login, bearer, feedback, expiry and network errors pass.');
 } finally { globalThis.fetch = originalFetch; }

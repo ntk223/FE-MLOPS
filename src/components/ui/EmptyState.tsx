@@ -7,15 +7,11 @@ export interface EmptyStateProps {
   action?: ReactNode;
 }
 
-export function EmptyState({
-  title,
-  description,
-  action,
-}: EmptyStateProps): ReactElement {
+export function EmptyState({ title, description, action }: EmptyStateProps): ReactElement {
   return (
-    <div className={styles.placeholder}>
-      <span className={styles.placeholderTitle}>{title}</span>
-      {description ? <span className={styles.placeholderText}>{description}</span> : null}
+    <div className={styles.empty}>
+      <h2 className={styles.emptyTitle}>{title}</h2>
+      {description ? <p>{description}</p> : null}
       {action}
     </div>
   );

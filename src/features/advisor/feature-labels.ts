@@ -26,7 +26,7 @@ export const SIGNAL_LABELS: Readonly<Record<string, string>> = {
   num_of_prev_attempts: 'Số lần học lại',
   studied_credits: 'Số tín chỉ đăng ký',
   highest_education: 'Trình độ học vấn',
-  imd_band: 'Vùng deprivation (imd_band)',
+  imd_band: 'Mức khó khăn của khu vực',
   age_band: 'Nhóm tuổi',
   gender: 'Giới tính',
   region: 'Khu vực',
@@ -38,5 +38,8 @@ export function featureLabel(name: string): string {
 }
 
 export function signalLabel(name: string): string {
-  return SIGNAL_LABELS[name] ?? name;
+  if (SIGNAL_LABELS[name]) return SIGNAL_LABELS[name];
+  // One-hot columns arrive as "<feature>_<value>", for example "region_Wales".
+  const feature = Object.keys(SIGNAL_LABELS).find((key) => name.startsWith(`${key}_`));
+  return feature ? `${SIGNAL_LABELS[feature]}: ${name.slice(feature.length + 1)}` : name;
 }

@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import type { UserRole } from '../../contracts/api';
-import { AcademicMark, WorkspaceIcon } from '../brand/AcademicMark';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
+import { AcademicMark } from '../brand/AcademicMark';
+import { Icon } from '../ui/Icon';
+import type { IconName } from '../ui/Icon';
 import styles from './AppShell.module.css';
+import { reportsApi } from '../../features/reports/api';
+import type { SystemInfo } from '../../features/reports/api';
 
 export interface AppShellProps {
   children: ReactNode;
@@ -17,90 +20,97 @@ export interface AppShellProps {
 const roleLabel: Record<UserRole, string> = {
   advisor: 'Cố vấn',
   admin: 'Quản trị',
+  manager: 'Quản lý',
 };
 
-/** Màu badge phân biệt vai: Cố vấn indigo-soft · Quản trị success-soft. */
-const roleBadgeColor: Record<UserRole, 'primary' | 'success'> = {
-  advisor: 'primary',
-  admin: 'success',
-};
-
-/** Một link nav — chỉ hiển thị cho đúng vai. */
 interface NavEntry {
   to: string;
   label: string;
-  end: boolean;
-  icon: 'overview' | 'students' | 'quality' | 'history';
-  /** undefined = hiển thị cho mọi vai. */
-  roles?: UserRole[];
+  icon: IconName;
+  end?: boolean;
 }
 
-const NAV_ENTRIES: NavEntry[] = [
-  {
-    to: '/overview',
-    label: 'Tổng quan',
-    icon: 'overview',
-    end: false,
-    roles: ['admin', 'advisor'],
-  },
-  { to: '/', icon: 'students', label: 'Hồ sơ học tập', end: true, roles: ['admin', 'advisor'] },
-  { to: '/evaluations', icon: 'quality', label: 'Đánh giá tự động', end: false, roles: ['admin'] },
-  { to: '/audit', icon: 'history', label: 'Nhật ký hệ thống', end: false, roles: ['admin'] },
-];
+const NAV: Record<UserRole, NavEntry[]> = {
+  advisor: [
+    { to: '/priority-list', label: 'Bảng việc', icon: 'today' },
+    { to: '/students', label: 'Tất cả sinh viên', icon: 'students' },
+    { to: '/follow-ups', label: 'Theo dõi đến hạn', icon: 'clock' },
+    { to: '/about', label: 'Hệ thống hoạt động thế nào', icon: 'info' },
+  ],
+  manager: [
+    { to: '/coverage', label: 'Độ phủ hỗ trợ', icon: 'chart' },
+    { to: '/about', label: 'Hệ thống hoạt động thế nào', icon: 'info' },
+  ],
+  admin: [
+    { to: '/overview', label: 'Tổng quan', icon: 'home' },
+    { to: '/', label: 'Hồ sơ học tập', icon: 'students', end: true },
+    { to: '/assignments', label: 'Phân công', icon: 'assign' },
+    { to: '/coverage', label: 'Độ phủ', icon: 'chart' },
+    { to: '/feedback', label: 'Phản hồi', icon: 'chat' },
+    { to: '/audit', label: 'Nhật ký', icon: 'list' },
+    { to: '/evaluations', label: 'Đánh giá tự động', icon: 'check' },
+    { to: '/model-quality', label: 'Chất lượng mô hình', icon: 'shield' },
+  ],
+};
 
-export function AppShell({
-  children,
-  displayName,
-  role,
-  onLogout,
-}: AppShellProps): ReactElement {
-  const visibleLinks = NAV_ENTRIES.filter(
-    (entry) => entry.roles === undefined || entry.roles.includes(role),
-  );
+export function provenanceText(_role: UserRole, info: SystemInfo | null): string {
+  const term = info?.current_presentation ? `Kỳ ${info.current_presentation} · ` : '';
+  return `${term}Phiên bản mô hình: ${info?.model_version ?? 'chưa đo'} · Ngày dữ liệu: ${info?.data_snapshot_date ?? 'chưa đo'}`;
+}
+
+export function AppShell({ children, displayName, role, onLogout }: AppShellProps): ReactElement {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [provenance, setProvenance] = useState<SystemInfo | null>(null);
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    let active = true;
+    setProvenance(null);
+    void reportsApi.systemInfo().then(info => {
+      if (active) setProvenance(info);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [role]);
+  // `/` is the advisor's work list too, so the menu entry stays lit there.
+  const current = role === 'advisor' && pathname === '/' ? '/priority-list' : pathname;
 
   return (
     <div className={styles.shell}>
       <a href="#main-content" className={styles.skipLink}>Bỏ qua điều hướng</a>
-      <aside className={styles.sidebar}>
-        <NavLink to="/" className={styles.logo}>
-          <AcademicMark className={styles.academicMark} />
-          <span className={styles.brandText}>
-            <span className={styles.wordmark}>Learn<span className={styles.logoAccent}>Guard</span></span>
-            <span className={styles.brandSubtitle}>Đồng hành cùng người học</span>
-          </span>
-        </NavLink>
-
-        <nav className={styles.nav} aria-label="Điều hướng chính">
-          {visibleLinks.map((entry) => (
-            <NavLink
-              key={entry.to}
-              to={entry.to}
-              end={entry.end}
-              className={({ isActive }) =>
-                `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
-              }
-            >
-              <WorkspaceIcon name={entry.icon} />
-              {entry.label}
-            </NavLink>
-          ))}
-
-        </nav>
-
-        <p className={styles.sidebarNote}>Dữ liệu để thấu hiểu.<br />Cố vấn để đồng hành.</p>
-        <div className={styles.sidebarFooter}>
-          <div className={styles.userInfo}>
-            <span className={styles.userName}>{displayName}</span>
-            <Badge color={roleBadgeColor[role]}>{roleLabel[role]}</Badge>
+      <aside className={open ? `${styles.sidebar} ${styles.open}` : styles.sidebar} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+        <div className={styles.brandRow}>
+          <NavLink to="/" className={styles.brand}>
+            <AcademicMark />
+            <span>LearnGuard</span>
+          </NavLink>
+          <button type="button" className={styles.menuButton} aria-expanded={open} aria-controls="app-menu" aria-label={open ? 'Đóng menu' : 'Mở menu'} onClick={() => setOpen((v) => !v)}>
+            <Icon name={open ? 'close' : 'menu'} size={22} />
+          </button>
+        </div>
+        <div id="app-menu" className={styles.menu}>
+          <nav aria-label="Điều hướng chính" className={styles.nav}>
+            {NAV[role].map((entry) => (
+              <NavLink key={entry.to} to={entry.to} end={entry.end} aria-current={current === entry.to ? 'page' : undefined}
+                className={({ isActive }) => `${styles.navLink} ${isActive || current === entry.to ? styles.active : ''}`}>
+                <Icon name={entry.icon} />
+                {entry.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className={styles.account}>
+            <p className={styles.userName}>{displayName}</p>
+            <p className={styles.userRole}>{roleLabel[role]}</p>
+            <button type="button" className={styles.logout} onClick={onLogout}>
+              <Icon name="logout" />
+              Đăng xuất
+            </button>
           </div>
-          <Button variant="secondary" onClick={onLogout}>
-            Đăng xuất
-          </Button>
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className={styles.content}>
-        <div className={styles.workspaceBar}><span>Cổng cố vấn học tập</span><span>Quan sát · Thấu hiểu · Hỗ trợ</span></div>
+        <p className={styles.demo}>Dữ liệu demo (OULAD + phân công mẫu)</p>
         {children}
+        <footer className={styles.demo}>{provenanceText(role, provenance)}</footer>
       </main>
     </div>
   );

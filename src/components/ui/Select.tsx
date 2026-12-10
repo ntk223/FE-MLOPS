@@ -22,7 +22,7 @@ export function Select({
 }: SelectProps): ReactElement {
   return (
     <div className={styles.field}>
-      <label className={styles.label} htmlFor={id}>
+      <label htmlFor={id}>
         {label}
       </label>
       <select id={id} className={`${styles.select} ${className ?? ''}`} {...rest}>

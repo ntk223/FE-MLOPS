@@ -4,6 +4,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '../src/components/ui/Button';
 import { TextField } from '../src/components/ui/TextField';
 import { Select } from '../src/components/ui/Select';
+import { MemoryRouter } from 'react-router-dom';
+import { AppShell } from '../src/components/layout/AppShell';
+
+for (const role of ['advisor', 'manager', 'admin'] as const) {
+  const shell = renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(AppShell, { role, displayName: 'Người dùng', onLogout: () => {}, children: 'Nội dung' })));
+  assert.match(shell, /Dữ liệu demo \(OULAD \+ phân công mẫu\)/);
+  assert.doesNotMatch(shell, /mô phỏng|giả lập|simulated/i);
+}
 
 // A caller's layout class must not erase component styling or native behavior.
 const button = renderToStaticMarkup(createElement(Button, { className: 'login-submit', type: 'submit', loading: true }, 'Đăng nhập'));
