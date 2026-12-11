@@ -10,6 +10,7 @@ import type {
   QueueStats,
 } from '../api/client';
 import { AdminStatisticsPanel } from '../components/admin/AdminStatisticsPanel';
+import { AdvisorOverviewPage } from './AdvisorOverviewPage';
 import { apiClient } from '../api';
 import { actionLabel, actionTone } from '../features/audit/audit-labels';
 import { Badge, Button, ErrorState, StatCard } from '../components/ui';
@@ -277,6 +278,12 @@ function OverviewSkeleton(): ReactElement {
 export type OverviewVariant = 'admin' | 'advisor';
 
 export function OverviewPage({
+  variant = 'admin',
+}: { variant?: OverviewVariant }): ReactElement {
+  return variant === 'advisor' ? <AdvisorOverviewPage /> : <SystemOverviewPage variant="admin" />;
+}
+
+function SystemOverviewPage({
   variant = 'admin',
 }: {
   /** admin = toàn cảnh hệ thống; advisor = góc nhìn công việc cố vấn. */

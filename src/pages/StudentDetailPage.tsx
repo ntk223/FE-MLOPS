@@ -15,6 +15,7 @@ import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import {
+  Badge,
   Button,
   Card,
   ErrorState,
@@ -685,39 +686,56 @@ export function StudentDetailPage(): ReactElement {
                 </ul>
               </>
             )}
-            <p>Trạng thái xem xét: {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}</p>
-            <label htmlFor="advisor-feedback">Phản hồi của cố vấn (lý do hoặc ghi chú)</label>
-            <textarea id="advisor-feedback" className={styles.textArea} rows={3} placeholder="Ghi lý do chấp nhận, từ chối hoặc điều cần xác minh…" aria-describedby="feedback-hint" value={feedback} maxLength={4000}
-              onChange={(event) => setFeedback(event.target.value)} disabled={briefBusy} />
-            <p id="feedback-hint" className={styles.editHint}>Ghi chú tùy chọn · {feedback.length.toLocaleString('vi-VN')} / 4.000 ký tự. Chấp nhận chỉ lưu quyết định, không tự gửi thông báo.</p>
-            {decisionMessage && <p role="status">{decisionMessage}</p>}
-            {briefError && <p className={styles.briefError} role="alert">{briefError}</p>}
-            <div className={styles.briefActions}>
-              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
-              <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
-              <Button
-                variant="secondary"
-                onClick={() => setChatOpen(true)}
-              >
-                💬 Trao đổi với Trợ lý AI
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={handleStartEditBrief}
-                disabled={briefBusy}
-              >
-                Chỉnh sửa
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void handleGenerateBrief();
-                }}
-                disabled={briefBusy}
-              >
-                {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại bản tóm tắt'}
-              </Button>
-            </div>
+            <section className={styles.reviewPanel} aria-labelledby="brief-review-heading">
+              <div className={styles.reviewHeader}>
+                <div>
+                  <h4 id="brief-review-heading" className={styles.reviewTitle}>Xem xét bản tóm tắt</h4>
+                  <p className={styles.reviewDescription}>Đối chiếu nội dung và ghi lại nhận xét trước khi lưu quyết định.</p>
+                </div>
+                <Badge color={brief.reviewStatus === 'accepted' ? 'success' : brief.reviewStatus === 'rejected' ? 'neutral' : 'scored'}>
+                  {brief.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét'}
+                </Badge>
+              </div>
+              <div className={styles.feedbackField}>
+                <label htmlFor="advisor-feedback" className={styles.feedbackLabel}>
+                  Nhận xét của cố vấn <span>Tùy chọn</span>
+                </label>
+                <textarea
+                  id="advisor-feedback"
+                  className={`${styles.textArea} ${styles.feedbackInput}`}
+                  rows={3}
+                  placeholder="Ghi lý do chấp nhận, từ chối hoặc điều cần xác minh…"
+                  aria-describedby="feedback-hint feedback-count"
+                  value={feedback}
+                  maxLength={4000}
+                  onChange={(event) => setFeedback(event.target.value)}
+                  disabled={briefBusy}
+                />
+                <div className={styles.feedbackMeta}>
+                  <p id="feedback-hint">Quyết định được lưu vào hồ sơ; không tự gửi thông báo cho sinh viên.</p>
+                  <span id="feedback-count">{feedback.length.toLocaleString('vi-VN')} / 4.000 ký tự</span>
+                </div>
+              </div>
+              {decisionMessage && <p className={styles.decisionMessage} role="status">{decisionMessage}</p>}
+              {briefError && <p className={styles.briefError} role="alert">{briefError}</p>}
+              <div className={styles.reviewFooter}>
+                <div className={styles.reviewDecisions} role="group" aria-label="Quyết định của cố vấn">
+                  <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>
+                    {briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}
+                  </Button>
+                  <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>
+                    {briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}
+                  </Button>
+                </div>
+                <div className={styles.reviewTools} role="group" aria-label="Điều chỉnh bản tóm tắt">
+                  <Button variant="ghost" onClick={() => setChatOpen(true)}>Trao đổi với Trợ lý AI</Button>
+                  <Button variant="ghost" onClick={handleStartEditBrief} disabled={briefBusy}>Chỉnh sửa</Button>
+                  <Button variant="ghost" onClick={() => { void handleGenerateBrief(); }} disabled={briefBusy} loading={briefAction === 'generate'}>
+                    {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại bản tóm tắt'}
+                  </Button>
+                </div>
+              </div>
+            </section>
           </div>
         )}
       </Card>

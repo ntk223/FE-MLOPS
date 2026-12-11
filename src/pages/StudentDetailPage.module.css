@@ -183,8 +183,129 @@
 
 .briefActions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reviewPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.reviewHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.reviewTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.reviewDescription {
+  margin: 0.375rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.feedbackField {
+  display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+.feedbackLabel {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.feedbackLabel span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.feedbackInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 108px;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.feedbackInput::placeholder {
+  color: var(--color-text-muted);
+}
+
+.feedbackMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.feedbackMeta p { margin: 0; }
+.feedbackMeta span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.reviewFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.reviewDecisions, .reviewTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reviewDecisions > button { min-width: 112px; }
+.reviewTools > button { font-size: 0.8125rem; }
+
+.decisionMessage {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 600px) {
+  .reviewPanel { padding: 1rem; }
+  .reviewDecisions { width: 100%; }
+  .reviewDecisions > button { flex: 1; min-width: 0; }
+  .reviewTools { width: 100%; gap: 0.25rem; }
+  .reviewTools > button { padding-inline: 0.625rem; }
 }
 
 .briefError {

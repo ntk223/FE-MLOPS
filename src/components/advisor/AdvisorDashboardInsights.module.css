@@ -1,0 +1,58 @@
+.insights { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.scope { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.scope > span { font-size: 11px; font-weight: 400; color: var(--color-text-muted); }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.statCard { padding: 18px 20px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); min-width: 0; }
+.statTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+.statTop i { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--color-bg-muted); font-size: 21px; font-style: normal; }
+.statCard > strong { display: block; margin-top: 10px; font-size: 32px; line-height: 1.15; font-weight: 650; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.statCard > p { margin: 8px 0 0; color: var(--color-text-muted); font-size: 11px; line-height: 1.6; }
+.total { background: #246b58; border-color: #246b58; color: #fff; }
+.total .statTop, .total > p { color: #e5eee8; }
+.total .statTop i { background: rgb(255 255 255 / .12); }
+.attention > strong { color: #a35247; }
+.attention .statTop i { background: #f8eeea; color: #a35247; }
+.review > strong { color: #876823; }
+.review .statTop i { background: #f8f0df; color: #876823; }
+.data > strong { color: #4e7482; }
+.data .statTop i { background: #edf3f4; color: #4e7482; }
+.charts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.chartCard { padding: 22px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); min-width: 0; }
+.chartHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.chartHeader h2 { margin: 0; color: var(--color-text); font-size: 15px; font-weight: 650; }
+.chartHeader p { margin: 6px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
+.unit { color: var(--color-text-muted); font-size: 10px; white-space: nowrap; }
+.barLegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 12px; font-size: 10px; color: var(--color-text-muted); }
+.barLegend > span { display: inline-flex; align-items: center; gap: 6px; }
+.barLegend i, .statusLegend i { width: 8px; height: 8px; flex: none; border-radius: 3px; }
+.attentionDot { background: #b77567; }
+.otherDot { background: #e2e9dc; }
+.moduleRows { display: flex; flex-direction: column; gap: 4px; }
+.moduleRow { display: grid; grid-template-columns: 34px minmax(0, 1fr) 70px; align-items: center; gap: 12px; width: 100%; min-height: 30px; padding: 5px 0; border: 0; border-radius: 4px; background: none; color: var(--color-text-secondary); cursor: pointer; text-align: left; font: inherit; }
+.moduleRow:hover { background: var(--color-bg-muted); }
+.moduleCode { font-size: 11px; font-weight: 600; }
+.barTrack { display: block; height: 11px; background: var(--color-bg-subtle); border-radius: 3px; overflow: hidden; }
+.barTotal { display: block; height: 100%; background: #e2e9dc; border-radius: inherit; }
+.barAttention { display: block; height: 100%; background: #b77567; border-radius: 3px 0 0 3px; }
+.barValue { text-align: right; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barValue strong { color: #9b5147; font-weight: 650; }
+.barValue > span { color: var(--color-text-muted); font-size: 10px; }
+.chartFootnote { color: var(--color-text-muted); font-size: 10px; line-height: 1.6; margin: 14px 0 0; }
+.distribution { display: flex; align-items: center; flex-direction: column; gap: 18px; padding-top: 22px; }
+.ring { flex: none; width: 148px; height: 148px; border-radius: 50%; display: grid; place-items: center; }
+.ring > div { width: 112px; height: 112px; border-radius: 50%; background: var(--color-surface); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; }
+.ring strong { font-size: 27px; font-weight: 650; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
+.ring span { font-size: 11px; color: var(--color-text-muted); }
+.statusLegend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; width: 100%; }
+.statusLegend button { border: none; background: none; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 36px; padding: 5px 0; color: var(--color-text-secondary); cursor: pointer; font-family: inherit; font-size: 11px; text-align: left; border-radius: 4px; }
+.statusLegend button > span:first-of-type { flex: 1; }
+.statusLegend strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.statusLegend button:hover { background: var(--color-bg-muted); }
+.statusLegend button > span:last-child { color: var(--color-text-muted); }
+.moduleRow:focus-visible, .statusLegend button:focus-visible, .chartNotice button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.placeholder, .chartNotice { font-size: 12px; color: var(--color-text-muted); line-height: 1.6; }
+.chartNotice button { font: inherit; color: var(--color-primary); background: none; border: 0; text-decoration: underline; cursor: pointer; min-height: 36px; }
+.loadError { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; font-size: 13px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+@media (min-width: 1500px) { .distribution { flex-direction: row; padding-top: 40px; gap: 24px; } .statusLegend { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .cards { gap: 10px; } .statCard { padding: 15px; } .statTop { font-size: 11px; } .statTop i { display: none; } .chartCard { padding: 18px; } .statusLegend { grid-template-columns: 1fr; gap: 0; } .distribution { flex-direction: row; align-items: center; gap: 16px; } .charts { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .statCard > strong { font-size: 28px; } .scope > span { font-size: 10px; } .chartCard { padding: 16px; } .moduleRow { min-height: 36px; gap: 8px; } .ring { width: 112px; height: 112px; } .ring > div { width: 84px; height: 84px; } .ring strong { font-size: 22px; } .distribution { gap: 14px; } .statusLegend button { min-height: 44px; font-size: 10px; } .statusLegend { gap: 0; } }
