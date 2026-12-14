@@ -1,4 +1,4 @@
-.overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: rgb(20 26 43 / 0.5); }
+.overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: var(--color-backdrop); }
 .dialog { display: flex; flex-direction: column; gap: var(--space-4); width: min(100%, 30rem); max-height: 100%; overflow-y: auto; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-pop); color: var(--color-text); text-align: left; font-size: var(--text-md); font-weight: 400; white-space: normal; }
 .header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .header h2 { padding-top: var(--space-2); }
