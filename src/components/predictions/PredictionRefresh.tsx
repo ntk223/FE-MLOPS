@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PredictionRescore, StudentPrediction } from '../../contracts/api';
 import { predictionDisplay } from '../../features/advisor/prediction-display';
 import { apiClient } from '../../api';
+import { createRequestGate } from '../../features/advisor/profile-snapshot';
 import { Button, InfoTip, Panel } from '../ui';
 import styles from '../ui/ui.module.css';
 
@@ -40,6 +41,12 @@ export function PredictionRefresh({
   const scope = `${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`;
   const liveScope = useRef(scope);
   liveScope.current = scope;
+  // Only the newest request may answer, and nothing after unmount or a change of student.
+  const gate = useRef(createRequestGate());
+  useEffect(() => {
+    const current = gate.current;
+    return () => current.cancel();
+  }, [scope]);
   const previewRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
@@ -84,20 +91,21 @@ export function PredictionRefresh({
   async function confirm() {
     if (!preview) return;
     const requestedScope = scope;
+    const isCurrent = gate.current.begin();
     setBusy('confirm');
     setError(null);
     try {
       await apiClient.confirmPrediction(prediction, preview.requestId);
       const latest = await apiClient.getPrediction(prediction);
-      if (liveScope.current !== requestedScope) return;
+      if (!isCurrent() || liveScope.current !== requestedScope) return;
       onUpdated(latest);
       setPreview(null);
       setHistoryVersion((v) => v + 1);
       setMessage('Đã lưu dự đoán và lịch sử. Bản tóm tắt AI trước đó cần được cập nhật.');
     } catch (cause) {
-      if (liveScope.current === requestedScope) setError(rescoreError(cause));
+      if (isCurrent() && liveScope.current === requestedScope) setError(rescoreError(cause));
     } finally {
-      if (liveScope.current === requestedScope) setBusy(null);
+      if (isCurrent() && liveScope.current === requestedScope) setBusy(null);
     }
   }
   return (

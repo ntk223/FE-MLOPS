@@ -52,3 +52,19 @@ export function buildSnapshot(
   if (!prediction || !isConsistent(prediction, activity, classStats, classStatsError) || !activity) return null;
   return { prediction, activity, classStats, classStatsError };
 }
+
+export type ProfileState =
+  | { kind: 'ready'; snapshot: ProfileSnapshot }
+  | { kind: 'updating'; snapshot: ProfileSnapshot }
+  | { kind: 'loading' }
+  | { kind: 'mismatch' };
+
+/**
+ * `ready` once the parts agree; while something still loads keep the previous snapshot (`updating`);
+ * when everything has settled and the parts still disagree, say so (`mismatch`) instead of waiting forever.
+ */
+export function profileState(next: ProfileSnapshot | null, shown: ProfileSnapshot | null, loading: boolean): ProfileState {
+  if (next) return { kind: 'ready', snapshot: next };
+  if (!loading) return { kind: 'mismatch' };
+  return shown ? { kind: 'updating', snapshot: shown } : { kind: 'loading' };
+}

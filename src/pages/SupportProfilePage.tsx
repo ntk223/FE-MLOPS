@@ -9,7 +9,7 @@ import type { StudentPrediction } from '../contracts/api';
 import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
-import { buildSnapshot, chooseSnapshot, createRequestGate, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
+import { buildSnapshot, createRequestGate, profileState, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
 import { ActivityDetails, ActivityInsight } from '../components/ActivityInsight';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
@@ -235,6 +235,7 @@ function ProfileInsights({
   student,
   activity,
   activityError,
+  activityLoading,
   onRetry,
   onPrediction,
   onRefreshed,
@@ -242,9 +243,10 @@ function ProfileInsights({
   student: Ref;
   activity: StudentActivity | null;
   activityError: unknown;
+  activityLoading: boolean;
   onRetry: () => void;
   onPrediction: (prediction: StudentPrediction | null) => void;
-  /** The prediction was re-scored: the activity must be loaded again for its cutoff. */
+  /** Load the activity again (after a re-score, or to retry a cutoff mismatch). */
   onRefreshed: () => void;
 }) {
   const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
@@ -253,6 +255,8 @@ function ProfileInsights({
   const [classError, setClassError] = useState(false);
   const [shown, setShown] = useState<ProfileSnapshot | null>(null);
   const classGate = useRef(createRequestGate());
+  const [classVersion, setClassVersion] = useState(0);
+  const [classDone, setClassDone] = useState('');
   // The prediction follows the student.
   useEffect(() => {
     let active = true;
@@ -276,6 +280,7 @@ function ProfileInsights({
   }, [student.code_module, student.code_presentation, student.student_key]);
   // Class averages follow the prediction's cutoff and run; a late answer for an older cutoff is dropped.
   const scope = prediction ? `${prediction.codeModule}/${prediction.codePresentation}/${prediction.cutoffDay}/${prediction.runId}` : '';
+  const classKey = `${scope}#${classVersion}`;
   useEffect(() => {
     if (!prediction) return;
     const gate = classGate.current;
@@ -289,18 +294,20 @@ function ProfileInsights({
       })
       .catch(() => {
         if (isCurrent()) setClassError(true);
+      })
+      .finally(() => {
+        if (isCurrent()) setClassDone(classKey);
       });
     return () => gate.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by `scope`, which covers the fields used
-  }, [scope]);
+  }, [classKey]);
   const next = buildSnapshot(prediction, activity, classStats, classError);
   useEffect(() => {
     if (next) setShown(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `next` is rebuilt every render; its parts are the inputs
   }, [prediction, activity, classStats, classError]);
-  const view = chooseSnapshot(next, shown);
   if (activityError) return <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={onRetry} />;
-  if (!activity && !view)
+  if (!activity && !shown)
     return (
       <p className={styles.loading} role="status">
         Đang tải hoạt động…
@@ -308,15 +315,33 @@ function ProfileInsights({
     );
   if (!prediction) return failed && activity ? <ActivityInsight activity={activity} /> : null;
   // Until activity and class statistics for the new cutoff arrive, the previous snapshot stays whole on screen.
-  if (!view)
+  const state = profileState(next, shown, activityLoading || classDone !== classKey);
+  if (state.kind === 'loading')
     return (
       <p className={styles.loading} role="status">
         Đang tải số liệu học tập…
       </p>
     );
+  if (state.kind === 'mismatch')
+    return (
+      <p className={styles.notice} role="alert">
+        Số liệu hoạt động và so sánh lớp chưa khớp với kỳ cập nhật hiện tại.{' '}
+        <button
+          type="button"
+          className={styles.linkButton}
+          onClick={() => {
+            setClassVersion((n) => n + 1);
+            onRefreshed();
+          }}
+        >
+          Tải lại
+        </button>
+      </p>
+    );
+  const view = state.snapshot;
   return (
     <>
-      {!next && (
+      {state.kind === 'updating' && (
         <p className={styles.loading} role="status">
           Đang cập nhật số liệu theo kỳ cập nhật mới…
         </p>
@@ -380,6 +405,7 @@ export function SupportProfilePage() {
   const [reload, setReload] = useState(0);
   const [runId, setRunId] = useState('');
   const [activityVersion, setActivityVersion] = useState(0);
+  const [activityLoading, setActivityLoading] = useState(true);
   const activityKey = useRef('');
   const activityGate = useRef(createRequestGate());
   const [editing, setEditing] = useState<Contact | 'new' | null>(null);
@@ -483,6 +509,7 @@ export function SupportProfilePage() {
     if (activityKey.current !== key) setActivity(null);
     activityKey.current = key;
     setActivityError(null);
+    setActivityLoading(true);
     workApi
       .activity(student)
       .then((a) => {
@@ -490,6 +517,9 @@ export function SupportProfilePage() {
       })
       .catch((cause: unknown) => {
         if (isCurrent()) setActivityError(cause);
+      })
+      .finally(() => {
+        if (isCurrent()) setActivityLoading(false);
       });
     const gate = activityGate.current;
     return () => gate.cancel();
@@ -566,9 +596,13 @@ export function SupportProfilePage() {
               student={student}
               activity={activity}
               activityError={activityError}
+              activityLoading={activityLoading}
               onRetry={retry}
               onPrediction={(value) => setRunId(value?.runId ?? '')}
-              onRefreshed={() => setActivityVersion((n) => n + 1)}
+              onRefreshed={() => {
+                setActivityLoading(true);
+                setActivityVersion((n) => n + 1);
+              }}
             />
             <div className={styles.fluidHalves}>
               <div className={styles.stack}>

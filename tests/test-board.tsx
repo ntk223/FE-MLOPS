@@ -24,7 +24,7 @@ import {
 import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
 import { buildApiFilters, filtersFromSearch, waitsForPresentations } from '../src/pages/AdvisorDashboardPage';
 import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
-import { buildSnapshot, chooseSnapshot, createRequestGate } from '../src/features/advisor/profile-snapshot';
+import { buildSnapshot, chooseSnapshot, createRequestGate, profileState } from '../src/features/advisor/profile-snapshot';
 import { LearnGuardApiClient } from '../src/api/client';
 import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
@@ -260,6 +260,22 @@ async function refreshGuards(): Promise<void> {
   assert.equal(buildSnapshot(rescored, withActivity, stats, false), null, 'class stats still at the old cutoff');
   assert.ok(buildSnapshot(rescored, withActivity, { ...stats, cutoffDay: rescored.cutoffDay }, false), 'all parts at the new cutoff');
   assert.ok(buildSnapshot(rescored, withActivity, null, true), 'a failed class comparison does not block the profile');
+
+  // Settled but still different cutoffs: say so, do not wait forever. While loading, keep the old snapshot.
+  assert.equal(profileState(null, before, true).kind, 'updating');
+  assert.equal(profileState(null, null, true).kind, 'loading');
+  assert.equal(profileState(null, before, false).kind, 'mismatch');
+  assert.equal(profileState(null, null, false).kind, 'mismatch');
+  assert.equal(profileState(before, null, false).kind, 'ready');
+
+  // A confirmation for the previous student arrives after navigation: the gate cancelled by cleanup drops it.
+  const refreshGate = createRequestGate();
+  const confirmA = refreshGate.begin();
+  refreshGate.cancel();
+  assert.equal(confirmA(), false, 'unmount or student change discards the late rescore answer');
+  const confirmB = refreshGate.begin();
+  const confirmC = refreshGate.begin();
+  assert.deepEqual([confirmB(), confirmC()], [false, true], 'only the newest confirm applies');
 
   // A link naming a presentation waits for the presentation list; others do not.
   const named = new URLSearchParams('presentation=2013J&module=AAA');
