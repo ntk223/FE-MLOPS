@@ -9,6 +9,7 @@ import type { StudentPrediction } from '../contracts/api';
 import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
+import { buildSnapshot, chooseSnapshot, createRequestGate, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
 import { ActivityDetails, ActivityInsight } from '../components/ActivityInsight';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
@@ -249,12 +250,14 @@ function ProfileInsights({
   const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
   const [failed, setFailed] = useState(false);
   const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
-  const [classLoading, setClassLoading] = useState(false);
   const [classError, setClassError] = useState(false);
+  const [shown, setShown] = useState<ProfileSnapshot | null>(null);
+  const classGate = useRef(createRequestGate());
   // The prediction follows the student.
   useEffect(() => {
     let active = true;
     setPrediction(null);
+    setShown(null);
     setFailed(false);
     apiClient
       .getPrediction({ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key })
@@ -275,47 +278,62 @@ function ProfileInsights({
   const scope = prediction ? `${prediction.codeModule}/${prediction.codePresentation}/${prediction.cutoffDay}/${prediction.runId}` : '';
   useEffect(() => {
     if (!prediction) return;
-    let active = true;
+    const gate = classGate.current;
+    const isCurrent = gate.begin();
     setClassStats(null);
     setClassError(false);
-    setClassLoading(true);
     apiClient
       .getClassStatistics(prediction, prediction.cutoffDay)
       .then((stats) => {
-        if (active) setClassStats(stats);
+        if (isCurrent()) setClassStats(stats);
       })
       .catch(() => {
-        if (active) setClassError(true);
-      })
-      .finally(() => {
-        if (active) setClassLoading(false);
+        if (isCurrent()) setClassError(true);
       });
-    return () => {
-      active = false;
-    };
+    return () => gate.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by `scope`, which covers the fields used
   }, [scope]);
+  const next = buildSnapshot(prediction, activity, classStats, classError);
+  useEffect(() => {
+    if (next) setShown(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `next` is rebuilt every render; its parts are the inputs
+  }, [prediction, activity, classStats, classError]);
+  const view = chooseSnapshot(next, shown);
   if (activityError) return <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={onRetry} />;
-  if (!activity)
+  if (!activity && !view)
     return (
       <p className={styles.loading} role="status">
         Đang tải hoạt động…
       </p>
     );
-  if (!prediction) return failed ? <ActivityInsight activity={activity} /> : null;
+  if (!prediction) return failed && activity ? <ActivityInsight activity={activity} /> : null;
+  // Until activity and class statistics for the new cutoff arrive, the previous snapshot stays whole on screen.
+  if (!view)
+    return (
+      <p className={styles.loading} role="status">
+        Đang tải số liệu học tập…
+      </p>
+    );
   return (
-    <ProfileInsightsView
-      prediction={prediction}
-      activity={activity}
-      classStats={classStats}
-      classStatsLoading={classLoading}
-      classStatsError={classError}
-      onUpdated={(value) => {
-        setPrediction(value);
-        onPrediction(value);
-        onRefreshed();
-      }}
-    />
+    <>
+      {!next && (
+        <p className={styles.loading} role="status">
+          Đang cập nhật số liệu theo kỳ cập nhật mới…
+        </p>
+      )}
+      <ProfileInsightsView
+        prediction={view.prediction}
+        activity={view.activity}
+        classStats={view.classStats}
+        classStatsLoading={false}
+        classStatsError={view.classStatsError}
+        onUpdated={(value) => {
+          setPrediction(value);
+          onPrediction(value);
+          onRefreshed();
+        }}
+      />
+    </>
   );
 }
 
@@ -363,6 +381,7 @@ export function SupportProfilePage() {
   const [runId, setRunId] = useState('');
   const [activityVersion, setActivityVersion] = useState(0);
   const activityKey = useRef('');
+  const activityGate = useRef(createRequestGate());
   const [editing, setEditing] = useState<Contact | 'new' | null>(null);
   const [saved, setSaved] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -459,7 +478,7 @@ export function SupportProfilePage() {
   }, [params.codeModule, params.codePresentation, params.studentKey, reload]);
   // Activity is loaded for the student and again after a re-score, keeping the old data on screen meanwhile.
   useEffect(() => {
-    let active = true;
+    const isCurrent = activityGate.current.begin();
     const key = `${params.codeModule}/${params.codePresentation}/${params.studentKey}`;
     if (activityKey.current !== key) setActivity(null);
     activityKey.current = key;
@@ -467,14 +486,13 @@ export function SupportProfilePage() {
     workApi
       .activity(student)
       .then((a) => {
-        if (active) setActivity(a);
+        if (isCurrent()) setActivity(a);
       })
       .catch((cause: unknown) => {
-        if (active) setActivityError(cause);
+        if (isCurrent()) setActivityError(cause);
       });
-    return () => {
-      active = false;
-    };
+    const gate = activityGate.current;
+    return () => gate.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
   }, [params.codeModule, params.codePresentation, params.studentKey, reload, activityVersion]);
   const open = contacts?.find((c) => c.status !== 'closed' && canEditContact(user, c));
@@ -544,6 +562,7 @@ export function SupportProfilePage() {
         ) : (
           <>
             <ProfileInsights
+              key={`${student.code_module}/${student.code_presentation}/${student.student_key}`}
               student={student}
               activity={activity}
               activityError={activityError}

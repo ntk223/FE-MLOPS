@@ -22,8 +22,9 @@ import {
   validSnooze,
 } from '../src/features/advisor/board-api';
 import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
-import { buildApiFilters, filtersFromSearch } from '../src/pages/AdvisorDashboardPage';
+import { buildApiFilters, filtersFromSearch, waitsForPresentations } from '../src/pages/AdvisorDashboardPage';
 import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
+import { buildSnapshot, chooseSnapshot, createRequestGate } from '../src/features/advisor/profile-snapshot';
 import { LearnGuardApiClient } from '../src/api/client';
 import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
@@ -220,6 +221,56 @@ async function advisorProfileInsights(): Promise<void> {
   assert.match(markup, /Muộn 2 ngày/, 'late submission mark is kept');
 }
 
+/** The decisions the effects make, without a DOM: stale answers, mixed cutoffs and the presentation wait. */
+async function refreshGuards(): Promise<void> {
+  // Newer answers first, older ones later: only the newest request may apply.
+  const gate = createRequestGate();
+  const applied: string[] = [];
+  const later = (value: string): [Promise<string>, () => void] => {
+    let done: () => void = () => undefined;
+    const promise = new Promise<string>((resolve) => (done = () => resolve(value)));
+    return [promise, done];
+  };
+  const [oldRequest, finishOld] = later('cutoff 27');
+  const [newRequest, finishNew] = later('cutoff 34');
+  const isOld = gate.begin();
+  const oldRun = oldRequest.then((value) => isOld() && applied.push(value));
+  const isNew = gate.begin();
+  const newRun = newRequest.then((value) => isNew() && applied.push(value));
+  finishNew();
+  await newRun;
+  finishOld();
+  await oldRun;
+  assert.deepEqual(applied, ['cutoff 34'], 'the older response is discarded');
+  const isCancelled = gate.begin();
+  gate.cancel();
+  assert.equal(isCancelled(), false, 'cancel (unmount or student change) drops the answer');
+
+  // After a re-score the new totals never sit next to the previous cutoff's activity.
+  const mock = new MockApiClient();
+  const prediction = (await mock.listPredictions({ status: 'scored', limit: 1 })).items[0];
+  const activity = await mock.getStudentActivity(prediction);
+  const stats = await mock.getClassStatistics(prediction, prediction.cutoffDay);
+  const before = buildSnapshot(prediction, activity, stats, false);
+  assert.ok(before, 'consistent data forms a snapshot');
+  const rescored = { ...prediction, cutoffDay: prediction.cutoffDay + 7 };
+  assert.equal(buildSnapshot(rescored, activity, stats, false), null, 'old activity and stats do not match the new cutoff');
+  assert.equal(chooseSnapshot(buildSnapshot(rescored, activity, stats, false), before), before, 'the previous snapshot stays whole');
+  const withActivity = { ...activity, cutoffDay: rescored.cutoffDay };
+  assert.equal(buildSnapshot(rescored, withActivity, stats, false), null, 'class stats still at the old cutoff');
+  assert.ok(buildSnapshot(rescored, withActivity, { ...stats, cutoffDay: rescored.cutoffDay }, false), 'all parts at the new cutoff');
+  assert.ok(buildSnapshot(rescored, withActivity, null, true), 'a failed class comparison does not block the profile');
+
+  // A link naming a presentation waits for the presentation list; others do not.
+  const named = new URLSearchParams('presentation=2013J&module=AAA');
+  assert.equal(waitsForPresentations(named, false), true);
+  assert.equal(waitsForPresentations(named, true), false);
+  assert.equal(waitsForPresentations(new URLSearchParams('module=AAA'), false), false);
+  assert.equal(filtersFromSearch(named, ['2013J']).presentationCode, '2013J');
+  assert.equal(filtersFromSearch(named, ['2014B']).presentationCode, '', 'unknown after the list loads: dropped, not waiting');
+  assert.equal(filtersFromSearch(named, []).presentationCode, '', 'list failed (ready, empty): dropped');
+}
+
 /** An overview link goes through the queue filters to the API request; unknown values never reach it. */
 async function drillDownRequest(): Promise<void> {
   await withBrowser(async (reply) => {
@@ -402,6 +453,7 @@ export async function runBoardTests(): Promise<void> {
   routes();
   drillDowns();
   await drillDownRequest();
+  await refreshGuards();
   await advisorProfileInsights();
   coverage();
   await requests();

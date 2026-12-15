@@ -127,12 +127,20 @@ export function filtersFromSearch(searchParams: URLSearchParams, presentations: 
   };
 }
 
+/** A link naming a presentation cannot be checked until the presentation list is known; other links are not delayed. */
+export function waitsForPresentations(searchParams: URLSearchParams, ready: boolean): boolean {
+  return !ready && (searchParams.get('presentation') ?? '') !== '';
+}
+
 export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): ReactElement {
   const navigate = useNavigate();
-  const { presentations } = useScopeOptions();
+  const { presentations, ready } = useScopeOptions();
   const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map((value) => ({ value, label: value }))];
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo<QueueFilters>(() => filtersFromSearch(searchParams, presentations), [searchParams, presentations]);
+  const waiting = waitsForPresentations(searchParams, ready);
+  // Keyed by value so a presentation list that arrives later does not refetch an unchanged queue.
+  const filtersKey = JSON.stringify(filtersFromSearch(searchParams, presentations));
+  const filters = useMemo<QueueFilters>(() => JSON.parse(filtersKey) as QueueFilters, [filtersKey]);
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<StudentPrediction[]>([]);
   const [total, setTotal] = useState(0);
@@ -145,6 +153,10 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
   const [queueUpdatedAt, setQueueUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
+    if (waiting) {
+      setLoading(true);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -183,7 +195,7 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
     return () => {
       cancelled = true;
     };
-  }, [filters, offset, reloadToken]);
+  }, [filters, offset, reloadToken, waiting]);
 
   function handleFilterChange(patch: Partial<QueueFilters>): void {
     const next = { ...filters, ...patch };

@@ -55,7 +55,18 @@ export function useCurrentTerm(): string | null {
   return useTerms()?.current ?? null;
 }
 
-export function useScopeOptions(modules: readonly string[] = []): { modules: string[]; presentations: string[]; current: string } {
+/** `ready` turns true once the server answered or failed, so callers never wait forever. */
+export function useScopeOptions(modules: readonly string[] = []): {
+  modules: string[];
+  presentations: string[];
+  current: string;
+  ready: boolean;
+} {
   const terms = useTerms();
-  return { modules: mergeOptions(OULAD_MODULES, modules), presentations: terms?.available ?? [], current: terms?.current ?? '' };
+  return {
+    modules: mergeOptions(OULAD_MODULES, modules),
+    presentations: terms?.available ?? [],
+    current: terms?.current ?? '',
+    ready: terms !== null,
+  };
 }
