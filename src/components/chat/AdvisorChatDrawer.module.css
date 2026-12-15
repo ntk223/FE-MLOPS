@@ -186,7 +186,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgb(16 24 40 / 45%);
+  background: var(--color-backdrop);
 }
 
 /* Under the status form: compact until there is a conversation. */

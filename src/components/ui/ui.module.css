@@ -97,7 +97,7 @@ button.buttonSecondary {
 
 button.buttonDanger {
   border-color: var(--color-danger);
-  color: var(--color-danger);
+  color: var(--status-danger-text);
 }
 
 button.buttonGhost,
@@ -300,7 +300,7 @@ input.inputInvalid {
 .fieldError {
   font-size: var(--text-sm);
   font-weight: 400;
-  color: var(--color-danger);
+  color: var(--status-danger-text);
 }
 
 .check {
@@ -351,7 +351,7 @@ input.inputInvalid {
 
 .danger {
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--status-danger-text);
 }
 
 .warn {
@@ -388,7 +388,7 @@ input.inputInvalid {
 
 .notice.danger {
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--status-danger-text);
 }
 
 .notice.ok {
@@ -516,7 +516,7 @@ input.inputInvalid {
 }
 
 .table tbody tr:hover {
-  background: var(--color-subtle);
+  background: var(--color-row-hover);
 }
 
 .flush .table th:first-child,
@@ -947,7 +947,7 @@ input.inputInvalid {
 }
 
 .riskNear {
-  background: #b7791f;
+  background: var(--status-warn);
 }
 
 .riskLow {
