@@ -68,3 +68,12 @@ export function profileState(next: ProfileSnapshot | null, shown: ProfileSnapsho
   if (!loading) return { kind: 'mismatch' };
   return shown ? { kind: 'updating', snapshot: shown } : { kind: 'loading' };
 }
+
+/** Retrying a mismatch re-reads the prediction too; class statistics then use the cutoff the server returns now. */
+export function retryTarget(
+  current: StudentPrediction,
+  fresh: StudentPrediction | null,
+): { prediction: StudentPrediction; classCutoff: number; refetch: ('prediction' | 'activity' | 'classStats')[] } {
+  const prediction = fresh ?? current;
+  return { prediction, classCutoff: prediction.cutoffDay, refetch: ['prediction', 'activity', 'classStats'] };
+}

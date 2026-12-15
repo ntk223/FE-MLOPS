@@ -24,7 +24,7 @@ import {
 import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
 import { buildApiFilters, filtersFromSearch, waitsForPresentations } from '../src/pages/AdvisorDashboardPage';
 import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
-import { buildSnapshot, chooseSnapshot, createRequestGate, profileState } from '../src/features/advisor/profile-snapshot';
+import { buildSnapshot, chooseSnapshot, createRequestGate, profileState, retryTarget } from '../src/features/advisor/profile-snapshot';
 import { LearnGuardApiClient } from '../src/api/client';
 import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
@@ -267,6 +267,13 @@ async function refreshGuards(): Promise<void> {
   assert.equal(profileState(null, before, false).kind, 'mismatch');
   assert.equal(profileState(null, null, false).kind, 'mismatch');
   assert.equal(profileState(before, null, false).kind, 'ready');
+
+  // Retry after the server moved on: the new prediction is used and class statistics follow its cutoff.
+  const moved = { ...prediction, cutoffDay: prediction.cutoffDay + 27 };
+  const plan = retryTarget(prediction, moved);
+  assert.equal(plan.classCutoff, moved.cutoffDay);
+  assert.deepEqual(plan.refetch, ['prediction', 'activity', 'classStats']);
+  assert.equal(retryTarget(prediction, null).classCutoff, prediction.cutoffDay, 'a failed re-read keeps the current cutoff');
 
   // A confirmation for the previous student arrives after navigation: the gate cancelled by cleanup drops it.
   const refreshGate = createRequestGate();

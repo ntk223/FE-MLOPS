@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MockApiClient } from '../src/mocks/mock-client';
+import { MockApiClient, createMonotonicClock } from '../src/mocks/mock-client';
 import { LearnGuardApiClient } from '../src/api/client';
 import { ProfileHistoryFeed } from '../src/components/support/ProfileSupportPanel';
 
@@ -42,6 +42,23 @@ export async function runSupportTrackingTests() {
   await mock.saveBriefDecision(brief.briefId, 'accepted', 'Đã xác minh thông tin.');
   const fullHistory = await mock.getProfileHistory(profile);
   for (const kind of ['brief_created', 'brief_edited', 'brief_decision']) assert.ok(fullHistory.items.some((e) => e.kind === kind));
+  // The system clock steps back after events were written: they must still be listed.
+  const realNow = Date.now;
+  try {
+    const base = realNow.call(Date);
+    Date.now = () => base - 60_000;
+    const afterStep = await mock.getProfileHistory(profile);
+    for (const kind of ['brief_created', 'brief_edited', 'brief_decision']) assert.ok(afterStep.items.some((e) => e.kind === kind));
+  } finally {
+    Date.now = realNow;
+  }
+  let tick = 1_000;
+  const clock = createMonotonicClock(() => tick);
+  const first = clock();
+  tick = 500;
+  assert.equal(clock(), first, 'a backward step never moves the clock back');
+  tick = 2_000;
+  assert.ok(clock() > first);
   const html = renderToStaticMarkup(
     createElement(ProfileHistoryFeed, { items: [{ ...history.items[0], note: '<script>alert(1)</script>' }] }),
   );

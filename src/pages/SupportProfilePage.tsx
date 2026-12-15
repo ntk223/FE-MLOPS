@@ -9,7 +9,7 @@ import type { StudentPrediction } from '../contracts/api';
 import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
-import { buildSnapshot, createRequestGate, profileState, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
+import { buildSnapshot, createRequestGate, profileState, retryTarget, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
 import { ActivityDetails, ActivityInsight } from '../components/ActivityInsight';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
@@ -257,9 +257,17 @@ function ProfileInsights({
   const classGate = useRef(createRequestGate());
   const [classVersion, setClassVersion] = useState(0);
   const [classDone, setClassDone] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  const retryGate = useRef(createRequestGate());
+  useEffect(() => {
+    const gate = retryGate.current;
+    return () => gate.cancel();
+  }, []);
   // The prediction follows the student.
   useEffect(() => {
     let active = true;
+    retryGate.current.cancel();
+    setRetrying(false);
     setPrediction(null);
     setShown(null);
     setFailed(false);
@@ -315,7 +323,7 @@ function ProfileInsights({
     );
   if (!prediction) return failed && activity ? <ActivityInsight activity={activity} /> : null;
   // Until activity and class statistics for the new cutoff arrive, the previous snapshot stays whole on screen.
-  const state = profileState(next, shown, activityLoading || classDone !== classKey);
+  const state = profileState(next, shown, activityLoading || retrying || classDone !== classKey);
   if (state.kind === 'loading')
     return (
       <p className={styles.loading} role="status">
@@ -330,8 +338,26 @@ function ProfileInsights({
           type="button"
           className={styles.linkButton}
           onClick={() => {
-            setClassVersion((n) => n + 1);
-            onRefreshed();
+            // The server may have moved to a new cutoff: read the prediction again, then reload the rest for it.
+            const isCurrent = retryGate.current.begin();
+            const requested = prediction;
+            setRetrying(true);
+            apiClient
+              .getPrediction({
+                codeModule: student.code_module,
+                codePresentation: student.code_presentation,
+                studentKey: student.student_key,
+              })
+              .catch(() => null)
+              .then((fresh) => {
+                if (!isCurrent()) return;
+                const target = retryTarget(requested, fresh);
+                setPrediction(target.prediction);
+                onPrediction(target.prediction);
+                setClassVersion((n) => n + 1);
+                onRefreshed();
+                setRetrying(false);
+              });
           }}
         >
           Tải lại

@@ -242,6 +242,16 @@ export function suggestByKeyword(note: string, today = new Date()): UpdateSugges
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
 }
 
+/** Non-decreasing ISO timestamps: a clock stepping backwards must not drop history events that were just written. */
+export function createMonotonicClock(now: () => number = () => Date.now()): () => string {
+  let last = 0;
+  return () => {
+    last = Math.max(last, now());
+    return new Date(last).toISOString();
+  };
+}
+const monotonicNow = createMonotonicClock();
+
 export class MockApiClient implements ILearnGuardApiClient {
   private students: StudentPrediction[];
   private supportCases = new Map<string, SupportState>();
@@ -255,7 +265,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     const key = this.supportKey(ref);
     const event: ProfileHistoryEvent = {
       eventId: `mock-event-${String(this.nextProfileEvent++).padStart(8, '0')}`,
-      occurredAt: new Date().toISOString(),
+      occurredAt: monotonicNow(),
       actorName: readSession()?.displayName ?? 'Cố vấn (minh họa)',
       note: null,
       status: null,
@@ -497,7 +507,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     if (Date.now() - Date.parse(job.createdAt) > 15 * 60_000) throw this.error('HTTP_409', 'rescore_preview_expired');
     const current = await this.getPrediction(ref);
     if (JSON.stringify(current) !== JSON.stringify(job.before)) throw this.error('HTTP_409', 'prediction_changed_refresh_preview');
-    job.confirmedAt = new Date().toISOString();
+    job.confirmedAt = monotonicNow();
     job.after.scoredAt = job.confirmedAt;
     job.state = 'confirmed';
     this.students = this.students.map((row) => (row === current ? structuredClone(job.after) : row));
@@ -585,7 +595,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     const student = await this.getPrediction(ref);
     const limit = options.limit ?? 20;
     const offset = options.offset ?? 0;
-    const snapshotAt = options.snapshotAt ?? new Date().toISOString();
+    const snapshotAt = options.snapshotAt ?? monotonicNow();
     const events = structuredClone(this.profileEvents.get(this.supportKey(ref)) ?? []);
     const refreshes = this.rescores.filter((row) => row.state === 'confirmed' && this.supportKey(row.before) === this.supportKey(ref));
     for (const row of refreshes)
