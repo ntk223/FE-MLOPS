@@ -54,6 +54,25 @@ try {
     ],
   );
   assert.equal(new Set(audit.logs.map((log) => log.logId)).size, 4);
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        cutoff_day: 27,
+        daily: [
+          { day: 0, clicks: 12 },
+          { day: 1, clicks: 0 },
+          { day: 'bad', clicks: 8 },
+        ],
+        weeks: [],
+      }),
+    );
+  const activity = await client.getStudentActivity({ codeModule: 'AAA', codePresentation: '2014J', studentKey: 'synthetic' });
+  assert.deepEqual(activity.daily, [
+    { day: 0, clicks: 12 },
+    { day: 1, clicks: 0 },
+  ]);
+  globalThis.fetch = async () => new Response(JSON.stringify({ cutoff_day: 27, weeks: [] }));
+  assert.deepEqual((await client.getStudentActivity({ codeModule: 'AAA', codePresentation: '2014J', studentKey: 'synthetic' })).daily, []);
   console.log('Real client: login, bearer, feedback, expiry and network errors pass.');
 } finally {
   globalThis.fetch = originalFetch;

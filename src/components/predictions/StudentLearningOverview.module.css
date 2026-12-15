@@ -1,0 +1,53 @@
+.overview { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 22px; }
+.overview > * { min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stat { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: 14px; padding: 22px 24px; box-shadow: 0 3px 12px rgb(35 56 48 / 3%); }
+.stat h2 { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
+.value { font-size: 34px; font-weight: 650; line-height: 1.25; margin: 12px 0 8px; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.value span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--color-text-muted); margin-left: 5px; }
+.hint, .attention { font-size: 12px; line-height: 1.6; }
+.hint { color: var(--color-text-muted); }
+.attention { color: #9a413e; }
+.chartHeader { display: flex; justify-content: space-between; gap: 20px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.chartHeader h2 { font-size: 15px; font-weight: 600; }
+.chartHeader p { font-size: 21px; font-weight: 600; margin-top: 7px; letter-spacing: -.3px; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--color-bg-muted); border-radius: 8px; }
+.tabs button { background: none; border: 1px solid transparent; padding: 7px 13px; border-radius: 6px; font-size: 12px; }
+.tabs button[aria-pressed="true"] { background: var(--color-surface); border-color: var(--color-border-soft); box-shadow: 0 2px 4px rgb(0 0 0 / 4%); color: var(--color-primary); }
+.tabs button:disabled { opacity: .45; cursor: default; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; font-size: 11px; color: var(--color-text-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; background: #387565; border-radius: 2px; }
+.legend .deadlineDot { background: #9c7b3e; }
+.pointInfo { margin-left: auto; min-height: 18px; }
+.chartScroll { overflow-x: auto; padding-top: 15px; }
+.chart { width: 100%; min-width: 560px; overflow: visible; }
+.chart text { fill: var(--color-text-muted); font-size: 10px; }
+.gridLine { stroke: var(--color-border-soft); stroke-width: 1; }
+.line { fill: none; stroke: #387565; stroke-width: 2.3; stroke-linejoin: round; }
+.area { fill: rgb(56 117 101 / 5%); }
+.chart circle { fill: #387565; stroke: var(--color-surface); stroke-width: 1.5; cursor: crosshair; }
+.chart circle:focus, .chart circle:hover { fill: #194d3d; stroke: #91b9aa; stroke-width: 4; outline: none; }
+.deadlineLine { stroke: #9c7b3e; stroke-dasharray: 3 4; opacity: .65; }
+.flag { stroke: #9c7b3e; fill: #9c7b3e; }
+.footnote { font-size: 11px; color: var(--color-text-muted); line-height: 1.7; margin-top: 6px; }
+.empty { padding: 40px 0; color: var(--color-text-muted); font-size: 14px; }
+.assignments { border-top: 1px solid var(--color-border-soft); padding-top: 20px; margin-top: 24px; }
+.assignments h3 { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.submissionList { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.submissionList > div { border: 1px solid var(--color-border-soft); border-radius: 8px; padding: 12px; display: grid; gap: 7px; }
+.submissionList strong { font-size: 12px; font-weight: 500; }
+.submissionList > div > span:last-child { font-size: 11px; color: var(--color-text-muted); }
+.submissionStatus { color: var(--color-primary); font-size: 11px; }
+.missing { color: #9a413e; }
+@media (max-width: 1000px) { .stat { padding: 18px; } .value { font-size: 29px; } }
+@media (max-width: 700px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat { padding: 15px; } .value { font-size: 26px; } .stat h2 { font-size: 12px; } .pointInfo { margin-left: 0; flex-basis: 100%; } .chartHeader p { font-size: 18px; } }
+@media (max-width: 380px) { .stats { grid-template-columns: 1fr; } }
+
+.benchmarkNote { font-size: 12px; line-height: 1.7; color: var(--color-text-muted); }
+.comparison { border-top: 1px solid var(--color-border-soft); margin-top: 12px; padding-top: 10px; font-size: 12px; line-height: 1.7; color: var(--color-text-muted); }
+.comparison strong { color: var(--color-text-secondary); font-weight: 600; }
+.comparison p + p { color: var(--color-text-secondary); }
+.comparison small { font-size: 10px; }
+.classLine { fill: none; stroke: #8a8caa; stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.legend .classDot { background: #8a8caa; }

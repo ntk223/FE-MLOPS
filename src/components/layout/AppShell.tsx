@@ -32,6 +32,7 @@ interface NavEntry {
 
 const NAV: Record<UserRole, NavEntry[]> = {
   advisor: [
+    { to: '/overview', label: 'Tổng quan học tập', icon: 'home' },
     { to: '/priority-list', label: 'Bảng việc', icon: 'today' },
     { to: '/students', label: 'Tất cả sinh viên', icon: 'students' },
     { to: '/follow-ups', label: 'Theo dõi đến hạn', icon: 'clock' },

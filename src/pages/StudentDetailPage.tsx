@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { AdvisorBrief, ApiError, BriefStatus, StudentPrediction } from '../contracts/api';
-import type { StudentActivity } from '../api/client';
+import type { StudentActivity, ClassStatistics } from '../api/client';
 import { apiClient } from '../api';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
+import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
+import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
+import { RiskBadge } from '../components/ui/RiskBadge';
 import { AdvisorService } from '../features/advisor/advisor-service';
-import { Button, ErrorState, Icon, InfoTip, PageHeader, Panel, RiskBar, StatusBadge, Table } from '../components/ui';
+import { Button, ErrorState, Icon, InfoTip, PageHeader, Panel, StatusBadge, Table } from '../components/ui';
 import ui from '../components/ui/ui.module.css';
 import { AdvisorChatDrawer } from '../components/chat';
 import { AiReviewNotice } from '../components/ai/AiReviewNotice';
@@ -133,9 +136,9 @@ interface BriefEditDraft {
  * nằm ở AiReviewNotice (describeBriefReview).
  */
 const BRIEF_STATUS_LABEL: Record<BriefStatus, string> = {
-  generated: 'Brief đã tạo (LLM)',
-  fallback_review: 'Brief dự phòng — cần cố vấn xem xét',
-  unavailable: 'Brief không khả dụng — cần cố vấn xem xét',
+  generated: 'Bản tóm tắt đã tạo',
+  fallback_review: 'Cần cố vấn xem xét',
+  unavailable: 'Chưa tạo được bản tóm tắt',
   accepted: 'Đã chấp nhận',
   rejected: 'Đã từ chối',
 };
@@ -196,68 +199,6 @@ export function submissionTitle(sub: StudentActivity['submissions'][number]): st
   return `${type} · nộp ngày ${sub.submittedDay ?? '—'}${score}${weight}`;
 }
 
-function scoreTone(sub: StudentActivity['submissions'][number]): string {
-  if (sub.status === 'not_submitted' || sub.score === null) return '';
-  if (sub.score >= 60) return ui.ok;
-  return sub.score >= 40 ? ui.warn : ui.danger;
-}
-
-/** Weekly clicks, submissions before the cutoff and the click breakdown. */
-function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElement {
-  const weeks = activity.weeks;
-  const maxClicks = Math.max(1, ...weeks.map((week) => week.clicks));
-
-  return (
-    <div className={ui.stack}>
-      {weeks.length === 0 ? (
-        <p className={ui.muted}>Không có dữ liệu hoạt động theo tuần.</p>
-      ) : (
-        <div className={ui.stackTight}>
-          <h3>Lượt nhấp theo tuần</h3>
-          {weeks.map((week) => (
-            <div key={week.label} className={ui.barRow} title={`${week.daysActive} ngày hoạt động`}>
-              <span>{week.label}</span>
-              <div className={ui.bar}>
-                <span
-                  className={week.fromDay < 0 ? ui.barTodo : ui.barDone}
-                  style={{ width: `${Math.round((week.clicks / maxClicks) * 100)}%` }}
-                />
-              </div>
-              <span className={ui.nowrap}>{week.clicks.toLocaleString('vi-VN')}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className={ui.stackTight}>
-        <h3>Bài nộp trước ngày cắt</h3>
-        {activity.submissions.length === 0 ? (
-          <p className={ui.muted}>Không có bài nộp nào trước ngày cắt.</p>
-        ) : (
-          <ul className={ui.plainList}>
-            {activity.submissions.map((sub, index) => (
-              <li key={`${sub.assessmentType}-${index}`} className={ui.inline}>
-                <span className={`${ui.badge} ${scoreTone(sub)}`}>
-                  {sub.status === 'not_submitted' ? 'Không nộp' : sub.score !== null ? `Điểm ${sub.score}` : 'Chưa có điểm'}
-                </span>
-                <span className={ui.meta}>{submissionTitle(sub)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {activity.activityBreakdown.length > 0 && (
-        <p className={ui.meta}>
-          {activity.activityBreakdown
-            .map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`)
-            .join(' · ')}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function StudentDetailPage(): ReactElement {
   const params = useParams<{
     codeModule: string;
@@ -283,6 +224,9 @@ export function StudentDetailPage(): ReactElement {
   const [error, setError] = useState<ApiError | null>(null);
   const [activity, setActivity] = useState<StudentActivity | null>(null);
   const [activityState, setActivityState] = useState<ActivityLoadState>('loading');
+  const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
+  const [classStatsLoading, setClassStatsLoading] = useState(false);
+  const [classStatsError, setClassStatsError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -308,7 +252,7 @@ export function StudentDetailPage(): ReactElement {
               if (!cancelled) setBrief(saved);
             })
             .catch((cause: unknown) => {
-              if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.'));
+              if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được bản tóm tắt đã lưu. Vui lòng tải lại trang.'));
             });
           setLoading(false);
         }
@@ -374,6 +318,30 @@ export function StudentDetailPage(): ReactElement {
       cancelled = true;
     };
   }, [params.codeModule, params.codePresentation, params.studentKey]);
+
+  // Class averages for the learning overview: a failure only hides the comparison.
+  useEffect(() => {
+    if (!prediction) return;
+    let cancelled = false;
+    setClassStats(null);
+    setClassStatsLoading(true);
+    setClassStatsError(false);
+    void apiClient
+      .getClassStatistics(prediction, prediction.cutoffDay)
+      .then((stats) => {
+        if (!cancelled) setClassStats(stats);
+      })
+      .catch(() => {
+        if (!cancelled) setClassStatsError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setClassStatsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetch only when the class scope or run changes
+  }, [prediction?.codeModule, prediction?.codePresentation, prediction?.cutoffDay, prediction?.runId]);
 
   async function handleGenerateBrief(): Promise<void> {
     if (prediction === null) {
@@ -560,12 +528,8 @@ export function StudentDetailPage(): ReactElement {
       <div className={ui.split}>
         <div className={ui.stack}>
           <Panel
-            title="Dự đoán"
-            help={
-              <InfoTip>
-                {STATUS_EXPLANATION[prediction.status]} Độ không chắc chắn đo độ gần ranh giới 50%, không phải khoảng tin cậy.
-              </InfoTip>
-            }
+            title="Tình trạng cần quan tâm"
+            help={<InfoTip>{STATUS_EXPLANATION[prediction.status]}</InfoTip>}
             actions={
               prediction.reviewReason !== null ? (
                 <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
@@ -574,36 +538,24 @@ export function StudentDetailPage(): ReactElement {
               )
             }
           >
-            <dl className={ui.definitions}>
-              <div>
-                <dt>Điểm nguy cơ</dt>
-                <dd>
-                  {display.showScore ? (
-                    <RiskBar
-                      riskScore={prediction.riskScore}
-                      threshold={prediction.threshold}
-                      uncertainty={prediction.uncertainty}
-                      scoreLabel={display.scoreLabel}
-                    />
-                  ) : (
-                    <>
-                      — <span className={ui.muted}>{display.note}</span>
-                    </>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Nhãn dự đoán</dt>
-                <dd>{display.label}</dd>
-              </div>
-              <div>
-                <dt>Độ không chắc chắn</dt>
-                <dd>{display.showUncertainty ? formatPercent(prediction.uncertainty) : '—'}</dd>
-              </div>
-            </dl>
+            <div className={ui.stackTight}>
+              <RiskBadge status={prediction.status} predictedLabel={prediction.predictedLabel} />
+              {display.note && <p className={ui.muted}>{display.note}</p>}
+              <p className={ui.meta}>Cập nhật: {formatDateTime(prediction.scoredAt)}</p>
+            </div>
             <details className={ui.details}>
               <summary>Thông tin kỹ thuật</summary>
               <dl className={ui.definitions}>
+                <div>
+                  <dt>Điểm dự đoán nội bộ</dt>
+                  <dd>{prediction.riskScore ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>Độ không chắc chắn</dt>
+                  <dd>
+                    {prediction.status === 'scored' || prediction.status === 'manual_review' ? formatPercent(prediction.uncertainty) : '—'}
+                  </dd>
+                </div>
                 <div>
                   <dt>Ngưỡng quyết định</dt>
                   <dd>{prediction.threshold ?? '—'}</dd>
@@ -702,23 +654,29 @@ export function StudentDetailPage(): ReactElement {
           </Panel>
 
           {activityState !== 'hidden' && (
-            <Panel title="Hành vi 4 tuần trước ngày cắt">
-              {activityState === 'loading' && (
-                <p className={ui.loading} role="status">
-                  Đang tải dữ liệu hành vi…
+            <>
+              <StudentLearningOverview
+                key={prediction.studentKey}
+                prediction={prediction}
+                activity={activityState === 'ready' ? activity : null}
+                loading={activityState === 'loading'}
+                error={activityState === 'error'}
+                classStats={classStats}
+                classStatsLoading={classStatsLoading}
+                classStatsError={classStatsError}
+              />
+              {activityState === 'ready' && activity !== null && activity.activityBreakdown.length > 0 && (
+                <p className={ui.meta}>
+                  {activity.activityBreakdown
+                    .map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`)
+                    .join(' · ')}
                 </p>
               )}
-              {activityState === 'error' && (
-                <p className={`${ui.notice} ${ui.danger}`} role="alert">
-                  Không tải được dữ liệu hành vi.
-                </p>
-              )}
-              {activityState === 'ready' && activity !== null && <ActivityPanel activity={activity} />}
-            </Panel>
+            </>
           )}
         </div>
 
-        <Panel title="Bản tóm tắt tư vấn">
+        <Panel title="Bản tóm tắt dành cho cố vấn">
           {IS_MOCK_MODE && <p className={ui.notice}>Chế độ demo — nội dung chỉ để minh họa, không phải phản hồi từ LLM thật.</p>}
           {brief === null ? (
             <div className={ui.stack}>
@@ -893,6 +851,12 @@ export function StudentDetailPage(): ReactElement {
           )}
         </Panel>
       </div>
+
+      <ProfileSupportPanel
+        key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+        profile={{ codeModule: prediction.codeModule, codePresentation: prediction.codePresentation, studentKey: prediction.studentKey }}
+        refreshToken={[prediction.runId, brief?.briefId, brief?.version, brief?.reviewStatus, brief?.editedAt].join('|')}
+      />
 
       <AdvisorChatDrawer
         open={chatOpen}

@@ -8,6 +8,7 @@ import ui from './components/ui/ui.module.css';
 import { AdvisorDashboardPage } from './pages/AdvisorDashboardPage';
 import { AuditPage } from './pages/AuditPage';
 import { EvaluationsPage } from './pages/EvaluationsPage';
+import { DemoControlPage } from './pages/DemoControlPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { StudentDetailPage } from './pages/StudentDetailPage';
@@ -112,13 +113,15 @@ function RoleHome(): ReactElement {
   return role === 'advisor' ? <BoardPage /> : <AdvisorDashboardPage />;
 }
 
-/** /overview: the system view for admins, the weekly work list for advisors. */
+/** /overview: the system view for admins, the learning overview (insights) for advisors. */
 function OverviewRoute(): ReactElement {
   const session = readSession();
   return (
     <RequireAuth>
       <AuthedShell>
-        <RequireRole allow={['admin', 'advisor']}>{session?.role === 'admin' ? <OverviewPage /> : <BoardPage />}</RequireRole>
+        <RequireRole allow={['admin', 'advisor']}>
+          <OverviewPage variant={session?.role === 'admin' ? 'admin' : 'advisor'} />
+        </RequireRole>
       </AuthedShell>
     </RequireAuth>
   );
@@ -154,6 +157,18 @@ export function App(): ReactElement {
 export function AppRoutes(): ReactElement {
   return (
     <Routes>
+      {import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
+        <Route
+          path="/demo-control"
+          element={
+            <RequireAuth>
+              <RequireRole allow={['admin']}>
+                <DemoControlPage />
+              </RequireRole>
+            </RequireAuth>
+          }
+        />
+      )}
       <Route
         path="/login"
         element={

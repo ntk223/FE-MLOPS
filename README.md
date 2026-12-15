@@ -18,3 +18,7 @@ hiển thị nhắc tạo lại và khóa nút chấp nhận/từ chối. Cập 
 Ở chế độ mock, bản xem trước ghi rõ chưa gọi ML thật và giữ nguyên điểm;
 lịch sử mock chỉ tồn tại trong bộ nhớ trang. `npm test` gồm thêm suite
 `test-rescore.ts` cho xem trước, xác nhận lặp, xung đột và ánh xạ API.
+
+### Màn hình điều khiển quay demo (local)
+
+Route `/demo-control` dành cho admin, chỉ Vite development + localhost. Bật backend `DEMO_CONTROL_ENABLED=true`, chạy một worker; frontend tắt cả hai cờ mock và trỏ cùng API với màn hình chính. Có các nút lỗi LLM, API HTTP 503, khôi phục và tự hết hạn. Hướng dẫn chi tiết ở backend `docs/DEMO_CONTROL.md`. Lỗi API là chèn phản hồi 503 có kiểm soát, không dừng tiến trình.

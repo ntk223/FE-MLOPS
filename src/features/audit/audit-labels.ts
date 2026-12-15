@@ -9,6 +9,7 @@
  */
 
 export const ACTION_LABEL: Readonly<Record<string, string>> = {
+  support_record: 'Ghi nhận hỗ trợ',
   brief_generate: 'Tạo bản tóm tắt',
   brief_edit: 'Chỉnh sửa bản tóm tắt',
   decision_accept: 'Chấp nhận khuyến nghị',
@@ -55,6 +56,7 @@ export const ACTION_LABEL: Readonly<Record<string, string>> = {
 export type ActionTone = 'indigo' | 'success' | 'warn' | 'danger' | 'neutral';
 
 export const ACTION_TONE: Readonly<Record<string, ActionTone>> = {
+  support_record: 'indigo',
   brief_generate: 'indigo',
   brief_edit: 'indigo',
   decision_accept: 'indigo',

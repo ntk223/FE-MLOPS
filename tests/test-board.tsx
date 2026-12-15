@@ -148,7 +148,8 @@ function routes(): void {
   assert.match(advisor, /<h1>Bảng việc<\/h1>/);
   assert.doesNotMatch(advisor, /Việc tuần này/);
   assert.match(route('/', 'advisor'), /<h1>Bảng việc<\/h1>/);
-  assert.match(route('/overview', 'advisor'), /<h1>Bảng việc<\/h1>/);
+  // main's learning overview now owns /overview for advisors; the board stays at / and /priority-list
+  assert.match(route('/overview', 'advisor'), /<h1>Tổng quan học tập<\/h1>/);
   assert.match(route('/priority-list', 'manager'), /Không có quyền truy cập/);
 }
 

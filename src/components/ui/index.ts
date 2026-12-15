@@ -20,3 +20,7 @@ export { LevelBadge } from './LevelBadge';
 export { PageHeader } from './PageHeader';
 export { Panel } from './Panel';
 export { Table } from './Table';
+export { Card } from './Card';
+export type { CardProps } from './Card';
+export { StatCard } from './StatCard';
+export type { StatCardAccent, StatCardProps } from './StatCard';

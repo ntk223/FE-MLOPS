@@ -961,3 +961,84 @@ input.inputInvalid {
   width: 2px;
   background: var(--color-text);
 }
+
+/* Advisor-facing risk labels: no probability or technical confidence score. */
+.riskBadge { display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.riskBadge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.riskBadge_high { color: #9b423e; background: #fbefed; }
+.riskBadge_low { color: #246b58; background: #eaf3ee; }
+.riskBadge_review { color: #7d601e; background: #fbf3df; }
+.riskBadge_neutral { color: #66716e; background: #f0f2f1; }
+
+/* Card and StatCard, carried over from origin/main. */
+/* ---- Card ---- */
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-6);
+}
+/* ---- StatCard ---- */
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid transparent;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 14px 16px;
+  transition: box-shadow var(--transition-ui) var(--ease), transform var(--transition-ui) var(--ease);
+}
+.statCard:hover {
+  transform: translateY(-1px);
+}
+.statCardLabel {
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-faint);
+}
+.statCardValue {
+  font-size: 26px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+.statCardNote {
+  font-size: 11.5px;
+  color: var(--color-text-placeholder);
+}
+.statCardPrimary {
+  border-top-color: var(--stat-accent-total);
+}
+.statCardPrimary .statCardValue {
+  color: var(--color-primary-hover);
+}
+.statCardScored {
+  border-top-color: var(--stat-accent-scored);
+}
+.statCardScored .statCardValue {
+  color: var(--status-scored-text);
+}
+.statCardInsufficient {
+  border-top-color: var(--stat-accent-insufficient);
+}
+.statCardInsufficient .statCardValue {
+  color: var(--status-insufficient-text);
+}
+.statCardManual {
+  border-top-color: var(--stat-accent-manual);
+}
+.statCardManual .statCardValue {
+  color: var(--status-manual-text);
+}
+.statCardNoPrediction {
+  border-top-color: var(--stat-accent-no-prediction);
+}
+.statCardNoPrediction .statCardValue {
+  color: var(--status-no-prediction-text);
+}

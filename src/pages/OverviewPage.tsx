@@ -5,6 +5,8 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../contracts/api';
 import type { AuditLog, AuditLogListResult, EvaluationRunListResult, EvaluationRunSummary, QueueStats } from '../api/client';
+import { AdminStatisticsPanel } from '../components/admin/AdminStatisticsPanel';
+import { AdvisorOverviewPage } from './AdvisorOverviewPage';
 import { apiClient } from '../api';
 import { actionLabel, actionTone, entityLabel } from '../features/audit/audit-labels';
 import { Button, ErrorState, PageHeader, Panel } from '../components/ui';
@@ -156,7 +158,15 @@ function ActivityRow({ log }: { log: AuditLog }): ReactElement {
   );
 }
 
-export function OverviewPage(): ReactElement {
+export type OverviewVariant = 'admin' | 'advisor';
+
+/** Admin sees the system overview; advisors get the learning overview. */
+export function OverviewPage({ variant = 'admin' }: { variant?: OverviewVariant }): ReactElement {
+  return variant === 'advisor' ? <AdvisorOverviewPage /> : <SystemOverviewPage />;
+}
+
+function SystemOverviewPage(): ReactElement {
+  const [adminChartDays, setAdminChartDays] = useState(7);
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [moduleRows, setModuleRows] = useState<ModuleRiskRow[]>([]);
   const [latestRun, setLatestRun] = useState<EvaluationRunSummary | null>(null);
@@ -247,6 +257,7 @@ export function OverviewPage(): ReactElement {
               </li>
             ))}
           </ul>
+          <AdminStatisticsPanel reloadToken={reloadToken} days={adminChartDays} onDaysChange={setAdminChartDays} />
           <div className={styles.split}>
             <Panel title="Vượt ngưỡng theo học phần">
               {moduleRows.length === 0 ? (
