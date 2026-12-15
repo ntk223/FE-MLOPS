@@ -242,11 +242,11 @@ export function suggestByKeyword(note: string, today = new Date()): UpdateSugges
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
 }
 
-/** Non-decreasing ISO timestamps: a clock stepping backwards must not drop history events that were just written. */
+/** Strictly increasing ISO timestamps: a clock stepping backwards must neither drop nor re-order history events just written. */
 export function createMonotonicClock(now: () => number = () => Date.now()): () => string {
   let last = 0;
   return () => {
-    last = Math.max(last, now());
+    last = Math.max(last + 1, now());
     return new Date(last).toISOString();
   };
 }

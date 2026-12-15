@@ -42,23 +42,72 @@ export async function runSupportTrackingTests() {
   await mock.saveBriefDecision(brief.briefId, 'accepted', 'Đã xác minh thông tin.');
   const fullHistory = await mock.getProfileHistory(profile);
   for (const kind of ['brief_created', 'brief_edited', 'brief_decision']) assert.ok(fullHistory.items.some((e) => e.kind === kind));
-  // The system clock steps back after events were written: they must still be listed.
-  const realNow = Date.now;
+  // The system clock steps back after events were written: fake BOTH Date.now() and new Date().
+  const RealDate = Date;
+  const restoreClock = (() => {
+    const base = RealDate.now();
+    let offset = 0;
+    const fakeNow = () => base + offset;
+    class FakeDate extends RealDate {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [fakeNow()]) as [number]));
+      }
+      static now() {
+        return fakeNow();
+      }
+    }
+    return {
+      install: () => {
+        globalThis.Date = FakeDate as unknown as DateConstructor;
+      },
+      step: (ms: number) => {
+        offset = ms;
+      },
+      restore: () => {
+        globalThis.Date = RealDate;
+      },
+    };
+  })();
   try {
-    const base = realNow.call(Date);
-    Date.now = () => base - 60_000;
+    restoreClock.install();
+    restoreClock.step(-60_000);
+    assert.ok(new Date().getTime() < RealDate.now() - 30_000, 'the fake clock is installed');
     const afterStep = await mock.getProfileHistory(profile);
     for (const kind of ['brief_created', 'brief_edited', 'brief_decision']) assert.ok(afterStep.items.some((e) => e.kind === kind));
+
+    // Pagination under a backward step: a new event must not enter an old snapshot or repeat a row.
+    restoreClock.step(0);
+    const pageOne = await mock.getProfileHistory(profile, { limit: 2 });
+    assert.equal(pageOne.items.length, 2);
+    restoreClock.step(-120_000);
+    const written = await mock.saveSupport(profile, {
+      ...body,
+      expectedVersion: 2,
+      requestId: crypto.randomUUID(),
+      note: 'Ghi chú sau khi tải trang đầu',
+    });
+    assert.equal(written.version, 3);
+    const pageTwo = await mock.getProfileHistory(profile, { limit: 2, offset: 2, snapshotAt: pageOne.snapshotAt });
+    const seen = new Set(pageOne.items.map((e) => e.eventId));
+    for (const e of pageTwo.items) assert.ok(!seen.has(e.eventId), `page two repeats ${e.eventId}`);
+    assert.ok(!pageTwo.items.some((e) => e.note === 'Ghi chú sau khi tải trang đầu'), 'new event leaked into the old snapshot');
+    assert.equal(pageTwo.snapshotAt, pageOne.snapshotAt);
+    const fresh = await mock.getProfileHistory(profile, { limit: 1 });
+    assert.equal(fresh.items[0].note, 'Ghi chú sau khi tải trang đầu', 'a new snapshot lists the new event first');
   } finally {
-    Date.now = realNow;
+    restoreClock.restore();
   }
+  assert.equal(globalThis.Date, RealDate);
   let tick = 1_000;
   const clock = createMonotonicClock(() => tick);
   const first = clock();
   tick = 500;
-  assert.equal(clock(), first, 'a backward step never moves the clock back');
+  const second = clock();
+  assert.ok(second > first, 'a backward step never repeats or moves the clock back');
   tick = 2_000;
-  assert.ok(clock() > first);
+  assert.ok(clock() > second);
+  tick = 2_000;
+  assert.ok(clock() > second, 'equal readings still advance');
   const html = renderToStaticMarkup(
     createElement(ProfileHistoryFeed, { items: [{ ...history.items[0], note: '<script>alert(1)</script>' }] }),
   );
