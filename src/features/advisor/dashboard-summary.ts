@@ -24,9 +24,11 @@ export function dashboardRing(segments: DashboardSegment[]): string {
   const total = segments.reduce((sum, segment) => sum + segment.count, 0);
   if (total === 0) return '#edf1e8';
   let cursor = 0;
-  return `conic-gradient(${segments.map((segment) => {
-    const start = cursor;
-    cursor += segment.count / total * 100;
-    return `${segment.color} ${start}% ${cursor}%`;
-  }).join(', ')})`;
+  return `conic-gradient(${segments
+    .map((segment) => {
+      const start = cursor;
+      cursor += (segment.count / total) * 100;
+      return `${segment.color} ${start}% ${cursor}%`;
+    })
+    .join(', ')})`;
 }

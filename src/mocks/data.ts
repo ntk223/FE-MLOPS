@@ -1,9 +1,4 @@
-import type {
-  AdvisorBrief,
-  PredictionSignal,
-  PredictionStatus,
-  StudentPrediction,
-} from '../contracts/api';
+import type { AdvisorBrief, PredictionSignal, PredictionStatus, StudentPrediction } from '../contracts/api';
 import type {
   EvaluationCheck,
   EvaluationCheckStatus,
@@ -31,10 +26,6 @@ function createRng(seed: number): () => number {
 
 const rng = createRng(20261030);
 
-function pick<T>(items: readonly T[]): T {
-  return items[Math.floor(rng() * items.length)];
-}
-
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -59,9 +50,7 @@ function buildSignals(count: number): PredictionSignal[] {
     .map((item) => {
       const magnitude = round2(0.05 + rng() * 0.35);
       const contribution = item.positive ? magnitude : -magnitude;
-      const direction: PredictionSignal['direction'] = item.positive
-        ? 'increases_risk'
-        : 'decreases_risk';
+      const direction: PredictionSignal['direction'] = item.positive ? 'increases_risk' : 'decreases_risk';
       return { featureName: item.featureName, contribution, direction };
     });
   return chosen.sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
@@ -83,8 +72,7 @@ function buildStudentPredictions(): StudentPrediction[] {
 
   statusPlan.forEach((status, index) => {
     const codeModule = MODULE_CODES[index % MODULE_CODES.length];
-    const codePresentation =
-      PRESENTATION_CODES[Math.floor(index / MODULE_CODES.length) % PRESENTATION_CODES.length];
+    const codePresentation = PRESENTATION_CODES[Math.floor(index / MODULE_CODES.length) % PRESENTATION_CODES.length];
 
     let riskScore: number | null = null;
     let predictedLabel: 0 | 1 | null = null;
@@ -127,14 +115,10 @@ function buildStudentPredictions(): StudentPrediction[] {
       cutoffDay: 27,
       topSignals,
       features: {
-        n_clicks_before_cutoff:
-          status === 'insufficient_data' ? null : Math.round(rng() * 2500),
-        click_trend_w3_w4:
-          status === 'insufficient_data' ? null : Math.round((rng() - 0.5) * 600),
-        n_submitted_before_cutoff:
-          status === 'insufficient_data' ? null : Math.round(rng() * 9),
-        avg_score_submitted:
-          status === 'insufficient_data' ? null : round2(rng() * 100),
+        n_clicks_before_cutoff: status === 'insufficient_data' ? null : Math.round(rng() * 2500),
+        click_trend_w3_w4: status === 'insufficient_data' ? null : Math.round((rng() - 0.5) * 600),
+        n_submitted_before_cutoff: status === 'insufficient_data' ? null : Math.round(rng() * 9),
+        avg_score_submitted: status === 'insufficient_data' ? null : round2(rng() * 100),
         num_of_prev_attempts: Math.floor(rng() * 3),
         studied_credits: [60, 90, 120, 240][Math.floor(rng() * 4)],
       },
@@ -163,8 +147,7 @@ export const MOCK_BRIEFS: AdvisorBrief[] = [
     briefId: 5001,
     version: 1,
     status: 'generated',
-    summary:
-      'Sinh viên có dấu hiệu suy giảm hoạt động học tập trong 4 tuần gần nhất, điểm nguy cơ vượt ngưỡng 0.6.',
+    summary: 'Sinh viên có dấu hiệu suy giảm hoạt động học tập trong 4 tuần gần nhất, điểm nguy cơ vượt ngưỡng 0.6.',
     reasons: [
       {
         text: 'Số lượt truy cập tuần 4 giảm mạnh so với mặt bằng lớp.',
@@ -189,8 +172,7 @@ export const MOCK_BRIEFS: AdvisorBrief[] = [
     briefId: 5002,
     version: 1,
     status: 'accepted',
-    summary:
-      'Sinh viên có tỷ lệ nộp bài thấp và thời gian kể từ lần đăng nhập cuối dài bất thường.',
+    summary: 'Sinh viên có tỷ lệ nộp bài thấp và thời gian kể từ lần đăng nhập cuối dài bất thường.',
     reasons: [
       {
         text: 'Số kỳ nộp bài bị trượt tăng liên tiếp trong 3 tuần.',
@@ -215,8 +197,7 @@ export const MOCK_BRIEFS: AdvisorBrief[] = [
     briefId: 5003,
     version: 2,
     status: 'rejected',
-    summary:
-      'Đề xuất hỗ trợ ban đầu không phù hợp vì sinh viên đã có kế hoạch học bù được phê duyệt.',
+    summary: 'Đề xuất hỗ trợ ban đầu không phù hợp vì sinh viên đã có kế hoạch học bù được phê duyệt.',
     reasons: [
       {
         text: 'Điểm bài đánh giá giữa kỳ cải thiện so với kỳ trước.',
@@ -227,10 +208,7 @@ export const MOCK_BRIEFS: AdvisorBrief[] = [
         evidenceFeatures: ['forum_posts_count'],
       },
     ],
-    supportSuggestions: [
-      'Theo dõi thêm 2 tuần trước khi can thiệp sâu hơn.',
-      'Ghi nhận kế hoạch học bù hiện có của sinh viên.',
-    ],
+    supportSuggestions: ['Theo dõi thêm 2 tuần trước khi can thiệp sâu hơn.', 'Ghi nhận kế hoạch học bù hiện có của sinh viên.'],
     limitations: [
       'Mô hình chưa tính đến các yếu tố đời sống ngoài nền tảng học tập.',
       'Điểm số chỉ mang tính tham khảo, không thay thế đánh giá của cố vấn.',
@@ -244,12 +222,7 @@ export const MOCK_BRIEFS: AdvisorBrief[] = [
 /* Việt, khớp shape camelCase sau khi map defensive ở api/client.ts.    */
 /* ------------------------------------------------------------------ */
 
-function mockSummary(
-  pass: number,
-  warn: number,
-  fail: number,
-  skipped: number,
-): EvaluationSummaryCounts {
+function mockSummary(pass: number, warn: number, fail: number, skipped: number): EvaluationSummaryCounts {
   return { total: pass + warn + fail + skipped, pass, warn, fail, skipped };
 }
 
@@ -376,14 +349,7 @@ export const MOCK_EVALUATION_DETAILS: Record<string, EvaluationDetail> = {
             '0.86',
             'AUC trên tập validation — khả năng phân biệt sinh viên rủi ro/không rủi ro.',
           ),
-          mockCheck(
-            'ml_brier',
-            'Brier score',
-            'pass',
-            '≤ 0.15',
-            '0.09',
-            'Độ chính xác xác suất: càng nhỏ càng tốt.',
-          ),
+          mockCheck('ml_brier', 'Brier score', 'pass', '≤ 0.15', '0.09', 'Độ chính xác xác suất: càng nhỏ càng tốt.'),
           mockCheck(
             'ml_calibration',
             'Lệch hiệu chỉnh xác suất (ECE)',

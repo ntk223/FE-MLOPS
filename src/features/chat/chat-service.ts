@@ -4,6 +4,7 @@ import type {
   ChatSession,
   CreateChatSessionParams,
   FinalizeBriefParams,
+  UpdateSuggestion,
 } from '../../contracts/api';
 import type { ILearnGuardApiClient } from '../../api/client';
 
@@ -49,11 +50,13 @@ export class ChatService {
     return this.api.sendChatMessage(sessionId, content);
   }
 
+  /** Gợi ý điền phiếu cập nhật từ ghi chú của cố vấn; không lưu gì. */
+  suggestUpdate(sessionId: number, advisorNote: string): Promise<UpdateSuggestion> {
+    return this.api.suggestUpdate(sessionId, advisorNote);
+  }
+
   /** Chốt phiên chat thành bản tóm tắt Brief chính thức. */
-  finalizeBrief(
-    sessionId: number,
-    params?: FinalizeBriefParams,
-  ): Promise<AdvisorBrief> {
+  finalizeBrief(sessionId: number, params?: FinalizeBriefParams): Promise<AdvisorBrief> {
     return this.api.finalizeChatToBrief(sessionId, params);
   }
 }

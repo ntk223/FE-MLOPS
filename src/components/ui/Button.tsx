@@ -15,14 +15,7 @@ const variantClass: Record<ButtonVariant, string> = {
   ghost: styles.buttonGhost,
 };
 
-export function Button({
-  variant = 'primary',
-  loading = false,
-  disabled,
-  children,
-  className,
-  ...rest
-}: ButtonProps): ReactElement {
+export function Button({ variant = 'primary', loading = false, disabled, children, className, ...rest }: ButtonProps): ReactElement {
   return (
     <button
       type="button"
@@ -31,12 +24,7 @@ export function Button({
       aria-busy={loading}
       {...rest}
     >
-      {loading ? <SpinnerLight /> : null}
       {children}
     </button>
   );
-}
-
-function SpinnerLight(): ReactElement {
-  return <span className={`${styles.spinner} ${styles.spinnerSmall} ${styles.spinnerLight}`} aria-hidden="true" />;
 }

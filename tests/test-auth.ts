@@ -1,18 +1,9 @@
 import assert from 'node:assert';
-import {
-  LearnGuardApiClient,
-  formatUnauthorizedMessage,
-} from '../src/api/client';
+import { LearnGuardApiClient, formatUnauthorizedMessage } from '../src/api/client';
 import { createApiClient } from '../src/api';
 import { AuthService } from '../src/features/auth/auth-service';
 import { mapLoginError } from '../src/features/auth/login-error';
-import {
-  clearSession,
-  consumeAuthNotice,
-  readSession,
-  saveAuthNotice,
-  saveSession,
-} from '../src/utils/session';
+import { clearSession, consumeAuthNotice, readSession, saveAuthNotice, saveSession } from '../src/utils/session';
 
 class MemoryStorage implements Storage {
   private store = new Map<string, string>();
@@ -43,10 +34,7 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-async function withMockFetch(
-  handler: (url: string, init?: RequestInit) => Promise<Response>,
-  fn: () => Promise<void>,
-): Promise<void> {
+async function withMockFetch(handler: (url: string, init?: RequestInit) => Promise<Response>, fn: () => Promise<void>): Promise<void> {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input.toString();
@@ -77,25 +65,31 @@ export async function runAuthTests(): Promise<void> {
 
   // Regression: real mode must surface chat errors and must be the default.
   for (const status of [429, 500]) {
-    await withMockFetch(async () => jsonResponse(status, { detail: { code: `HTTP_${status}`, message: 'failure' } }), async () => {
-      const client = createApiClient({ backendUrl: 'http://api.test' });
-      await assert.rejects(client.getQuickPrompts(), (error: { code: string }) => error.code === `HTTP_${status}`);
-    });
+    await withMockFetch(
+      async () => jsonResponse(status, { detail: { code: `HTTP_${status}`, message: 'failure' } }),
+      async () => {
+        const client = createApiClient({ backendUrl: 'http://api.test' });
+        await assert.rejects(client.getQuickPrompts(), (error: { code: string }) => error.code === `HTTP_${status}`);
+      },
+    );
   }
   saveSession({ accessToken: 'expired', role: 'admin', displayName: 'Old', expiresAt: Date.now() - 1 });
   assert.strictEqual(readSession(), null, 'Expired sessions must be rejected');
   sessionStore.clear();
 
   assert.match(mapLoginError({ code: 'FORBIDDEN' }), /không có quyền/i);
-  await withMockFetch(async (url) => {
-    assert.ok(url.endsWith('/auth/me'));
-    return jsonResponse(200, { user_id: 1, email: 'a@example.com', role: 'advisor', display_name: 'Server' });
-  }, async () => {
-    saveSession({ accessToken: 'valid', role: 'admin', displayName: 'Stored', expiresAt: Date.now() + 60000 });
-    await new AuthService(createApiClient({ useMock: false, backendUrl: 'http://api.test' })).restoreSession();
-    assert.strictEqual(readSession()?.role, 'advisor');
-    assert.strictEqual(readSession()?.displayName, 'Server');
-  });
+  await withMockFetch(
+    async (url) => {
+      assert.ok(url.endsWith('/auth/me'));
+      return jsonResponse(200, { user_id: 1, email: 'a@example.com', role: 'advisor', display_name: 'Server' });
+    },
+    async () => {
+      saveSession({ accessToken: 'valid', role: 'admin', displayName: 'Stored', expiresAt: Date.now() + 60000 });
+      await new AuthService(createApiClient({ useMock: false, backendUrl: 'http://api.test' })).restoreSession();
+      assert.strictEqual(readSession()?.role, 'advisor');
+      assert.strictEqual(readSession()?.displayName, 'Server');
+    },
+  );
   sessionStore.clear();
 
   // 1. Real login 200 OK maps to AdvisorSession and sends no Bearer header
@@ -164,7 +158,7 @@ export async function runAuthTests(): Promise<void> {
             email: 'advisor@school.edu',
             password: 'wrong-password-123',
           }),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'INVALID_CREDENTIALS');
           assert.strictEqual(err.message, 'Invalid email or password');
           return true;
@@ -193,7 +187,7 @@ export async function runAuthTests(): Promise<void> {
             email: 'advisor@school.edu',
             password: 'wrong-password-123',
           }),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'TOO_MANY_ATTEMPTS');
           return true;
         },
@@ -260,7 +254,7 @@ export async function runAuthTests(): Promise<void> {
       const client = new LearnGuardApiClient('http://api.test', 5000);
       await assert.rejects(
         () => client.listPredictions({}),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'TOKEN_EXPIRED');
           return true;
         },
@@ -268,11 +262,7 @@ export async function runAuthTests(): Promise<void> {
       assert.strictEqual(readSession(), null, 'Session must be cleared on 401');
       const notice = consumeAuthNotice();
       assert.strictEqual(notice, formatUnauthorizedMessage('TOKEN_EXPIRED'));
-      assert.strictEqual(
-        consumeAuthNotice(),
-        null,
-        'Auth notice must be consumed once',
-      );
+      assert.strictEqual(consumeAuthNotice(), null, 'Auth notice must be consumed once');
     },
   );
   console.log('  ✓ 401 clears session and records one-shot notice for /login');
@@ -297,17 +287,13 @@ export async function runAuthTests(): Promise<void> {
       const client = new LearnGuardApiClient('http://api.test', 5000);
       await assert.rejects(
         () => client.listAuditLogs(),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'FORBIDDEN');
           assert.strictEqual(err.message, 'Admin role required');
           return true;
         },
       );
-      assert.notStrictEqual(
-        readSession(),
-        null,
-        'Session must remain intact on 403',
-      );
+      assert.notStrictEqual(readSession(), null, 'Session must remain intact on 403');
       clearSession();
     },
   );
@@ -327,7 +313,7 @@ export async function runAuthTests(): Promise<void> {
           email: 'advisor@learnguard.vn',
           password: 'advisor123',
         }),
-      (err: any) => {
+      (err: { code?: string; message?: string }) => {
         assert.strictEqual(err.code, 'NETWORK_ERROR');
         return true;
       },
@@ -354,7 +340,7 @@ export async function runAuthTests(): Promise<void> {
             email: 'advisor@learnguard.vn',
             password: 'advisor123',
           }),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'INVALID_CREDENTIALS');
           return true;
         },
@@ -378,7 +364,7 @@ export async function runAuthTests(): Promise<void> {
             email: 'admin@learnguard.vn',
             password: 'admin123',
           }),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'TOO_MANY_ATTEMPTS');
           return true;
         },
@@ -417,7 +403,7 @@ export async function runAuthTests(): Promise<void> {
             email: 'admin@learnguard.vn',
             password: 'admin123',
           }),
-        (err: any) => {
+        (err: { code?: string; message?: string }) => {
           assert.strictEqual(err.code, 'NETWORK_ERROR');
           return true;
         },

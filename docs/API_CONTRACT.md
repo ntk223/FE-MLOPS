@@ -31,14 +31,14 @@ UI role gating is for navigation only. The backend must enforce authentication a
 
 Query params:
 
-| Param | Kiểu | Ghi chú |
-|---|---|---|
-| `status` | `scored` \| `insufficient_data` \| `manual_review` \| `no_prediction` | tuỳ chọn |
-| `code_module` | str ≤ 8 | tuỳ chọn |
-| `code_presentation` | str ≤ 8 | tuỳ chọn |
-| `order_by` | `risk_score` (mặc định) \| `uncertainty` \| `scored_at` | `order` được chấp nhận như alias |
-| `limit` | 1–500, mặc định 50 | |
-| `offset` | ≥ 0 | |
+| Param               | Kiểu                                                                  | Ghi chú                          |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------- |
+| `status`            | `scored` \| `insufficient_data` \| `manual_review` \| `no_prediction` | tuỳ chọn                         |
+| `code_module`       | str ≤ 8                                                               | tuỳ chọn                         |
+| `code_presentation` | str ≤ 8                                                               | tuỳ chọn                         |
+| `order_by`          | `risk_score` (mặc định) \| `uncertainty` \| `scored_at`               | `order` được chấp nhận như alias |
+| `limit`             | 1–500, mặc định 50                                                    |                                  |
+| `offset`            | ≥ 0                                                                   |                                  |
 
 Response — **có `total` thật** (không cần heuristic "15+"):
 
@@ -63,24 +63,24 @@ Toàn bộ dự đoán của 1 sinh viên (có thể nhiều học phần), sort
 
 ### 1.5 Shape `PredictionOut` (mapping snake_case ↔ camelCase)
 
-| Backend | Frontend | Kiểu / Ghi chú |
-|---|---|---|
-| `code_module` | `codeModule` | string |
-| `code_presentation` | `codePresentation` | string |
-| `student_key` | `studentKey` | string 16 hex — **pseudonymous, không phải tên/mã SV thật** |
-| `split` | `split` | `train` \| `validation` \| `holdout` |
-| `risk_score` | `riskScore` | number \| null |
-| `predicted_label` | `predictedLabel` | 0 \| 1 \| null |
-| `threshold` | `threshold` | number \| null |
-| `uncertainty` | `uncertainty` | number \| null |
-| `status` | `status` | 4 giá trị như trên |
-| `review_reason` | `reviewReason` | `insufficient_data` \| `high_uncertainty` \| `no_prediction` \| null |
-| `model_version` | `modelVersion` | string |
-| `snapshot_version` | `snapshotVersion` | string |
-| `cutoff_day` | `cutoffDay` | number |
-| `top_signals` | `topSignals` | **backend trả array đã parse** → `Signal[]` (client nhận thêm JSON string cho phòng thủ) |
-| `run_id` | `runId` | string |
-| `scored_at` | `scoredAt` | ISO-8601 string \| null |
+| Backend             | Frontend           | Kiểu / Ghi chú                                                                           |
+| ------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
+| `code_module`       | `codeModule`       | string                                                                                   |
+| `code_presentation` | `codePresentation` | string                                                                                   |
+| `student_key`       | `studentKey`       | string 16 hex — **pseudonymous, không phải tên/mã SV thật**                              |
+| `split`             | `split`            | `train` \| `validation` \| `holdout`                                                     |
+| `risk_score`        | `riskScore`        | number \| null                                                                           |
+| `predicted_label`   | `predictedLabel`   | 0 \| 1 \| null                                                                           |
+| `threshold`         | `threshold`        | number \| null                                                                           |
+| `uncertainty`       | `uncertainty`      | number \| null                                                                           |
+| `status`            | `status`           | 4 giá trị như trên                                                                       |
+| `review_reason`     | `reviewReason`     | `insufficient_data` \| `high_uncertainty` \| `no_prediction` \| null                     |
+| `model_version`     | `modelVersion`     | string                                                                                   |
+| `snapshot_version`  | `snapshotVersion`  | string                                                                                   |
+| `cutoff_day`        | `cutoffDay`        | number                                                                                   |
+| `top_signals`       | `topSignals`       | **backend trả array đã parse** → `Signal[]` (client nhận thêm JSON string cho phòng thủ) |
+| `run_id`            | `runId`            | string                                                                                   |
+| `scored_at`         | `scoredAt`         | ISO-8601 string \| null                                                                  |
 
 `Signal = { featureName: string; contribution: number; direction: 'increases_risk' | 'decreases_risk' }` — parse phòng thủ: JSON hỏng/unknown → `[]`, không crash.
 
@@ -89,7 +89,11 @@ Toàn bộ dự đoán của 1 sinh viên (có thể nhiều học phần), sort
 Backend trả lỗi mặc định FastAPI: `{ "detail": <string> }` với HTTP status chuẩn (400 tham số sai, 404 không tìm thấy, 422 validation, 503 chưa cấu hình DB). Frontend chuẩn hóa về:
 
 ```ts
-interface ApiError { code: string; message: string; requestId?: string }
+interface ApiError {
+  code: string;
+  message: string;
+  requestId?: string;
+}
 // code: HTTP_<status> | NETWORK_ERROR | UNKNOWN_ERROR
 ```
 
@@ -143,19 +147,19 @@ Response 200:
 
 Mapping snake_case ↔ camelCase (brief):
 
-| Backend | Frontend | Ghi chú |
-|---|---|---|
-| `brief_id` | `briefId` | number |
-| `code_module` / `code_presentation` / `student_key` | `codeModule` / `codePresentation` / `studentKey` | PK composite của dự đoán liên quan |
-| `version` | `version` | tăng mỗi lần regenerate |
-| `status` | `status` | 3 giá trị §1.7 (+ `accepted`/`rejected` chỉ ở mock demo) |
-| `reasons[].evidence_features` | `reasons[].evidenceFeatures` | string[] |
-| `support_suggestions` / `limitations` | `supportSuggestions` / `limitations` | string[] |
-| `model_name` | `modelName` | tuỳ chọn |
-| `latency_ms` | `latencyMs` | tuỳ chọn |
-| `created_at` | `createdAt` | ISO-8601 |
-| `edited_at` (§1.10) | `editedAt` | ISO-8601 \| null — thời điểm sửa nội dung lần cuối |
-| `decided_at` (decision) | `decidedAt` (`BriefDecision`) | ISO-8601 |
+| Backend                                             | Frontend                                         | Ghi chú                                                  |
+| --------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
+| `brief_id`                                          | `briefId`                                        | number                                                   |
+| `code_module` / `code_presentation` / `student_key` | `codeModule` / `codePresentation` / `studentKey` | PK composite của dự đoán liên quan                       |
+| `version`                                           | `version`                                        | tăng mỗi lần regenerate                                  |
+| `status`                                            | `status`                                         | 3 giá trị §1.7 (+ `accepted`/`rejected` chỉ ở mock demo) |
+| `reasons[].evidence_features`                       | `reasons[].evidenceFeatures`                     | string[]                                                 |
+| `support_suggestions` / `limitations`               | `supportSuggestions` / `limitations`             | string[]                                                 |
+| `model_name`                                        | `modelName`                                      | tuỳ chọn                                                 |
+| `latency_ms`                                        | `latencyMs`                                      | tuỳ chọn                                                 |
+| `created_at`                                        | `createdAt`                                      | ISO-8601                                                 |
+| `edited_at` (§1.10)                                 | `editedAt`                                       | ISO-8601 \| null — thời điểm sửa nội dung lần cuối       |
+| `decided_at` (decision)                             | `decidedAt` (`BriefDecision`)                    | ISO-8601                                                 |
 
 Frontend parse phòng thủ giống §1.5: reasons/suggestions/limitations hỏng shape → rỗng, không crash. `fallback_review`/`unavailable` hiển thị nhãn riêng "Brief dự phòng — LLM không khả dụng", không giả vờ là brief do LLM sinh.
 
@@ -174,8 +178,8 @@ JSON body — **tất cả trường optional nhưng phải có ít nhất 1 tr�
 
 Response 200 — cùng shape `BriefOut` như §1.7, kèm thêm trường `edited_at`:
 
-| Backend | Frontend | Ghi chú |
-|---|---|---|
+| Backend     | Frontend   | Ghi chú                                                |
+| ----------- | ---------- | ------------------------------------------------------ |
 | `edited_at` | `editedAt` | ISO-8601 \| null — `null` nếu brief chưa từng được sửa |
 
 Ý nghĩa:
@@ -254,16 +258,16 @@ Shape `Scorecard` (mỗi subject 1 scorecard):
 
 Mapping snake_case ↔ camelCase (evaluations):
 
-| Backend | Frontend | Ghi chú |
-|---|---|---|
-| `runs[].run_id` | `runId` | string |
-| `runs[].created_at` | `createdAt` | ISO-8601, hiển thị vi-VN |
-| `runs[].subjects` | `subjects` | string[] |
-| `runs[].combined_summary` | `combinedSummary` | `{ total, pass, warn, fail, skipped }` |
-| `runs[].overall_status` | `overallStatus` | 4 giá trị như trên |
-| `runs[].reports_available` | `reportsAvailable` | string[] tên file report |
-| `reports` | `reports: EvaluationScorecard[]` | object → mảng, sort data → ml → llm |
-| `checks[].id` / `name` / `status` / `threshold` / `observed` / `details` | cùng tên | `threshold`/`observed`/`inputs` được format thành chuỗi |
+| Backend                                                                  | Frontend                         | Ghi chú                                                 |
+| ------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------- |
+| `runs[].run_id`                                                          | `runId`                          | string                                                  |
+| `runs[].created_at`                                                      | `createdAt`                      | ISO-8601, hiển thị vi-VN                                |
+| `runs[].subjects`                                                        | `subjects`                       | string[]                                                |
+| `runs[].combined_summary`                                                | `combinedSummary`                | `{ total, pass, warn, fail, skipped }`                  |
+| `runs[].overall_status`                                                  | `overallStatus`                  | 4 giá trị như trên                                      |
+| `runs[].reports_available`                                               | `reportsAvailable`               | string[] tên file report                                |
+| `reports`                                                                | `reports: EvaluationScorecard[]` | object → mảng, sort data → ml → llm                     |
+| `checks[].id` / `name` / `status` / `threshold` / `observed` / `details` | cùng tên                         | `threshold`/`observed`/`inputs` được format thành chuỗi |
 
 ---
 
@@ -290,7 +294,17 @@ Trang frontend "Nhật ký hệ thống" (`/audit`, **chỉ Quản trị**) đ�
   ],
   "total": 14,
   "limit": 50,
-  "actions": ["brief_edit", "brief_generate", "decision_accept", "decision_reject", "evaluation_read", "evaluation_run", "login_failed", "login_success", "prediction_list"],
+  "actions": [
+    "brief_edit",
+    "brief_generate",
+    "decision_accept",
+    "decision_reject",
+    "evaluation_read",
+    "evaluation_run",
+    "login_failed",
+    "login_success",
+    "prediction_list"
+  ],
   "entities": ["auth", "briefs", "evaluations", "predictions"]
 }
 ```
@@ -305,15 +319,15 @@ Trang frontend "Nhật ký hệ thống" (`/audit`, **chỉ Quản trị**) đ�
 
 Mapping snake_case ↔ camelCase (audit-logs):
 
-| Backend | Frontend | Ghi chú |
-|---|---|---|
-| `logs[].log_id` | `logId` | string, key cho React |
-| `logs[].at` | `at` | ISO-8601, hiển thị vi-VN full |
-| `logs[].user_id` / `actor_email` / `actor_name` | `userId` / `actorEmail` / `actorName` | null → "Hệ thống" |
-| `logs[].action` | `action` | nhãn VN qua `ACTION_LABEL` |
-| `logs[].entity` / `entity_id` | `entity` / `entityId` | hiển thị `entity #entity_id` |
-| `logs[].payload` | `payload` | object \| null (JSON string hợp lệ được parse) |
-| `total` / `limit` / `actions` / `entities` | cùng tên | bộ đếm + option cho bộ lọc |
+| Backend                                         | Frontend                              | Ghi chú                                        |
+| ----------------------------------------------- | ------------------------------------- | ---------------------------------------------- |
+| `logs[].log_id`                                 | `logId`                               | string, key cho React                          |
+| `logs[].at`                                     | `at`                                  | ISO-8601, hiển thị vi-VN full                  |
+| `logs[].user_id` / `actor_email` / `actor_name` | `userId` / `actorEmail` / `actorName` | null → "Hệ thống"                              |
+| `logs[].action`                                 | `action`                              | nhãn VN qua `ACTION_LABEL`                     |
+| `logs[].entity` / `entity_id`                   | `entity` / `entityId`                 | hiển thị `entity #entity_id`                   |
+| `logs[].payload`                                | `payload`                             | object \| null (JSON string hợp lệ được parse) |
+| `total` / `limit` / `actions` / `entities`      | cùng tên                              | bộ đếm + option cho bộ lọc                     |
 
 ---
 
@@ -362,21 +376,21 @@ Tất cả endpoint cần đăng nhập với vai cố vấn hoặc quản trị
 `{code_module}/{code_presentation}/{student_key}` của hồ sơ. Không gửi đặc
 trưng, điểm dự đoán, đường dẫn mô hình hoặc ngưỡng do người dùng nhập.
 
-| Endpoint | Hành vi |
-|---|---|
-| `POST /predictions/{m}/{p}/{s}/rescore` | Chạy ML trên dữ liệu ngày 27 đã cấu hình; lưu bản xem trước, chưa sửa dự đoán hiện tại. Không cần body. |
-| `POST /predictions/{m}/{p}/{s}/rescore/{request_id}/confirm` | Chỉ người tạo xác nhận; kiểm bản cũ và artifact, ghi trong giao dịch. Không cần body. |
-| `GET /predictions/{m}/{p}/{s}/rescores` | Trả mảng tối đa 20 lượt đã xác nhận, mới nhất trước. |
+| Endpoint                                                     | Hành vi                                                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `POST /predictions/{m}/{p}/{s}/rescore`                      | Chạy ML trên dữ liệu ngày 27 đã cấu hình; lưu bản xem trước, chưa sửa dự đoán hiện tại. Không cần body. |
+| `POST /predictions/{m}/{p}/{s}/rescore/{request_id}/confirm` | Chỉ người tạo xác nhận; kiểm bản cũ và artifact, ghi trong giao dịch. Không cần body.                   |
+| `GET /predictions/{m}/{p}/{s}/rescores`                      | Trả mảng tối đa 20 lượt đã xác nhận, mới nhất trước.                                                    |
 
 Response xem trước/xác nhận:
 
-| Backend | Frontend | Nội dung |
-|---|---|---|
-| `request_id` | `requestId` | UUID, giữ nguyên khi xác nhận hoặc thử lại |
-| `state` | `state` | `preview` hoặc `confirmed` |
-| `actor_id` | `actorId` | Người tạo và xác nhận |
-| `created_at`, `confirmed_at` | `createdAt`, `confirmedAt` | Thời gian ISO; thời gian xác nhận có thể null |
-| `before`, `after` | `before`, `after` | Bản ghi trước/sau, client ánh xạ thành `StudentPrediction` |
+| Backend                      | Frontend                   | Nội dung                                                   |
+| ---------------------------- | -------------------------- | ---------------------------------------------------------- |
+| `request_id`                 | `requestId`                | UUID, giữ nguyên khi xác nhận hoặc thử lại                 |
+| `state`                      | `state`                    | `preview` hoặc `confirmed`                                 |
+| `actor_id`                   | `actorId`                  | Người tạo và xác nhận                                      |
+| `created_at`, `confirmed_at` | `createdAt`, `confirmedAt` | Thời gian ISO; thời gian xác nhận có thể null              |
+| `before`, `after`            | `before`, `after`          | Bản ghi trước/sau, client ánh xạ thành `StudentPrediction` |
 
 `before`/`after` lưu dạng record nội bộ: `top_signals_json` và `features_json`
 là chuỗi JSON, khác với `top_signals`/`features` đã parse ở `PredictionOut`.
@@ -422,15 +436,15 @@ GET /predictions/AAA/2014J/class-statistics?cutoff_day=27
 
 Response gồm `code_module`, `code_presentation`, `cutoff_day`, `student_count`, `source` (`oulad_active_registrations`), `includes_current_student` (`true`), `metrics` và `daily`.
 
-| Khóa trong `metrics` | Ý nghĩa |
-| --- | --- |
-| `total_clicks` | Tổng lượt tương tác đến ngày quan sát, gồm ngày trước khi bắt đầu học phần, giống chỉ số trong hồ sơ |
-| `active_days` | Số ngày có tương tác từ ngày 0 đến ngày quan sát |
-| `average_score` | Trung bình của điểm trung bình từng sinh viên có điểm; mỗi sinh viên có trọng số như nhau |
-| `submitted_assignments` | Số bài đã nộp, cả hạn nộp và ngày nộp không sau ngày quan sát |
-| `clicks_weeks_1_2` | Tổng tương tác ngày 0–13, giới hạn bởi ngày quan sát |
-| `clicks_weeks_3_4` | Tổng tương tác ngày 14 đến ngày quan sát |
-| `days_since_last_activity` | Khoảng cách tới lần hoạt động cuối trong cửa sổ biểu đồ từ -14 đến ngày quan sát |
+| Khóa trong `metrics`       | Ý nghĩa                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `total_clicks`             | Tổng lượt tương tác đến ngày quan sát, gồm ngày trước khi bắt đầu học phần, giống chỉ số trong hồ sơ |
+| `active_days`              | Số ngày có tương tác từ ngày 0 đến ngày quan sát                                                     |
+| `average_score`            | Trung bình của điểm trung bình từng sinh viên có điểm; mỗi sinh viên có trọng số như nhau            |
+| `submitted_assignments`    | Số bài đã nộp, cả hạn nộp và ngày nộp không sau ngày quan sát                                        |
+| `clicks_weeks_1_2`         | Tổng tương tác ngày 0–13, giới hạn bởi ngày quan sát                                                 |
+| `clicks_weeks_3_4`         | Tổng tương tác ngày 14 đến ngày quan sát                                                             |
+| `days_since_last_activity` | Khoảng cách tới lần hoạt động cuối trong cửa sổ biểu đồ từ -14 đến ngày quan sát                     |
 
 Mỗi chỉ số có dạng `{ "mean": 69.653125, "sample_size": 320, "missing_count": 28 }`. `mean` là `null` nếu không có mẫu; thiếu điểm và chưa ghi nhận hoạt động không bị thay bằng 0. Các chỉ số đếm vẫn tính cả sinh viên không tương tác/không nộp bài. `daily` chứa `{ "day": -14, "mean_clicks": 1.5 }` cho từng ngày đến ngày quan sát, tính trên toàn bộ lớp, kể cả sinh viên không tương tác trong ngày.
 
@@ -526,16 +540,16 @@ Cần migration `6d7e8f901234` để thêm `support_cases` và `support_entries`
 
 ## 2. Trạng thái tích hợp và chế độ minh họa
 
-| Tính năng | Backend | Quy ước frontend đến khi backend sẵn sàng |
-|---|---|---|
-| **Auth** (POST /auth/login, JWT, RBAC) | ✅ Implemented | See Authentication above. |
-| **Briefs** (generate/read/decide, M8) | ✅ Đã có (§1.7–§1.9) | Real mode: `generateBrief`/`saveBriefDecision` gọi thẳng `/briefs/*`; `fallback_review`/`unavailable` hiển thị nhãn "Brief dự phòng — LLM không khả dụng". Mock mode (demo) giữ mock briefs. |
-| **Brief edit** (PUT /briefs/{brief_id}, §1.10) | ✅ Đã có (§1.10) | Real mode: `editBrief` gọi thẳng `PUT /briefs/{id}` (edit không đổi version/status; `edited_at` reset về null khi regenerate). Mock mode giữ hành vi demo tương ứng. |
-| **Evaluations** (scorecard 3 gates, §1.11) | ✅ Đã có (§1.11) | Real mode: `listEvaluations`/`getEvaluation` gọi thẳng `/evaluations*`. Mock mode: 2 runs demo cứng (1 pass trọn, 1 có warn + fail) với nội dung tiếng Việt. |
-| **Audit logs** (GET /audit-logs, §1.12) | ✅ Đã có (§1.12) | Real mode: `listAuditLogs` gọi thẳng `/audit-logs*` — 503 `database_not_configured` → error state + Thử lại. Mock mode: ~14 bản ghi demo (2 actor + 1 bản ghi hệ thống) hỗ trợ filter action/entity, độ trễ 300–700ms. Trang `/audit` chỉ hiển thị cho vai **Quản trị**. |
-| **Student activity** (GET /predictions/…/activity, §1.13) | ✅ Đã có (§1.13) | Real mode: `getStudentActivity` gọi thẳng `/predictions/{m}/{p}/{s}/activity` — 404 `student_not_found` → ẩn card, 503 `oulad_data_not_configured` → dòng nhỏ "Không tải được dữ liệu hành vi". Mock mode: data hành vi sinh deterministic theo status dự đoán (insufficient_data ≈ 0 · scored rủi ro cao → tuần 3–4 rơi mạnh · còn lại đều). |
-| **ML refresh** (xem trước/xác nhận/lịch sử, §1.14) | ✅ Đã có; cần migration và cấu hình artifact | Real mode gọi ba API; mock ghi rõ minh họa, không gọi ML thật. |
-| **Admin import/batches** | ❌ | Không có UI. |
+| Tính năng                                                 | Backend                                      | Quy ước frontend đến khi backend sẵn sàng                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Auth** (POST /auth/login, JWT, RBAC)                    | ✅ Implemented                               | See Authentication above.                                                                                                                                                                                                                                                                                                                     |
+| **Briefs** (generate/read/decide, M8)                     | ✅ Đã có (§1.7–§1.9)                         | Real mode: `generateBrief`/`saveBriefDecision` gọi thẳng `/briefs/*`; `fallback_review`/`unavailable` hiển thị nhãn "Brief dự phòng — LLM không khả dụng". Mock mode (demo) giữ mock briefs.                                                                                                                                                  |
+| **Brief edit** (PUT /briefs/{brief_id}, §1.10)            | ✅ Đã có (§1.10)                             | Real mode: `editBrief` gọi thẳng `PUT /briefs/{id}` (edit không đổi version/status; `edited_at` reset về null khi regenerate). Mock mode giữ hành vi demo tương ứng.                                                                                                                                                                          |
+| **Evaluations** (scorecard 3 gates, §1.11)                | ✅ Đã có (§1.11)                             | Real mode: `listEvaluations`/`getEvaluation` gọi thẳng `/evaluations*`. Mock mode: 2 runs demo cứng (1 pass trọn, 1 có warn + fail) với nội dung tiếng Việt.                                                                                                                                                                                  |
+| **Audit logs** (GET /audit-logs, §1.12)                   | ✅ Đã có (§1.12)                             | Real mode: `listAuditLogs` gọi thẳng `/audit-logs*` — 503 `database_not_configured` → error state + Thử lại. Mock mode: ~14 bản ghi demo (2 actor + 1 bản ghi hệ thống) hỗ trợ filter action/entity, độ trễ 300–700ms. Trang `/audit` chỉ hiển thị cho vai **Quản trị**.                                                                      |
+| **Student activity** (GET /predictions/…/activity, §1.13) | ✅ Đã có (§1.13)                             | Real mode: `getStudentActivity` gọi thẳng `/predictions/{m}/{p}/{s}/activity` — 404 `student_not_found` → ẩn card, 503 `oulad_data_not_configured` → dòng nhỏ "Không tải được dữ liệu hành vi". Mock mode: data hành vi sinh deterministic theo status dự đoán (insufficient_data ≈ 0 · scored rủi ro cao → tuần 3–4 rơi mạnh · còn lại đều). |
+| **ML refresh** (xem trước/xác nhận/lịch sử, §1.14)        | ✅ Đã có; cần migration và cấu hình artifact | Real mode gọi ba API; mock ghi rõ minh họa, không gọi ML thật.                                                                                                                                                                                                                                                                                |
+| **Admin import/batches**                                  | ❌                                           | Không có UI.                                                                                                                                                                                                                                                                                                                                  |
 
 Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` theo đúng trình tự: backend merge → OpenAPI review → frontend sync. Frontend không tự chế endpoint.
 
@@ -543,19 +557,19 @@ Khi backend bổ sung endpoint, cập nhật mục này + `contracts/api.ts` the
 
 ## 3. Mapping tính năng frontend TODO.md ↔ trạng thái
 
-| Tính năng (TODO.md) | Trạng thái sau bản này |
-|---|---|
-| API client: base URL, typed error, timeout | ✅ real client (timeout 15s, AbortController) |
-| Login/session expiry/logout | ✅ JWT session with server role refresh |
-| Priority queue, filters, pagination | ✅ real API (sort mặc định `risk_score` DESC do backend) |
-| Student profile: disclaimer, signal attribution, uncertainty | ✅ real API |
-| Cập nhật dự đoán và lịch sử | ✅ real API §1.14; kiểm tóm tắt cũ, mock minh họa riêng |
-| Brief generate/read/edit/accept/reject | ✅ real API M8 (generate + decide + GET read + edit `PUT /briefs/{id}` §1.10) |
-| Evaluations dashboard (scorecard data/ml/llm) | ✅ trang `/evaluations` — real API §1.11 + mock demo 2 runs |
-| Nhật ký hệ thống (`/audit`, admin-only) | ✅ trang `/audit` — GET /audit-logs §1.12; mock demo riêng |
-| States: insufficient-data, manual-review, API error | ✅ đủ 4 status + error states |
-| Route advisor-only | ✅ client-side guard theo vai (§1.12 + App.tsx): Cố vấn → hàng đợi; Quản trị → đánh giá + nhật ký; vào nhầm route → trang "Không có quyền truy cập" |
-| Component tests, a11y, container | Có kiểm thử render/control và kiểm tra bàn phím thủ công; kiểm toán khả năng tiếp cận đầy đủ và container là bước tiếp theo. |
+| Tính năng (TODO.md)                                          | Trạng thái sau bản này                                                                                                                              |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API client: base URL, typed error, timeout                   | ✅ real client (timeout 15s, AbortController)                                                                                                       |
+| Login/session expiry/logout                                  | ✅ JWT session with server role refresh                                                                                                             |
+| Priority queue, filters, pagination                          | ✅ real API (sort mặc định `risk_score` DESC do backend)                                                                                            |
+| Student profile: disclaimer, signal attribution, uncertainty | ✅ real API                                                                                                                                         |
+| Cập nhật dự đoán và lịch sử                                  | ✅ real API §1.14; kiểm tóm tắt cũ, mock minh họa riêng                                                                                             |
+| Brief generate/read/edit/accept/reject                       | ✅ real API M8 (generate + decide + GET read + edit `PUT /briefs/{id}` §1.10)                                                                       |
+| Evaluations dashboard (scorecard data/ml/llm)                | ✅ trang `/evaluations` — real API §1.11 + mock demo 2 runs                                                                                         |
+| Nhật ký hệ thống (`/audit`, admin-only)                      | ✅ trang `/audit` — GET /audit-logs §1.12; mock demo riêng                                                                                          |
+| States: insufficient-data, manual-review, API error          | ✅ đủ 4 status + error states                                                                                                                       |
+| Route advisor-only                                           | ✅ client-side guard theo vai (§1.12 + App.tsx): Cố vấn → hàng đợi; Quản trị → đánh giá + nhật ký; vào nhầm route → trang "Không có quyền truy cập" |
+| Component tests, a11y, container                             | Có kiểm thử render/control và kiểm tra bàn phím thủ công; kiểm toán khả năng tiếp cận đầy đủ và container là bước tiếp theo.                        |
 
 ### Chặn suy luận khi ML chưa chắc chắn
 

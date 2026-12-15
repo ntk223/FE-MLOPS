@@ -1,0 +1,29 @@
+.dock {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  width: var(--dock-width);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.dock[hidden] {
+  display: none;
+}
+
+/* The page makes room for the open panel instead of being covered by it. */
+@media (min-width: 901px) {
+  :global(body):has(.dock:not([hidden])) {
+    padding-right: var(--dock-width);
+  }
+}
+
+/* Phone: the panel takes the whole screen. */
+@media (max-width: 900px) {
+  .dock {
+    width: 100%;
+  }
+}

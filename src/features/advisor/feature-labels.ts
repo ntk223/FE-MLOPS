@@ -38,5 +38,8 @@ export function featureLabel(name: string): string {
 }
 
 export function signalLabel(name: string): string {
-  return SIGNAL_LABELS[name] ?? name;
+  if (SIGNAL_LABELS[name]) return SIGNAL_LABELS[name];
+  // One-hot columns arrive as "<feature>_<value>", for example "region_Wales".
+  const feature = Object.keys(SIGNAL_LABELS).find((key) => name.startsWith(`${key}_`));
+  return feature ? `${SIGNAL_LABELS[feature]}: ${name.slice(feature.length + 1)}` : name;
 }

@@ -16,14 +16,21 @@ import { MockApiClient } from '../src/mocks/mock-client';
 
 function brief(patch: Partial<AdvisorBrief>): AdvisorBrief {
   return {
-    briefId: 1, codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k',
-    version: 1, status: 'generated', summary: 's', reasons: [],
-    supportSuggestions: [], limitations: [], ...patch,
+    briefId: 1,
+    codeModule: 'AAA',
+    codePresentation: '2014J',
+    studentKey: 'k',
+    version: 1,
+    status: 'generated',
+    summary: 's',
+    reasons: [],
+    supportSuggestions: [],
+    limitations: [],
+    ...patch,
   };
 }
 
-const failed = (reason: string) =>
-  brief({ status: 'fallback_review', limitations: [`Không tạo được brief bằng LLM (lý do: ${reason}).`] });
+const failed = (reason: string) => brief({ status: 'fallback_review', limitations: [`Không tạo được brief bằng LLM (lý do: ${reason}).`] });
 
 function testReviewNotices(): void {
   assert.strictEqual(describeBriefReview(brief({})), null);
@@ -42,10 +49,12 @@ function testReviewNotices(): void {
     assert.match(notice.details.join(' '), expected);
     assert.match(notice.details.join(' '), /không phải là phán quyết của mô hình/);
   }
-  const removed = describeBriefReview(brief({
-    status: 'fallback_review',
-    limitations: ['Đã gỡ 2 reason không trích dẫn hoặc trích dẫn feature không có trong dữ liệu đầu vào.'],
-  }));
+  const removed = describeBriefReview(
+    brief({
+      status: 'fallback_review',
+      limitations: ['Đã gỡ 2 reason không trích dẫn hoặc trích dẫn feature không có trong dữ liệu đầu vào.'],
+    }),
+  );
   assert.match(removed!.details.join(' '), /phần còn lại do mô hình AI sinh/);
   const provisional = describeBriefReview(brief({ provisional: true }));
   assert.match(provisional!.title, /TẠM THỜI/);
@@ -55,19 +64,12 @@ function testReviewNotices(): void {
   assert.strictEqual(describeChatReply('Câu trả lời bình thường.'), null);
   assert.match(describeChatReply('[TẠM THỜI] Nội dung')!.details[0], /TẠM THỜI/);
   assert.match(
-    describeChatReply('[TẠM THỜI] Trợ lý tạm thời không thể kết nối tới mô hình AI (TimeoutError). x')!
-      .details.join(' '),
+    describeChatReply('[TẠM THỜI] Trợ lý tạm thời không thể kết nối tới mô hình AI (TimeoutError). x')!.details.join(' '),
     /TẠM THỜI.*LLM timeout: TimeoutError/,
   );
-  assert.match(
-    describeChatReply('Phản hồi của mô hình AI không hợp lệ nên đã bị loại bỏ. x')!.details[0],
-    /không hợp lệ/,
-  );
+  assert.match(describeChatReply('Phản hồi của mô hình AI không hợp lệ nên đã bị loại bỏ. x')!.details[0], /không hợp lệ/);
   assert.match(describeChatReply('Không gọi mô hình AI: dự đoán...')!.details[0], /insufficient_data/);
-  assert.match(
-    describeChatReply('x\n\n⚠️ Trích dẫn của trợ lý không khớp dữ liệu đầu vào: y')!.details[0],
-    /chưa được kiểm chứng/,
-  );
+  assert.match(describeChatReply('x\n\n⚠️ Trích dẫn của trợ lý không khớp dữ liệu đầu vào: y')!.details[0], /chưa được kiểm chứng/);
 }
 
 function testErrors(): void {
@@ -92,14 +94,26 @@ async function testClient(): Promise<void> {
   try {
     globalThis.fetch = respond(200, { brief_id: 7, decision: 'rejected', decided_at: 't', feedback: 'why' });
     assert.deepStrictEqual(await client.saveBriefDecision(7, 'rejected', 'why'), {
-      briefId: 7, decision: 'rejected', decidedAt: 't', feedback: 'why',
+      briefId: 7,
+      decision: 'rejected',
+      decidedAt: 't',
+      feedback: 'why',
     });
     await client.saveBriefDecision(7, 'accepted');
     assert.deepStrictEqual(bodies, [{ decision: 'rejected', feedback: 'why' }, { decision: 'accepted' }]);
 
     globalThis.fetch = respond(200, {
-      brief_id: 7, code_module: 'AAA', code_presentation: '2014J', student_key: 'k', version: 1,
-      status: 'generated', provisional: true, summary: 's', reasons: [], support_suggestions: [], limitations: [],
+      brief_id: 7,
+      code_module: 'AAA',
+      code_presentation: '2014J',
+      student_key: 'k',
+      version: 1,
+      status: 'generated',
+      provisional: true,
+      summary: 's',
+      reasons: [],
+      support_suggestions: [],
+      limitations: [],
     });
     assert.strictEqual((await client.generateBrief({ codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k' })).provisional, true);
 
@@ -107,7 +121,10 @@ async function testClient(): Promise<void> {
     await assert.rejects(client.sendChatMessage(1, 'x'), (e: { code: string }) => e.code === 'PROMPT_INJECTION_REFUSED');
 
     globalThis.fetch = respond(400, { detail: { code: 'PROMPT_INJECTION_REFUSED', message: 'refused' } });
-    await assert.rejects(client.saveBriefDecision(7, 'accepted', 'x'), (e: unknown) => describeAiError(e, 'F.') === PROMPT_INJECTION_MESSAGE);
+    await assert.rejects(
+      client.saveBriefDecision(7, 'accepted', 'x'),
+      (e: unknown) => describeAiError(e, 'F.') === PROMPT_INJECTION_MESSAGE,
+    );
 
     globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) => {
@@ -117,7 +134,9 @@ async function testClient(): Promise<void> {
 
     await assert.rejects(client.getMe(), (e: { code: string }) => e.code === 'NETWORK_ERROR', 'auth routes unchanged');
 
-    globalThis.fetch = (async () => { throw new TypeError('offline'); }) as typeof fetch;
+    globalThis.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as typeof fetch;
     await assert.rejects(client.getQuickPrompts(), (e: { code: string }) => e.code === 'NETWORK_ERROR');
   } finally {
     globalThis.fetch = original;
@@ -149,16 +168,22 @@ async function testClient(): Promise<void> {
 }
 
 function testRendering(): void {
-  const notice = renderToStaticMarkup(createElement(AiReviewNotice, {
-    notice: describeBriefReview(failed('llm_error (TimeoutError)'))!, role: 'alert',
-  }));
+  const notice = renderToStaticMarkup(
+    createElement(AiReviewNotice, {
+      notice: describeBriefReview(failed('llm_error (TimeoutError)'))!,
+      role: 'alert',
+    }),
+  );
   assert.match(notice, /role="alert"/);
   assert.match(notice, /Brief dự phòng/);
 
-  const drawer = renderToStaticMarkup(createElement(AdvisorChatDrawer, {
-    open: true, onClose: () => {},
-    predictionRef: { codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k' },
-  }));
+  const drawer = renderToStaticMarkup(
+    createElement(AdvisorChatDrawer, {
+      open: true,
+      onClose: () => {},
+      predictionRef: { codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k' },
+    }),
+  );
   assert.match(drawer, /role="log"/);
   assert.match(drawer, /aria-label="Tin nhắn gửi Trợ lý AI"/);
 }

@@ -5,19 +5,12 @@
  * Field naming: backend returns snake_case; this layer maps to camelCase.
  */
 
-export type UserRole = 'advisor' | 'admin';
+export type UserRole = 'advisor' | 'admin' | 'manager';
 
 /** 4 giá trị khớp PredictionStatus phía pipeline (ml-data scoring.py). */
-export type PredictionStatus =
-  | 'scored'
-  | 'insufficient_data'
-  | 'manual_review'
-  | 'no_prediction';
+export type PredictionStatus = 'scored' | 'insufficient_data' | 'manual_review' | 'no_prediction';
 
-export type ReviewReason =
-  | 'insufficient_data'
-  | 'high_uncertainty'
-  | 'no_prediction';
+export type ReviewReason = 'insufficient_data' | 'high_uncertainty' | 'no_prediction';
 
 export type PredictionOrderBy = 'risk_score' | 'uncertainty' | 'scored_at';
 
@@ -94,12 +87,7 @@ export interface PredictionRef {
  * `accepted`/`rejected` chỉ tồn tại ở mock client (demo workflow); backend
  * theo dõi quyết định riêng qua `POST /briefs/{id}/decision` (BriefDecision).
  */
-export type BriefStatus =
-  | 'generated'
-  | 'fallback_review'
-  | 'unavailable'
-  | 'accepted'
-  | 'rejected';
+export type BriefStatus = 'generated' | 'fallback_review' | 'unavailable' | 'accepted' | 'rejected';
 
 /**
  * Brief tư vấn — khớp BriefOut của backend (docs/API_CONTRACT.md §1.7).
@@ -203,6 +191,22 @@ export interface CreateChatSessionParams {
 
 export interface FinalizeBriefParams {
   advisorNotes?: string;
+}
+
+/** Status-update fields the assistant read from the advisor's note; values are the contact endpoint's enums. */
+export interface SuggestedFields {
+  channel?: string;
+  status?: string;
+  needs_support?: string;
+  barrier?: string;
+  support_given?: string;
+  follow_up_date?: string;
+  note?: string;
+}
+
+export interface UpdateSuggestion {
+  fields: SuggestedFields;
+  source: 'llm' | 'rules';
 }
 
 export interface ApiError {

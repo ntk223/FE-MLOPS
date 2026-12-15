@@ -2,12 +2,7 @@ import type { ReactElement } from 'react';
 import styles from './ui.module.css';
 
 /** Semantic accent for the 3px top border, aligned with status colors. */
-export type StatCardAccent =
-  | 'primary'
-  | 'scored'
-  | 'insufficient'
-  | 'manual'
-  | 'noPrediction';
+export type StatCardAccent = 'primary' | 'scored' | 'insufficient' | 'manual' | 'noPrediction';
 
 export interface StatCardProps {
   /** Short label above the value (Vietnamese). */
@@ -28,12 +23,7 @@ const accentClass: Record<StatCardAccent, string> = {
   noPrediction: styles.statCardNoPrediction,
 };
 
-export function StatCard({
-  label,
-  value,
-  note,
-  accent = 'primary',
-}: StatCardProps): ReactElement {
+export function StatCard({ label, value, note, accent = 'primary' }: StatCardProps): ReactElement {
   return (
     <div className={`${styles.statCard} ${accentClass[accent]}`}>
       <span className={styles.statCardLabel}>{label}</span>
