@@ -574,3 +574,27 @@ export function ActivityInsight({ activity }: { activity: StudentActivity }): Re
     </>
   );
 }
+
+/**
+ * What ActivityInsight shows beyond the overview cards and chart: the first-28-days
+ * calendar, the activity types and the assessment table with class medians and late marks.
+ */
+export function ActivityDetails({ activity }: { activity: StudentActivity }): ReactElement {
+  return (
+    <>
+      <div className={styles.lowerBox}>
+        <div className={styles.lower}>
+          <Panel title="28 ngày đầu">
+            <DayCalendar days={activity.days} />
+          </Panel>
+          <Panel title="Loại hoạt động">
+            <CategoryBars breakdown={activity.activityBreakdown} />
+          </Panel>
+        </div>
+      </div>
+      <Panel flush title="Bài đánh giá">
+        <AssessmentList submissions={activity.submissions} cutoffDay={activity.cutoffDay} />
+      </Panel>
+    </>
+  );
+}

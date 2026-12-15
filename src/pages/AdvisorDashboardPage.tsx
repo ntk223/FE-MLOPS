@@ -68,7 +68,7 @@ function isPredictionStatus(value: string): value is PredictionStatus {
   return value === 'scored' || value === 'insufficient_data' || value === 'manual_review' || value === 'no_prediction';
 }
 
-function buildApiFilters(filters: QueueFilters): StudentFilters {
+export function buildApiFilters(filters: QueueFilters): StudentFilters {
   const apiFilters: StudentFilters = {};
   if (filters.moduleCode !== '') {
     apiFilters.codeModule = filters.moduleCode;
@@ -114,13 +114,14 @@ function rowKey(row: StudentPrediction): string {
 }
 
 /** The queue filters a `/profiles?status=…&module=…` link asks for; anything unknown is ignored. */
-export function filtersFromSearch(searchParams: URLSearchParams): QueueFilters {
+export function filtersFromSearch(searchParams: URLSearchParams, presentations: readonly string[]): QueueFilters {
   const status = searchParams.get('status') ?? '';
   const moduleCode = searchParams.get('module') ?? '';
   const sortBy = searchParams.get('sort') ?? '';
+  const presentation = searchParams.get('presentation') ?? '';
   return {
     moduleCode: MODULE_OPTIONS.some((option) => option.value === moduleCode) ? moduleCode : '',
-    presentationCode: searchParams.get('presentation') ?? '',
+    presentationCode: presentations.includes(presentation) ? presentation : '',
     riskState: isPredictionStatus(status) ? status : '',
     sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? (sortBy as PredictionOrderBy) : 'risk_score',
   };
@@ -131,7 +132,7 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
   const { presentations } = useScopeOptions();
   const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map((value) => ({ value, label: value }))];
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo<QueueFilters>(() => filtersFromSearch(searchParams), [searchParams]);
+  const filters = useMemo<QueueFilters>(() => filtersFromSearch(searchParams, presentations), [searchParams, presentations]);
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<StudentPrediction[]>([]);
   const [total, setTotal] = useState(0);

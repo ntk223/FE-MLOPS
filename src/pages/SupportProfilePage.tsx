@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { InfoTip, LevelBadge, PageHeader, Panel, Table } from '../components/ui';
 import { workApi } from '../features/advisor/work-api';
@@ -9,8 +9,7 @@ import type { StudentPrediction } from '../contracts/api';
 import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
-import { activityCategoryLabel } from './StudentDetailPage';
-import { ActivityInsight } from '../components/ActivityInsight';
+import { ActivityDetails, ActivityInsight } from '../components/ActivityInsight';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
 import { LoadError } from '../components/ui/LoadError';
@@ -224,13 +223,7 @@ export function ProfileInsightsView({
         classStatsLoading={classStatsLoading}
         classStatsError={classStatsError}
       />
-      {activity.activityBreakdown.length > 0 && (
-        <p className={styles.muted}>
-          {activity.activityBreakdown
-            .map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`)
-            .join(' · ')}
-        </p>
-      )}
+      <ActivityDetails activity={activity} />
       <PredictionRefresh prediction={prediction} onUpdated={onUpdated} />
     </>
   );
@@ -243,42 +236,56 @@ function ProfileInsights({
   activityError,
   onRetry,
   onPrediction,
+  onRefreshed,
 }: {
   student: Ref;
   activity: StudentActivity | null;
   activityError: unknown;
   onRetry: () => void;
   onPrediction: (prediction: StudentPrediction | null) => void;
+  /** The prediction was re-scored: the activity must be loaded again for its cutoff. */
+  onRefreshed: () => void;
 }) {
   const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
   const [failed, setFailed] = useState(false);
   const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
   const [classLoading, setClassLoading] = useState(false);
   const [classError, setClassError] = useState(false);
+  // The prediction follows the student.
   useEffect(() => {
     let active = true;
     setPrediction(null);
     setFailed(false);
-    setClassStats(null);
-    setClassError(false);
-    setClassLoading(true);
     apiClient
       .getPrediction({ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key })
       .then((value) => {
         if (!active) return;
         setPrediction(value);
         onPrediction(value);
-        return apiClient
-          .getClassStatistics(value, value.cutoffDay)
-          .then((stats) => {
-            if (active) setClassStats(stats);
-          })
-          .catch(() => {
-            if (active) setClassError(true);
-          });
       })
       .catch(() => {
         if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the student changes
+  }, [student.code_module, student.code_presentation, student.student_key]);
+  // Class averages follow the prediction's cutoff and run; a late answer for an older cutoff is dropped.
+  const scope = prediction ? `${prediction.codeModule}/${prediction.codePresentation}/${prediction.cutoffDay}/${prediction.runId}` : '';
+  useEffect(() => {
+    if (!prediction) return;
+    let active = true;
+    setClassStats(null);
+    setClassError(false);
+    setClassLoading(true);
+    apiClient
+      .getClassStatistics(prediction, prediction.cutoffDay)
+      .then((stats) => {
+        if (active) setClassStats(stats);
+      })
+      .catch(() => {
+        if (active) setClassError(true);
       })
       .finally(() => {
         if (active) setClassLoading(false);
@@ -286,8 +293,8 @@ function ProfileInsights({
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the student changes
-  }, [student.code_module, student.code_presentation, student.student_key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by `scope`, which covers the fields used
+  }, [scope]);
   if (activityError) return <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={onRetry} />;
   if (!activity)
     return (
@@ -306,6 +313,7 @@ function ProfileInsights({
       onUpdated={(value) => {
         setPrediction(value);
         onPrediction(value);
+        onRefreshed();
       }}
     />
   );
@@ -353,6 +361,8 @@ export function SupportProfilePage() {
   const [user, setUser] = useState<User>(null);
   const [reload, setReload] = useState(0);
   const [runId, setRunId] = useState('');
+  const [activityVersion, setActivityVersion] = useState(0);
+  const activityKey = useRef('');
   const [editing, setEditing] = useState<Contact | 'new' | null>(null);
   const [saved, setSaved] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -407,9 +417,7 @@ export function SupportProfilePage() {
     let active = true;
     setDetail(null);
     setError(null);
-    setActivity(null);
     setContacts(null);
-    setActivityError(null);
     setContactsError(null);
     workApi
       .detail(student)
@@ -418,14 +426,6 @@ export function SupportProfilePage() {
       })
       .catch((cause: unknown) => {
         if (active) setError(cause);
-      });
-    workApi
-      .activity(student)
-      .then((a) => {
-        if (active) setActivity(a);
-      })
-      .catch((cause: unknown) => {
-        if (active) setActivityError(cause);
       });
     workApi
       .contacts(student)
@@ -457,6 +457,26 @@ export function SupportProfilePage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
   }, [params.codeModule, params.codePresentation, params.studentKey, reload]);
+  // Activity is loaded for the student and again after a re-score, keeping the old data on screen meanwhile.
+  useEffect(() => {
+    let active = true;
+    const key = `${params.codeModule}/${params.codePresentation}/${params.studentKey}`;
+    if (activityKey.current !== key) setActivity(null);
+    activityKey.current = key;
+    setActivityError(null);
+    workApi
+      .activity(student)
+      .then((a) => {
+        if (active) setActivity(a);
+      })
+      .catch((cause: unknown) => {
+        if (active) setActivityError(cause);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
+  }, [params.codeModule, params.codePresentation, params.studentKey, reload, activityVersion]);
   const open = contacts?.find((c) => c.status !== 'closed' && canEditContact(user, c));
   useEffect(() => {
     const next = drawerFromSearch(searchParams, contacts, user);
@@ -529,6 +549,7 @@ export function SupportProfilePage() {
               activityError={activityError}
               onRetry={retry}
               onPrediction={(value) => setRunId(value?.runId ?? '')}
+              onRefreshed={() => setActivityVersion((n) => n + 1)}
             />
             <div className={styles.fluidHalves}>
               <div className={styles.stack}>

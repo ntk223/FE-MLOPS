@@ -22,8 +22,9 @@ import {
   validSnooze,
 } from '../src/features/advisor/board-api';
 import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
-import { filtersFromSearch } from '../src/pages/AdvisorDashboardPage';
+import { buildApiFilters, filtersFromSearch } from '../src/pages/AdvisorDashboardPage';
 import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
+import { LearnGuardApiClient } from '../src/api/client';
 import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
 
@@ -171,16 +172,30 @@ function drillDowns(): void {
   assert.equal(status, '/profiles?status=manual_review');
   const module = overviewTarget({ module: 'DDD' });
   assert.equal(module, '/profiles?module=DDD');
-  assert.equal(filtersFromSearch(new URLSearchParams(status.split('?')[1])).riskState, 'manual_review');
-  assert.equal(filtersFromSearch(new URLSearchParams(module.split('?')[1])).moduleCode, 'DDD');
-  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ')).riskState, '');
-  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ')).moduleCode, '');
+  assert.equal(filtersFromSearch(new URLSearchParams(status.split('?')[1]), []).riskState, 'manual_review');
+  assert.equal(filtersFromSearch(new URLSearchParams(module.split('?')[1]), []).moduleCode, 'DDD');
+  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ'), []).riskState, '');
+  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ'), []).moduleCode, '');
 }
 
 async function advisorProfileInsights(): Promise<void> {
   const mock = new MockApiClient();
   const prediction = (await mock.listPredictions({ status: 'scored', limit: 1 })).items[0];
-  const activity = await mock.getStudentActivity(prediction);
+  const base = await mock.getStudentActivity(prediction);
+  const activity = {
+    ...base,
+    days: [1, 2, 3, 9].map((day) => ({ day, clicks: day * 3 })),
+    submissions: [
+      {
+        assessmentType: 'TMA',
+        assessmentDay: 20,
+        submittedDay: 22,
+        score: 60,
+        isBanked: false,
+        classMedianScore: 71,
+      } as (typeof base.submissions)[number],
+    ],
+  };
   const classStats = await mock.getClassStatistics(prediction, prediction.cutoffDay);
   const markup = html(
     <ProfileInsightsView
@@ -196,6 +211,32 @@ async function advisorProfileInsights(): Promise<void> {
   assert.match(markup, /TB lớp/, 'class comparison is shown');
   assert.match(markup, /Cập nhật tình trạng học tập/, 'prediction refresh is mounted');
   assert.doesNotMatch(markup, /Học tập đến ngày/);
+  // what ActivityInsight showed beyond the overview stays: calendar, activity types, assessment table
+  assert.match(markup, /28 ngày đầu/);
+  assert.match(markup, /Loại hoạt động/);
+  assert.match(markup, /Bài đánh giá/);
+  assert.match(markup, /Lượt nhấp từng ngày trong 4 tuần đầu/);
+  assert.match(markup, /<td>71<\/td>/, 'class median score is kept');
+  assert.match(markup, /Muộn 2 ngày/, 'late submission mark is kept');
+}
+
+/** An overview link goes through the queue filters to the API request; unknown values never reach it. */
+async function drillDownRequest(): Promise<void> {
+  await withBrowser(async (reply) => {
+    const sent = reply(() => [200, { items: [], total: 0, limit: 50, offset: 0 }]);
+    const client = new LearnGuardApiClient('https://api.example.test');
+    const ask = async (url: string, presentations: string[]) =>
+      client.listPredictions(buildApiFilters(filtersFromSearch(new URLSearchParams(url.split('?')[1]), presentations)));
+    await ask(overviewTarget({ status: 'manual_review', module: 'DDD' }), ['2013J']);
+    await ask('/profiles?presentation=2013J', ['2013J']);
+    await ask('/profiles?presentation=evil%26x%3D1&status=bogus', ['2013J']);
+    const query = (index: number) => new URL(sent[index].url).searchParams;
+    assert.equal(query(0).get('status'), 'manual_review');
+    assert.equal(query(0).get('code_module'), 'DDD');
+    assert.equal(query(1).get('code_presentation'), '2013J');
+    assert.equal(query(2).get('code_presentation'), null, 'an unknown presentation is dropped');
+    assert.equal(query(2).get('status'), null);
+  });
 }
 
 function coverage(): void {
@@ -360,6 +401,7 @@ export async function runBoardTests(): Promise<void> {
   screens();
   routes();
   drillDowns();
+  await drillDownRequest();
   await advisorProfileInsights();
   coverage();
   await requests();
