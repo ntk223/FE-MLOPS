@@ -13,9 +13,34 @@ export function html(element: ReactElement): string {
   return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, element));
 }
 
+/** Installs a Map-backed sessionStorage when the runtime has none; returns a function that removes it again. */
+function installFakeSessionStorage(): () => void {
+  if (typeof sessionStorage !== 'undefined') return noop;
+  const values = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    },
+  });
+  return () => {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+  };
+}
+
 export function route(path: string, role: UserRole): string {
-  saveSession({ accessToken: 't', expiresAt: Date.now() + 60_000, role, displayName: 'Người dùng thử' });
-  return renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(AppRoutes)));
+  const restoreStorage = installFakeSessionStorage();
+  try {
+    saveSession({ accessToken: 't', expiresAt: Date.now() + 60_000, role, displayName: 'Người dùng thử' });
+    return renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(AppRoutes)));
+  } finally {
+    clearSession();
+    restoreStorage();
+  }
 }
 
 /** The opening tag of the <button> whose text is exactly `label`. */
