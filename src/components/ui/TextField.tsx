@@ -1,21 +1,13 @@
 import type { InputHTMLAttributes, ReactElement } from 'react';
 import styles from './ui.module.css';
 
-export interface TextFieldProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   id: string;
   label: string;
   error?: string;
 }
 
-export function TextField({
-  id,
-  label,
-  error,
-  required,
-  className,
-  ...rest
-}: TextFieldProps): ReactElement {
+export function TextField({ id, label, error, required, className, ...rest }: TextFieldProps): ReactElement {
   const errorId = `${id}-error`;
 
   return (

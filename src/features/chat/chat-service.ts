@@ -56,10 +56,7 @@ export class ChatService {
   }
 
   /** Chốt phiên chat thành bản tóm tắt Brief chính thức. */
-  finalizeBrief(
-    sessionId: number,
-    params?: FinalizeBriefParams,
-  ): Promise<AdvisorBrief> {
+  finalizeBrief(sessionId: number, params?: FinalizeBriefParams): Promise<AdvisorBrief> {
     return this.api.finalizeChatToBrief(sessionId, params);
   }
 }

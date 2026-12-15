@@ -1,8 +1,4 @@
-import type {
-  AdvisorBrief,
-  BriefDecision,
-  PredictionRef,
-} from '../../contracts/api';
+import type { AdvisorBrief, BriefDecision, PredictionRef } from '../../contracts/api';
 import type { ILearnGuardApiClient } from '../../api/client';
 
 /**

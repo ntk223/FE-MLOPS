@@ -16,8 +16,20 @@ export function boardItem(column: Column, patch: Partial<BoardItem> & { key: str
   const { key, module = 'AAA', ...rest } = patch;
   const id = nextId++;
   return {
-    id, person_key: key, column, priority: null, source: 'system', reasons: [R.model_flag], pinned: false, position: id,
-    snoozed_until: null, dismiss_reason: null, done_kind: null, labels: [], age_days: 2, note: null,
+    id,
+    person_key: key,
+    column,
+    priority: null,
+    source: 'system',
+    reasons: [R.model_flag],
+    pinned: false,
+    position: id,
+    snoozed_until: null,
+    dismiss_reason: null,
+    done_kind: null,
+    labels: [],
+    age_days: 2,
+    note: null,
     modules: [{ code_module: module, code_presentation: '2014J', student_key: `${key}-${module}`, level: 'Cao', flagged: true }],
     ...rest,
   };
@@ -34,7 +46,13 @@ export function mockBoard(): Board {
     ],
     week: [
       boardItem('week', { key: '3302', reasons: [R.idle14], module: 'DDD', age_days: 4 }),
-      boardItem('week', { key: '3377', reasons: [R.manual], source: 'advisor', note: 'Em nhắn mệt vì đi làm thêm, hỏi lại thứ ba.', age_days: 2 }),
+      boardItem('week', {
+        key: '3377',
+        reasons: [R.manual],
+        source: 'advisor',
+        note: 'Em nhắn mệt vì đi làm thêm, hỏi lại thứ ba.',
+        age_days: 2,
+      }),
     ],
     backlog: [
       boardItem('backlog', { key: '4410', reasons: [R.model_flag], age_days: 16, labels: ['stale'] }),
@@ -48,13 +66,19 @@ export function mockBoard(): Board {
     ],
   };
   return {
-    today: '2026-12-10', demo_clock: false, course_day: 27, columns,
+    today: '2026-12-10',
+    demo_clock: false,
+    course_day: 27,
+    columns,
     totals: { today: 4, week: 2, backlog: 3, snoozed: 1, done: 2 },
   };
 }
 
 export const mockMetrics = (): BoardMetrics => ({
-  new_7d: 42, handled_7d: 31, open_backlog: 18, median_days_to_first_contact: 2,
+  new_7d: 42,
+  handled_7d: 31,
+  open_backlog: 18,
+  median_days_to_first_contact: 2,
   dismissed_by_reason: { already_contacted: 12, not_enrolled: null, not_a_concern: 10, other: null },
   suppressed_reasons: { 'dismissed_by_reason.not_enrolled': 'small', 'dismissed_by_reason.other': 'small' },
 });

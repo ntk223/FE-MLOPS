@@ -35,14 +35,14 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(
-    () => consumeAuthNotice() ?? readLocationMessage(location.state),
-  );
+  const [submitError, setSubmitError] = useState<string | null>(() => consumeAuthNotice() ?? readLocationMessage(location.state));
   const [submitting, setSubmitting] = useState(false);
 
   const errorRef = useRef<HTMLParagraphElement>(null);
   const submittingRef = useRef(false);
-  useEffect(() => { if (submitError) errorRef.current?.focus(); }, [submitError]);
+  useEffect(() => {
+    if (submitError) errorRef.current?.focus();
+  }, [submitError]);
 
   function validate(): FormErrors {
     const errors: FormErrors = {};

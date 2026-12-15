@@ -15,9 +15,13 @@ export function mergeOptions(defaults: readonly string[], ...extra: (readonly (s
 /** "Kỳ 2014J"; empty when the term is not known (never invented). */
 export const termLabel = (term: string | null | undefined): string => (term ? `Kỳ ${term}` : '');
 /** "coverage.csv" -> "coverage-2014J.csv". */
-export const termFile = (filename: string, term: string | null | undefined): string => (term ? filename.replace(/(\.[a-z]+)$/, `-${term}$1`) : filename);
+export const termFile = (filename: string, term: string | null | undefined): string =>
+  term ? filename.replace(/(\.[a-z]+)$/, `-${term}$1`) : filename;
 
-export interface Terms { current: string; available: string[] }
+export interface Terms {
+  current: string;
+  available: string[];
+}
 
 /** What data filters may offer: `available_presentations`, or only the current one when the server sends none. */
 export function termChoices(info: Partial<SystemInfo> | null): Terms {
@@ -31,8 +35,17 @@ function useTerms(): Terms | null {
   const [terms, setTerms] = useState<Terms | null>(null);
   useEffect(() => {
     let active = true;
-    reportsApi.systemInfo().then(info => { if (active) setTerms(termChoices(info)); }, () => { if (active) setTerms(termChoices(null)); });
-    return () => { active = false; };
+    reportsApi.systemInfo().then(
+      (info) => {
+        if (active) setTerms(termChoices(info));
+      },
+      () => {
+        if (active) setTerms(termChoices(null));
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, []);
   return terms;
 }

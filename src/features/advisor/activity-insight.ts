@@ -2,7 +2,10 @@
 import type { ActivityDay, ActivitySubmission, ActivitySummary, ActivityWeek } from '../../api/client';
 import { formatNumber } from './work';
 
-export interface Gap { text: string; below: boolean }
+export interface Gap {
+  text: string;
+  below: boolean;
+}
 
 /** How far the student is from the class median, in the metric's own unit. */
 export function gapText(value: number | null, median: number | null, unit: string, less = 'Thấp hơn', more = 'Cao hơn'): Gap {
@@ -21,10 +24,10 @@ export function submittedText(submitted: number, due: number): Gap {
 
 /** One plain sentence about the course weeks; the pre-course bucket is ignored. */
 export function weeklyHeadline(weeks: ActivityWeek[]): string {
-  const course = weeks.filter(w => w.fromDay >= 0);
+  const course = weeks.filter((w) => w.fromDay >= 0);
   const last = course[course.length - 1];
   if (!last) return 'Chưa có dữ liệu hoạt động theo tuần';
-  if (course.every(w => w.clicks === 0)) return 'Chưa có hoạt động từ đầu khóa';
+  if (course.every((w) => w.clicks === 0)) return 'Chưa có hoạt động từ đầu khóa';
   if (last.clicks === 0) {
     let first = course.length - 1;
     while (first > 0 && course[first - 1].clicks === 0) first -= 1;
@@ -37,7 +40,10 @@ export function weeklyHeadline(weeks: ActivityWeek[]): string {
 }
 
 /** State of one assessment as of the cutoff day: later submissions are not counted. */
-export function submissionState(sub: ActivitySubmission, cutoffDay: number): { state: 'missing' | 'late' | 'ontime' | 'submitted'; text: string } {
+export function submissionState(
+  sub: ActivitySubmission,
+  cutoffDay: number,
+): { state: 'missing' | 'late' | 'ontime' | 'submitted'; text: string } {
   const { submittedDay, assessmentDay } = sub;
   if (sub.status === 'not_submitted' || (submittedDay !== null && submittedDay > cutoffDay)) return { state: 'missing', text: 'Chưa nộp' };
   if (submittedDay === null || assessmentDay === null) return { state: 'submitted', text: 'Đã nộp' };
@@ -47,7 +53,7 @@ export function submissionState(sub: ActivitySubmission, cutoffDay: number): { s
 
 /** Position of a course day on the week axis, in units of one bucket (index 0 = first bucket). */
 export function dayPosition(day: number, weeks: { fromDay: number; toDay: number }[]): number | null {
-  const index = weeks.findIndex(w => day >= w.fromDay && day <= w.toDay);
+  const index = weeks.findIndex((w) => day >= w.fromDay && day <= w.toDay);
   if (index < 0) return null;
   const { fromDay, toDay } = weeks[index];
   return index - 0.5 + (day - fromDay + 0.5) / (toDay - fromDay + 1);
@@ -57,7 +63,7 @@ export function dayPosition(day: number, weeks: { fromDay: number; toDay: number
 export function axisMax(value: number): number {
   const raw = Math.max(value, 4) / 4;
   const unit = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * unit).find(s => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw);
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * unit).find((s) => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw);
   return step * 4;
 }
 
@@ -68,22 +74,25 @@ export function percentileText(percentile: number | null): string {
 function changeWords(from: number, to: number): string {
   if (from === to) return 'Không đổi';
   if (from === 0) return `Tăng ${formatNumber(to)} lượt`;
-  return `${to < from ? 'Giảm' : 'Tăng'} ${formatNumber(Math.round(Math.abs(to - from) / from * 100))}%`;
+  return `${to < from ? 'Giảm' : 'Tăng'} ${formatNumber(Math.round((Math.abs(to - from) / from) * 100))}%`;
 }
 
-export interface Change { from: number; to: number }
+export interface Change {
+  from: number;
+  to: number;
+}
 
 /** Clicks of weeks 1–2 and 3–4. The student's own values fall back to the weekly buckets. */
 export function recentChange(summary: ActivitySummary | null, weeks: ActivityWeek[]): { own: Change | null; cls: Change | null; gap: Gap } {
   const sum = (first: number): number | null => {
-    const pair = weeks.filter(w => w.fromDay === first || w.fromDay === first + 7);
+    const pair = weeks.filter((w) => w.fromDay === first || w.fromDay === first + 7);
     return pair.length === 2 ? pair[0].clicks + pair[1].clicks : null;
   };
-  const change = (from: number | null, to: number | null): Change | null => from === null || to === null ? null : { from, to };
+  const change = (from: number | null, to: number | null): Change | null => (from === null || to === null ? null : { from, to });
   const own = change(summary?.clicksW12 ?? sum(0), summary?.clicksW34 ?? sum(14));
   const cls = change(summary?.classMedianClicksW12 ?? null, summary?.classMedianClicksW34 ?? null);
   if (!own) return { own, cls, gap: { text: 'Chưa đủ dữ liệu', below: false } };
-  const ratio = (c: Change): number => c.from === 0 ? Math.sign(c.to) : (c.to - c.from) / c.from;
+  const ratio = (c: Change): number => (c.from === 0 ? Math.sign(c.to) : (c.to - c.from) / c.from);
   return {
     own,
     cls,
@@ -97,7 +106,7 @@ export function recentChange(summary: ActivitySummary | null, weeks: ActivityWee
 /** Days from the last click to the cutoff day; `days` null when there is no click at all. */
 export function sinceLastActivity(days: ActivityDay[], cutoffDay: number): { days: number | null; text: string; below: boolean } {
   if (!days.length) return { days: null, text: 'Chưa có dữ liệu theo ngày', below: false };
-  const active = days.filter(d => d.clicks > 0 && d.day <= cutoffDay).map(d => d.day);
+  const active = days.filter((d) => d.clicks > 0 && d.day <= cutoffDay).map((d) => d.day);
   if (!active.length) return { days: null, text: 'Chưa có lượt nhấp nào', below: true };
   const last = Math.max(...active);
   return { days: cutoffDay - last, text: `Lần cuối: ngày ${last}`, below: cutoffDay - last >= 7 };

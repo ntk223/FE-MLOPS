@@ -25,7 +25,11 @@ export function button(markup: string, label: string): string {
   return match[1];
 }
 
-export interface Sent { url: string; method: string; body: unknown }
+export interface Sent {
+  url: string;
+  method: string;
+  body: unknown;
+}
 
 /** Runs `test` with a fake sessionStorage and a recording fetch, then restores both. */
 export async function withBrowser(test: (reply: (handler: (sent: Sent) => [number, unknown]) => Sent[]) => Promise<void>): Promise<void> {
@@ -41,7 +45,7 @@ export async function withBrowser(test: (reply: (handler: (sent: Sent) => [numbe
     },
   });
   try {
-    await test(handler => {
+    await test((handler) => {
       const log: Sent[] = [];
       globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
         const sent = { url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };

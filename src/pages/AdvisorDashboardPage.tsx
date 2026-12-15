@@ -1,29 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type {
-  ApiError,
-  PredictionPage,
-  PredictionOrderBy,
-  PredictionStatus,
-  StudentFilters,
-  StudentPrediction,
-} from '../contracts/api';
+import type { ApiError, PredictionPage, PredictionOrderBy, PredictionStatus, StudentFilters, StudentPrediction } from '../contracts/api';
 import { apiClient } from '../api';
 import { AdvisorService } from '../features/advisor/advisor-service';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Icon,
-  InfoTip,
-  PageHeader,
-  Panel,
-  RiskBar,
-  Select,
-  StatusBadge,
-  Table,
-} from '../components/ui';
+import { Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Panel, RiskBar, Select, StatusBadge, Table } from '../components/ui';
 import { useScopeOptions } from '../features/reports/scope-options';
 import type { SelectOption } from '../components/ui';
 import styles from '../components/ui/ui.module.css';
@@ -92,12 +73,7 @@ const NO_SCORE_REASONS: Record<Exclude<PredictionStatus, 'scored'>, string> = {
 };
 
 function isPredictionStatus(value: string): value is PredictionStatus {
-  return (
-    value === 'scored' ||
-    value === 'insufficient_data' ||
-    value === 'manual_review' ||
-    value === 'no_prediction'
-  );
+  return value === 'scored' || value === 'insufficient_data' || value === 'manual_review' || value === 'no_prediction';
 }
 
 function buildApiFilters(filters: QueueFilters): StudentFilters {
@@ -121,8 +97,7 @@ function toApiError(error: unknown): ApiError {
       return {
         code: record.code,
         message: record.message,
-        requestId:
-          typeof record.requestId === 'string' ? record.requestId : undefined,
+        requestId: typeof record.requestId === 'string' ? record.requestId : undefined,
       };
     }
   }
@@ -137,12 +112,10 @@ function rowKey(row: StudentPrediction): string {
   return `${row.codeModule}-${row.codePresentation}-${row.studentKey}`;
 }
 
-export function AdvisorDashboardPage({
-  onSelect,
-}: AdvisorDashboardPageProps): ReactElement {
+export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): ReactElement {
   const navigate = useNavigate();
   const { presentations } = useScopeOptions();
-  const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map(value => ({ value, label: value }))];
+  const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map((value) => ({ value, label: value }))];
   const [filters, setFilters] = useState<QueueFilters>(DEFAULT_FILTERS);
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<StudentPrediction[]>([]);
@@ -212,67 +185,141 @@ export function AdvisorDashboardPage({
 
   const sortLabel = SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label;
   const pristine = Object.entries(filters).every(([key, value]) => value === DEFAULT_FILTERS[key as keyof QueueFilters]);
-  const reset = (): void => { setFilters(DEFAULT_FILTERS); setOffset(0); };
+  const reset = (): void => {
+    setFilters(DEFAULT_FILTERS);
+    setOffset(0);
+  };
   const reload = (): void => setReloadToken((token) => token + 1);
 
   return (
     <div className={styles.page}>
       <PageHeader title="Hồ sơ học tập" meta={queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt}` : undefined}>
         <InfoTip end>Vạch trên thanh điểm là ngưỡng cảnh báo. Độ không chắc chắn đo độ gần 50%, không phải khoảng tin cậy.</InfoTip>
-        <Button variant="secondary" disabled={loading} onClick={reload}>Tải lại</Button>
+        <Button variant="secondary" disabled={loading} onClick={reload}>
+          Tải lại
+        </Button>
       </PageHeader>
 
       <section className={styles.filters} aria-label="Bộ lọc danh sách">
-        <Select id="filter-module" label="Học phần" options={MODULE_OPTIONS} value={filters.moduleCode}
-          onChange={(event) => handleFilterChange({ moduleCode: event.target.value })} />
-        <Select id="filter-presentation" label="Kỳ học" options={presentationOptions} value={filters.presentationCode}
-          onChange={(event) => handleFilterChange({ presentationCode: event.target.value })} />
-        <Select id="filter-status" label="Trạng thái" options={STATUS_OPTIONS} value={filters.riskState}
-          onChange={(event) => handleFilterChange({ riskState: event.target.value })} />
-        <Select id="filter-sort" label="Sắp xếp theo" options={SORT_OPTIONS} value={filters.sortBy}
-          onChange={(event) => handleFilterChange({ sortBy: event.target.value as PredictionOrderBy })} />
-        {!pristine && <Button variant="ghost" onClick={reset}>Đặt lại</Button>}
+        <Select
+          id="filter-module"
+          label="Học phần"
+          options={MODULE_OPTIONS}
+          value={filters.moduleCode}
+          onChange={(event) => handleFilterChange({ moduleCode: event.target.value })}
+        />
+        <Select
+          id="filter-presentation"
+          label="Kỳ học"
+          options={presentationOptions}
+          value={filters.presentationCode}
+          onChange={(event) => handleFilterChange({ presentationCode: event.target.value })}
+        />
+        <Select
+          id="filter-status"
+          label="Trạng thái"
+          options={STATUS_OPTIONS}
+          value={filters.riskState}
+          onChange={(event) => handleFilterChange({ riskState: event.target.value })}
+        />
+        <Select
+          id="filter-sort"
+          label="Sắp xếp theo"
+          options={SORT_OPTIONS}
+          value={filters.sortBy}
+          onChange={(event) => handleFilterChange({ sortBy: event.target.value as PredictionOrderBy })}
+        />
+        {!pristine && (
+          <Button variant="ghost" onClick={reset}>
+            Đặt lại
+          </Button>
+        )}
       </section>
 
       <Panel flush title={loading ? 'Đang tải danh sách…' : error ? 'Chưa tải được danh sách' : `${total.toLocaleString('vi-VN')} hồ sơ`}>
         {loading ? (
-          <div className={styles.body}><p className={styles.loading} role="status">Đang tải danh sách ưu tiên…</p></div>
+          <div className={styles.body}>
+            <p className={styles.loading} role="status">
+              Đang tải danh sách ưu tiên…
+            </p>
+          </div>
         ) : error !== null ? (
           <div className={styles.body}>
-            <ErrorState code={error.code} message={error.message} requestId={error.requestId}
-              action={<Button variant="secondary" onClick={reload}>Thử lại</Button>} />
+            <ErrorState
+              code={error.code}
+              message={error.message}
+              requestId={error.requestId}
+              action={
+                <Button variant="secondary" onClick={reload}>
+                  Thử lại
+                </Button>
+              }
+            />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState title="Không có hồ sơ khớp bộ lọc" description="Thử chọn học phần, kỳ học khác hoặc đặt lại bộ lọc."
-            action={<Button variant="secondary" onClick={reset}>Đặt lại bộ lọc</Button>} />
+          <EmptyState
+            title="Không có hồ sơ khớp bộ lọc"
+            description="Thử chọn học phần, kỳ học khác hoặc đặt lại bộ lọc."
+            action={
+              <Button variant="secondary" onClick={reset}>
+                Đặt lại bộ lọc
+              </Button>
+            }
+          />
         ) : (
           <>
             <Table caption={`Danh sách hồ sơ: ${sortLabel}`}>
               <thead>
-                <tr>{['Sinh viên', 'Học phần / Kỳ', 'Điểm nguy cơ', 'Trạng thái', 'Hành động'].map((head) => <th key={head} scope="col">{head}</th>)}</tr>
+                <tr>
+                  {['Sinh viên', 'Học phần / Kỳ', 'Điểm nguy cơ', 'Trạng thái', 'Hành động'].map((head) => (
+                    <th key={head} scope="col">
+                      {head}
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={rowKey(row)}>
-                    <td><strong>{row.studentKey}</strong></td>
-                    <td className={styles.nowrap}>{row.codeModule} · {row.codePresentation}</td>
                     <td>
-                      {row.status === 'scored'
-                        ? <RiskBar riskScore={row.riskScore} threshold={row.threshold} uncertainty={row.uncertainty} />
-                        : <span className={styles.muted}>{NO_SCORE_REASONS[row.status]}</span>}
+                      <strong>{row.studentKey}</strong>
                     </td>
-                    <td>{row.reviewReason !== null ? <StatusBadge status={row.status} reason={row.reviewReason} /> : <StatusBadge status={row.status} />}</td>
-                    <td><button type="button" className={styles.small} onClick={() => openProfile(row)}>Xem hồ sơ</button></td>
+                    <td className={styles.nowrap}>
+                      {row.codeModule} · {row.codePresentation}
+                    </td>
+                    <td>
+                      {row.status === 'scored' ? (
+                        <RiskBar riskScore={row.riskScore} threshold={row.threshold} uncertainty={row.uncertainty} />
+                      ) : (
+                        <span className={styles.muted}>{NO_SCORE_REASONS[row.status]}</span>
+                      )}
+                    </td>
+                    <td>
+                      {row.reviewReason !== null ? (
+                        <StatusBadge status={row.status} reason={row.reviewReason} />
+                      ) : (
+                        <StatusBadge status={row.status} />
+                      )}
+                    </td>
+                    <td>
+                      <button type="button" className={styles.small} onClick={() => openProfile(row)}>
+                        Xem hồ sơ
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </Table>
             <div className={styles.pager}>
-              <span className={styles.muted}>{offset + 1}–{offset + rows.length} trên {total}</span>
+              <span className={styles.muted}>
+                {offset + 1}–{offset + rows.length} trên {total}
+              </span>
               <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
                 <Icon name="back" /> Trước
               </Button>
-              <Button variant="secondary" disabled={!hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>Sau</Button>
+              <Button variant="secondary" disabled={!hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>
+                Sau
+              </Button>
             </div>
           </>
         )}

@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
-import {
-  BrowserRouter,
-  Link,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-} from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { apiClient } from './api';
 import { AppShell } from './components/layout/AppShell';
 import { EmptyState } from './components/ui';
@@ -66,7 +59,9 @@ function ForbiddenPage({ role }: { role: UserRole }): ReactElement {
       title="Không có quyền truy cập"
       description="Vai trò của bạn không được phép xem trang này."
       action={
-        <Link className={ui.linkButton} to={roleHome(role)}>Về trang chủ</Link>
+        <Link className={ui.linkButton} to={roleHome(role)}>
+          Về trang chủ
+        </Link>
       }
     />
   );
@@ -76,13 +71,7 @@ function ForbiddenPage({ role }: { role: UserRole }): ReactElement {
  * Route guard theo vai: vai không nằm trong `allow` → trang thông báo
  * thay vì render nội dung (đỡ bắt redirect vòng khi gõ URL trực tiếp).
  */
-function RequireRole({
-  allow,
-  children,
-}: {
-  allow: UserRole[];
-  children: ReactElement;
-}): ReactElement {
+function RequireRole({ allow, children }: { allow: UserRole[]; children: ReactElement }): ReactElement {
   const session = readSession();
   if (session === null) {
     return <Navigate to="/login" replace />;
@@ -129,9 +118,7 @@ function OverviewRoute(): ReactElement {
   return (
     <RequireAuth>
       <AuthedShell>
-        <RequireRole allow={['admin', 'advisor']}>
-          {session?.role === 'admin' ? <OverviewPage /> : <BoardPage />}
-        </RequireRole>
+        <RequireRole allow={['admin', 'advisor']}>{session?.role === 'admin' ? <OverviewPage /> : <BoardPage />}</RequireRole>
       </AuthedShell>
     </RequireAuth>
   );
@@ -151,7 +138,12 @@ export function App(): ReactElement {
     startup ??= authService.restoreSession().catch(() => undefined);
     void startup.then(() => setReady(true));
   }, []);
-  if (!ready) return <p role="status" className={`${ui.page} ${ui.loading}`}>Đang xác thực phiên đăng nhập…</p>;
+  if (!ready)
+    return (
+      <p role="status" className={`${ui.page} ${ui.loading}`}>
+        Đang xác thực phiên đăng nhập…
+      </p>
+    );
   return (
     <BrowserRouter>
       <AppRoutes />
@@ -183,10 +175,7 @@ export function AppRoutes(): ReactElement {
           </RequireAuth>
         }
       />
-      <Route
-        path="/overview"
-        element={<OverviewRoute />}
-      />
+      <Route path="/overview" element={<OverviewRoute />} />
       <Route
         path="/evaluations"
         element={
@@ -211,15 +200,114 @@ export function AppRoutes(): ReactElement {
           </RequireAuth>
         }
       />
-      <Route path="/priority-list" element={<RequireAuth><AuthedShell><RequireRole allow={['advisor']}><BoardPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/follow-ups" element={<RequireAuth><AuthedShell><RequireRole allow={['advisor']}><FollowUpsPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/my-students" element={<RequireAuth><AuthedShell><RequireRole allow={['advisor']}><MyStudentsPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/students" element={<RequireAuth><AuthedShell><RequireRole allow={['advisor']}><MyStudentsPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/assignments" element={<RequireAuth><AuthedShell><RequireRole allow={['admin']}><AssignmentsPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/coverage" element={<RequireAuth><AuthedShell><RequireRole allow={['manager', 'admin']}><CoveragePage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/feedback" element={<RequireAuth><AuthedShell><RequireRole allow={['admin']}><FeedbackPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/model-quality" element={<RequireAuth><AuthedShell><RequireRole allow={['admin']}><ModelQualityPage /></RequireRole></AuthedShell></RequireAuth>} />
-      <Route path="/about" element={<RequireAuth><AuthedShell><RequireRole allow={['advisor', 'manager', 'admin']}><AboutPage /></RequireRole></AuthedShell></RequireAuth>} />
+      <Route
+        path="/priority-list"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['advisor']}>
+                <BoardPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/follow-ups"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['advisor']}>
+                <FollowUpsPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/my-students"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['advisor']}>
+                <MyStudentsPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/students"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['advisor']}>
+                <MyStudentsPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/assignments"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['admin']}>
+                <AssignmentsPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/coverage"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['manager', 'admin']}>
+                <CoveragePage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/feedback"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['admin']}>
+                <FeedbackPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/model-quality"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['admin']}>
+                <ModelQualityPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/about"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['advisor', 'manager', 'admin']}>
+                <AboutPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
       <Route
         path="/predictions/:codeModule/:codePresentation/:studentKey"
         element={

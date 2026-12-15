@@ -8,9 +8,13 @@ export async function runQueueTests() {
   assert.deepEqual(risk.items.slice(0, scored.length), scored);
   for (const orderBy of ['uncertainty', 'scored_at'] as const) {
     const page = await client.listPredictions({ orderBy, limit: 100 });
-    const values = page.items.map((row) => orderBy === 'uncertainty'
-      ? row.uncertainty ?? -Infinity : row.scoredAt ? Date.parse(row.scoredAt) : -Infinity);
-    assert.deepEqual(values, [...values].sort((a, b) => b - a));
+    const values = page.items.map((row) =>
+      orderBy === 'uncertainty' ? (row.uncertainty ?? -Infinity) : row.scoredAt ? Date.parse(row.scoredAt) : -Infinity,
+    );
+    assert.deepEqual(
+      values,
+      [...values].sort((a, b) => b - a),
+    );
     const nextPage = await client.listPredictions({ orderBy, limit: 5, offset: 5 });
     assert.deepEqual(nextPage.items, page.items.slice(5, 10));
   }

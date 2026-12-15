@@ -3,7 +3,10 @@ import { LearnGuardApiClient } from '../../api/client';
 
 const client = new LearnGuardApiClient((import.meta.env.VITE_BACKEND_API_URL ?? '').trim());
 
-export interface Scope { module: string; presentation: string }
+export interface Scope {
+  module: string;
+  presentation: string;
+}
 export const emptyScope: Scope = { module: '', presentation: '' };
 export function scopeQuery(scope: Scope): string {
   const params = new URLSearchParams();
@@ -42,7 +45,10 @@ export interface Coverage {
 }
 
 /** A `null` count is a hidden cell (below 10, or hidden so a neighbour cannot be derived). */
-export interface Distribution { students: number | null; counts: Record<string, number | null> }
+export interface Distribution {
+  students: number | null;
+  counts: Record<string, number | null>;
+}
 export interface Observations {
   min_group_size: number;
   by_module: {
@@ -53,7 +59,13 @@ export interface Observations {
   }[];
 }
 
-export interface VerdictGroup { total: number; agree: number; disagree: number; agree_rate: number | null; disagree_rate: number | null }
+export interface VerdictGroup {
+  total: number;
+  agree: number;
+  disagree: number;
+  agree_rate: number | null;
+  disagree_rate: number | null;
+}
 export interface FeedbackSummary {
   min_group_size: number;
   assessments: {
@@ -87,12 +99,27 @@ export interface FeedbackReport {
   }[];
 }
 
-export interface Replay { created: number; updated: number; without_result: number }
+export interface Replay {
+  created: number;
+  updated: number;
+  without_result: number;
+}
 
-export interface Unavailable { available: false; reason: string; message: string }
+export interface Unavailable {
+  available: false;
+  reason: string;
+  message: string;
+}
 export type Section<T> = Unavailable | ({ available: true } & T);
 
-export interface FairnessGroup { group: string | number; sample_count: number; false_negative_rate: number | null; small_sample: boolean; alerted_count_top_20_pct?: number | null; precision_at_top_20_pct?: number | null }
+export interface FairnessGroup {
+  group: string | number;
+  sample_count: number;
+  false_negative_rate: number | null;
+  small_sample: boolean;
+  alerted_count_top_20_pct?: number | null;
+  precision_at_top_20_pct?: number | null;
+}
 export interface Evaluation {
   model_version: string | null;
   snapshot_version: string | null;
@@ -104,12 +131,63 @@ export interface Evaluation {
   } | null;
   gate: { status: string } | null;
 }
-export interface ModelCard { evaluation: Section<Evaluation>; evaluation_matches_release: boolean | null; active_release?: Section<{ model_version: string | null; snapshot_version: string | null; updated_at: string | null; previous_release_id: string | null }> }
-export interface SystemInfo { model_version: string | null; model_name: string | null; data_snapshot_date: string | null; trained_at: string | null; last_scored_at: string | null; current_presentation?: string | null; available_presentations?: string[] }
-export type LlmHealth = { enabled: false; reason: string; message: string } | { enabled: true; window_days: number; min_count: number; calls: number | null; ok_rate: number | null; api_error_rate: number | null; validation_failed_rate: number | null; latency_ms_p50: number | null; latency_ms_p95: number | null; briefs: number | null; fallback_rate: number | null; not_measured_label: string };
+export interface ModelCard {
+  evaluation: Section<Evaluation>;
+  evaluation_matches_release: boolean | null;
+  active_release?: Section<{
+    model_version: string | null;
+    snapshot_version: string | null;
+    updated_at: string | null;
+    previous_release_id: string | null;
+  }>;
+}
+export interface SystemInfo {
+  model_version: string | null;
+  model_name: string | null;
+  data_snapshot_date: string | null;
+  trained_at: string | null;
+  last_scored_at: string | null;
+  current_presentation?: string | null;
+  available_presentations?: string[];
+}
+export type LlmHealth =
+  | { enabled: false; reason: string; message: string }
+  | {
+      enabled: true;
+      window_days: number;
+      min_count: number;
+      calls: number | null;
+      ok_rate: number | null;
+      api_error_rate: number | null;
+      validation_failed_rate: number | null;
+      latency_ms_p50: number | null;
+      latency_ms_p95: number | null;
+      briefs: number | null;
+      fallback_rate: number | null;
+      not_measured_label: string;
+    };
 export interface Monitoring {
-  drift: Section<{ decision: string; max_psi: number | null; max_psi_feature: string | null; psi_by_feature?: Record<string, number> | null; schema_valid?: boolean | null; semantic_anomaly_detected?: boolean | null; recommended_action?: string | null; triage_state?: string | null; drifted_features?: { feature: string; psi: number | null; ks_stat: number | null; ks_pvalue: number | null }[] | null; slice_drift?: { pattern: string | null; by_module: { code_module: string; psi: number | null }[] | null } | null; volume_ratio?: number | null; semantic_anomalies?: unknown[] | null; schema_errors?: unknown[] | null; not_measured?: string[] } >;
-  behavioral_gate: Section<{ status: string; summary: { pass: number; warn: number; fail: number }; checks?: { id: string; name: string; status: string }[] }>;
+  drift: Section<{
+    decision: string;
+    max_psi: number | null;
+    max_psi_feature: string | null;
+    psi_by_feature?: Record<string, number> | null;
+    schema_valid?: boolean | null;
+    semantic_anomaly_detected?: boolean | null;
+    recommended_action?: string | null;
+    triage_state?: string | null;
+    drifted_features?: { feature: string; psi: number | null; ks_stat: number | null; ks_pvalue: number | null }[] | null;
+    slice_drift?: { pattern: string | null; by_module: { code_module: string; psi: number | null }[] | null } | null;
+    volume_ratio?: number | null;
+    semantic_anomalies?: unknown[] | null;
+    schema_errors?: unknown[] | null;
+    not_measured?: string[];
+  }>;
+  behavioral_gate: Section<{
+    status: string;
+    summary: { pass: number; warn: number; fail: number };
+    checks?: { id: string; name: string; status: string }[];
+  }>;
 }
 
 export type AlertSeverity = 'info' | 'warn' | 'critical';
@@ -140,9 +218,11 @@ export const reportsApi = {
   assessmentsCsv: (scope: Scope) => client.request<Blob>(`/assessments/export.csv${scopeQuery(scope)}`, { blob: true }),
   mlExport: (scope: Scope) => client.request<Blob>(`/feedback/ml-export${scopeQuery(scope)}`, { blob: true }),
   feedbackReport: () => client.request<FeedbackReport>('/feedback/report'),
-  replay: (scope: Scope) => client.request<Replay>('/outcomes/replay', {
-    method: 'POST', body: { code_module: scope.module, code_presentation: scope.presentation },
-  }),
+  replay: (scope: Scope) =>
+    client.request<Replay>('/outcomes/replay', {
+      method: 'POST',
+      body: { code_module: scope.module, code_presentation: scope.presentation },
+    }),
   systemInfo: () => client.request<SystemInfo>('/system/info'),
   llmHealth: () => client.request<LlmHealth>('/monitoring/llm-health'),
   modelCard: () => client.request<ModelCard>('/model-card'),

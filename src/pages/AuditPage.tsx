@@ -12,7 +12,14 @@ import styles from '../components/ui/ui.module.css';
 
 const LIST_LIMIT = 50;
 
-export interface AuditFilters { userId: string; studentKey: string; action: string; entity: string; from: string; to: string }
+export interface AuditFilters {
+  userId: string;
+  studentKey: string;
+  action: string;
+  entity: string;
+  from: string;
+  to: string;
+}
 export const emptyAuditFilters: AuditFilters = { userId: '', studentKey: '', action: '', entity: '', from: '', to: '' };
 
 export function auditQuery(filters: AuditFilters, offset: number): AuditLogQuery {
@@ -27,7 +34,13 @@ export function auditQuery(filters: AuditFilters, offset: number): AuditLogQuery
   return query;
 }
 
-export const toneClass: Record<string, string> = { indigo: styles.info, success: styles.ok, warn: styles.warn, danger: styles.danger, neutral: '' };
+export const toneClass: Record<string, string> = {
+  indigo: styles.info,
+  success: styles.ok,
+  warn: styles.warn,
+  danger: styles.danger,
+  neutral: '',
+};
 
 function ActionBadge({ action }: { action: string }): ReactElement {
   return <span className={`${styles.badge} ${toneClass[actionTone(action)]}`}>{actionLabel(action)}</span>;
@@ -40,8 +53,7 @@ function toApiError(error: unknown): ApiError {
       return {
         code: record.code,
         message: record.message,
-        requestId:
-          typeof record.requestId === 'string' ? record.requestId : undefined,
+        requestId: typeof record.requestId === 'string' ? record.requestId : undefined,
       };
     }
   }
@@ -51,7 +63,14 @@ function toApiError(error: unknown): ApiError {
   };
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const DATE_TIME = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);
@@ -75,11 +94,28 @@ function LogRow({ log }: { log: AuditLog }): ReactElement {
   return (
     <tr>
       <td>{formatDateTime(log.at)}</td>
-      <td>{isSystem ? <span className={styles.muted}>Hệ thống</span> : <>{log.actorName}<br /><span className={styles.meta}>{log.actorEmail}</span></>}</td>
-      <td><ActionBadge action={log.action} /></td>
-      <td>{entityLabel(log.entity)}{log.entityId !== null ? <span className={styles.meta}> #{log.entityId}</span> : null}</td>
+      <td>
+        {isSystem ? (
+          <span className={styles.muted}>Hệ thống</span>
+        ) : (
+          <>
+            {log.actorName}
+            <br />
+            <span className={styles.meta}>{log.actorEmail}</span>
+          </>
+        )}
+      </td>
+      <td>
+        <ActionBadge action={log.action} />
+      </td>
+      <td>
+        {entityLabel(log.entity)}
+        {log.entityId !== null ? <span className={styles.meta}> #{log.entityId}</span> : null}
+      </td>
       <td>{log.action === 'authorization_denied' ? 'Từ chối' : 'Cho phép'}</td>
-      <td><PayloadCell log={log} /></td>
+      <td>
+        <PayloadCell log={log} />
+      </td>
     </tr>
   );
 }
@@ -100,16 +136,27 @@ export function AuditView({ result, error, offset, onPage, onRetry }: AuditViewP
       <div className={styles.body}>
         <ErrorState
           code={failure.code}
-          message={failure.code === 'HTTP_503'
-            ? 'Nhật ký hệ thống chưa sẵn sàng — máy chủ chưa cấu hình cơ sở dữ liệu.'
-            : 'Không thể tải nhật ký.'}
+          message={
+            failure.code === 'HTTP_503' ? 'Nhật ký hệ thống chưa sẵn sàng — máy chủ chưa cấu hình cơ sở dữ liệu.' : 'Không thể tải nhật ký.'
+          }
           requestId={failure.requestId}
-          action={<Button variant="secondary" onClick={onRetry}>Thử lại</Button>}
+          action={
+            <Button variant="secondary" onClick={onRetry}>
+              Thử lại
+            </Button>
+          }
         />
       </div>
     );
   }
-  if (!result) return <div className={styles.body}><p className={styles.loading} role="status">Đang tải nhật ký…</p></div>;
+  if (!result)
+    return (
+      <div className={styles.body}>
+        <p className={styles.loading} role="status">
+          Đang tải nhật ký…
+        </p>
+      </div>
+    );
   const { logs, total } = result;
   return (
     <>
@@ -128,14 +175,26 @@ export function AuditView({ result, error, offset, onPage, onRetry }: AuditViewP
             </tr>
           </thead>
           <tbody>
-            {logs.map((log) => <LogRow key={log.logId} log={log} />)}
+            {logs.map((log) => (
+              <LogRow key={log.logId} log={log} />
+            ))}
           </tbody>
         </Table>
       )}
       <nav aria-label="Phân trang nhật ký" className={styles.pager}>
-        <Button variant="secondary" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - LIST_LIMIT))}>Trang trước</Button>
-        <span className={styles.muted}>{logs.length ? `${offset + 1}–${offset + logs.length}` : '0'} trong {total}</span>
-        <Button variant="secondary" disabled={offset + logs.length >= total || logs.length === 0} onClick={() => onPage(offset + LIST_LIMIT)}>Trang sau</Button>
+        <Button variant="secondary" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - LIST_LIMIT))}>
+          Trang trước
+        </Button>
+        <span className={styles.muted}>
+          {logs.length ? `${offset + 1}–${offset + logs.length}` : '0'} trong {total}
+        </span>
+        <Button
+          variant="secondary"
+          disabled={offset + logs.length >= total || logs.length === 0}
+          onClick={() => onPage(offset + LIST_LIMIT)}
+        >
+          Trang sau
+        </Button>
       </nav>
     </>
   );
@@ -152,7 +211,8 @@ export function AuditPage(): ReactElement {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
-    workApi.advisors()
+    workApi
+      .advisors()
       .then((list) => setPeople((known) => ({ ...known, ...Object.fromEntries(list.items.map((a) => [String(a.user_id), a.full_name])) })))
       .catch(() => undefined);
   }, []);
@@ -169,7 +229,11 @@ export function AuditPage(): ReactElement {
         setUpdatedAt(new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }));
         setPeople((known) => ({
           ...known,
-          ...Object.fromEntries(next.logs.filter((log) => log.userId !== null).map((log) => [String(log.userId), log.actorName ?? log.actorEmail ?? String(log.userId)])),
+          ...Object.fromEntries(
+            next.logs
+              .filter((log) => log.userId !== null)
+              .map((log) => [String(log.userId), log.actorName ?? log.actorEmail ?? String(log.userId)]),
+          ),
         }));
       })
       .catch((cause: unknown) => {
@@ -191,7 +255,9 @@ export function AuditPage(): ReactElement {
   return (
     <div className={styles.page}>
       <PageHeader title="Nhật ký kiểm toán" meta={updatedAt !== null ? `Cập nhật lúc ${updatedAt}` : 'Chỉ đọc'}>
-        <Button variant="secondary" loading={loading} onClick={refresh}>Làm mới</Button>
+        <Button variant="secondary" loading={loading} onClick={refresh}>
+          Làm mới
+        </Button>
       </PageHeader>
 
       <form className={styles.filters} aria-label="Bộ lọc nhật ký" onSubmit={submit}>
@@ -202,24 +268,37 @@ export function AuditPage(): ReactElement {
           onChange={(event) => set('userId', event.target.value)}
           options={[{ value: '', label: 'Tất cả' }, ...Object.entries(people).map(([value, label]) => ({ value, label }))]}
         />
-        <TextField id="audit-student-filter" label="Mã sinh viên" value={draft.studentKey} onChange={(event) => set('studentKey', event.target.value)} />
+        <TextField
+          id="audit-student-filter"
+          label="Mã sinh viên"
+          value={draft.studentKey}
+          onChange={(event) => set('studentKey', event.target.value)}
+        />
         <Select
           id="audit-action-filter"
           label="Hành động"
           value={draft.action}
           onChange={(event) => set('action', event.target.value)}
-          options={[{ value: '', label: 'Tất cả' }, ...(result?.actions ?? (draft.action ? [draft.action] : [])).map((action) => ({ value: action, label: actionLabel(action) }))]}
+          options={[
+            { value: '', label: 'Tất cả' },
+            ...(result?.actions ?? (draft.action ? [draft.action] : [])).map((action) => ({ value: action, label: actionLabel(action) })),
+          ]}
         />
         <Select
           id="audit-entity-filter"
           label="Đối tượng"
           value={draft.entity}
           onChange={(event) => set('entity', event.target.value)}
-          options={[{ value: '', label: 'Tất cả' }, ...(result?.entities ?? (draft.entity ? [draft.entity] : [])).map((entity) => ({ value: entity, label: entityLabel(entity) }))]}
+          options={[
+            { value: '', label: 'Tất cả' },
+            ...(result?.entities ?? (draft.entity ? [draft.entity] : [])).map((entity) => ({ value: entity, label: entityLabel(entity) })),
+          ]}
         />
         <TextField id="audit-from-filter" label="Từ" type="date" value={draft.from} onChange={(event) => set('from', event.target.value)} />
         <TextField id="audit-to-filter" label="Đến" type="date" value={draft.to} onChange={(event) => set('to', event.target.value)} />
-        <Button variant="primary" type="submit">Lọc</Button>
+        <Button variant="primary" type="submit">
+          Lọc
+        </Button>
       </form>
 
       <Panel flush>

@@ -1,32 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type {
-  AdvisorBrief,
-  ApiError,
-  BriefStatus,
-  StudentPrediction,
-} from '../contracts/api';
+import type { AdvisorBrief, ApiError, BriefStatus, StudentPrediction } from '../contracts/api';
 import type { StudentActivity } from '../api/client';
 import { apiClient } from '../api';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
-import {
-  Button,
-  ErrorState,
-  Icon,
-  InfoTip,
-  PageHeader,
-  Panel,
-  RiskBar,
-  StatusBadge,
-  Table,
-} from '../components/ui';
+import { Button, ErrorState, Icon, InfoTip, PageHeader, Panel, RiskBar, StatusBadge, Table } from '../components/ui';
 import ui from '../components/ui/ui.module.css';
 import { AdvisorChatDrawer } from '../components/chat';
 import { AiReviewNotice } from '../components/ai/AiReviewNotice';
 import { describeAiError, describeBriefReview } from '../features/ai/ai-failure';
-import { FEATURE_LABELS, featureLabel, signalLabel } from '../features/advisor/feature-labels';
+import { FEATURE_LABELS, signalLabel } from '../features/advisor/feature-labels';
 import { predictionDisplay } from '../features/advisor/prediction-display';
 import styles from './StudentDetailPage.module.css';
 
@@ -61,9 +46,7 @@ function formatStatValue(name: string, value: number): string {
  */
 function businessFeatureName(featureName: string): string {
   const separatorIndex = featureName.indexOf('__');
-  return separatorIndex === -1
-    ? featureName
-    : featureName.slice(separatorIndex + 2);
+  return separatorIndex === -1 ? featureName : featureName.slice(separatorIndex + 2);
 }
 
 /**
@@ -72,13 +55,7 @@ function businessFeatureName(featureName: string): string {
  * Feature one-hot/nominal không có trong stats gốc → '—'; null → chú thích
  * "Không có dữ liệu"; số → format giống hệt phần thống kê học tập.
  */
-function SignalObservedValue({
-  featureName,
-  features,
-}: {
-  featureName: string;
-  features: Record<string, number | null>;
-}): ReactElement {
+function SignalObservedValue({ featureName, features }: { featureName: string; features: Record<string, number | null> }): ReactElement {
   const name = businessFeatureName(featureName);
   const value = features[name];
   if (value === undefined) {
@@ -196,22 +173,12 @@ function StringListEditor({
               onChange(next);
             }}
           />
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              onChange(items.filter((_, itemIndex) => itemIndex !== index))
-            }
-          >
+          <Button variant="ghost" disabled={busy} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>
             Xoá
           </Button>
         </div>
       ))}
-      <Button
-        variant="secondary"
-        disabled={busy}
-        onClick={() => onChange([...items, ''])}
-      >
+      <Button variant="secondary" disabled={busy} onClick={() => onChange([...items, ''])}>
         Thêm dòng
       </Button>
     </fieldset>
@@ -221,8 +188,7 @@ function StringListEditor({
 /** Định dạng title của 1 dot timeline bài nộp (§1.13). */
 export function submissionTitle(sub: StudentActivity['submissions'][number]): string {
   const type = ASSESSMENT_TYPE_LABELS[sub.assessmentType] ?? 'Bài đánh giá';
-  const weight =
-    sub.weight !== null ? ` · trọng số ${sub.weight}` : '';
+  const weight = sub.weight !== null ? ` · trọng số ${sub.weight}` : '';
   if (sub.status === 'not_submitted') {
     return `${type} · không nộp · hạn ngày ${sub.assessmentDay ?? '—'}${weight}`;
   }
@@ -251,7 +217,12 @@ function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElemen
           {weeks.map((week) => (
             <div key={week.label} className={ui.barRow} title={`${week.daysActive} ngày hoạt động`}>
               <span>{week.label}</span>
-              <div className={ui.bar}><span className={week.fromDay < 0 ? ui.barTodo : ui.barDone} style={{ width: `${Math.round((week.clicks / maxClicks) * 100)}%` }} /></div>
+              <div className={ui.bar}>
+                <span
+                  className={week.fromDay < 0 ? ui.barTodo : ui.barDone}
+                  style={{ width: `${Math.round((week.clicks / maxClicks) * 100)}%` }}
+                />
+              </div>
               <span className={ui.nowrap}>{week.clicks.toLocaleString('vi-VN')}</span>
             </div>
           ))}
@@ -266,7 +237,9 @@ function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElemen
           <ul className={ui.plainList}>
             {activity.submissions.map((sub, index) => (
               <li key={`${sub.assessmentType}-${index}`} className={ui.inline}>
-                <span className={`${ui.badge} ${scoreTone(sub)}`}>{sub.status === 'not_submitted' ? 'Không nộp' : sub.score !== null ? `Điểm ${sub.score}` : 'Chưa có điểm'}</span>
+                <span className={`${ui.badge} ${scoreTone(sub)}`}>
+                  {sub.status === 'not_submitted' ? 'Không nộp' : sub.score !== null ? `Điểm ${sub.score}` : 'Chưa có điểm'}
+                </span>
                 <span className={ui.meta}>{submissionTitle(sub)}</span>
               </li>
             ))}
@@ -276,7 +249,9 @@ function ActivityPanel({ activity }: { activity: StudentActivity }): ReactElemen
 
       {activity.activityBreakdown.length > 0 && (
         <p className={ui.meta}>
-          {activity.activityBreakdown.map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`).join(' · ')}
+          {activity.activityBreakdown
+            .map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`)
+            .join(' · ')}
         </p>
       )}
     </div>
@@ -311,11 +286,7 @@ export function StudentDetailPage(): ReactElement {
 
   useEffect(() => {
     let cancelled = false;
-    if (
-      params.codeModule === undefined ||
-      params.codePresentation === undefined ||
-      params.studentKey === undefined
-    ) {
+    if (params.codeModule === undefined || params.codePresentation === undefined || params.studentKey === undefined) {
       return;
     }
     setLoading(true);
@@ -331,9 +302,14 @@ export function StudentDetailPage(): ReactElement {
           setPrediction(record);
           setBrief(null);
           setBriefError(null);
-          void apiClient.getLatestBrief({codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey})
-            .then((saved) => { if (!cancelled) setBrief(saved); })
-            .catch((cause: unknown) => { if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.')); });
+          void apiClient
+            .getLatestBrief({ codeModule: record.codeModule, codePresentation: record.codePresentation, studentKey: record.studentKey })
+            .then((saved) => {
+              if (!cancelled) setBrief(saved);
+            })
+            .catch((cause: unknown) => {
+              if (!cancelled) setBriefError(describeAiError(cause, 'Không tải được brief đã lưu. Vui lòng tải lại trang.'));
+            });
           setLoading(false);
         }
       })
@@ -343,15 +319,11 @@ export function StudentDetailPage(): ReactElement {
         }
         setError({
           code:
-            typeof cause === 'object' &&
-            cause !== null &&
-            typeof (cause as Record<string, unknown>).code === 'string'
+            typeof cause === 'object' && cause !== null && typeof (cause as Record<string, unknown>).code === 'string'
               ? ((cause as Record<string, unknown>).code as string)
               : 'UNKNOWN_ERROR',
           message:
-            typeof cause === 'object' &&
-            cause !== null &&
-            typeof (cause as Record<string, unknown>).message === 'string'
+            typeof cause === 'object' && cause !== null && typeof (cause as Record<string, unknown>).message === 'string'
               ? ((cause as Record<string, unknown>).message as string)
               : 'Không thể tải hồ sơ dự đoán.',
         });
@@ -371,11 +343,7 @@ export function StudentDetailPage(): ReactElement {
   // Card "Hành vi 4 tuần trước ngày cắt" (§1.13) — fetch song song với hồ
   // sơ, lỗi riêng KHÔNG làm chết trang; 404 student_not_found → ẩn card.
   useEffect(() => {
-    if (
-      params.codeModule === undefined ||
-      params.codePresentation === undefined ||
-      params.studentKey === undefined
-    ) {
+    if (params.codeModule === undefined || params.codePresentation === undefined || params.studentKey === undefined) {
       return;
     }
     let cancelled = false;
@@ -397,16 +365,10 @@ export function StudentDetailPage(): ReactElement {
           return;
         }
         const code =
-          typeof cause === 'object' &&
-          cause !== null &&
-          typeof (cause as Record<string, unknown>).code === 'string'
+          typeof cause === 'object' && cause !== null && typeof (cause as Record<string, unknown>).code === 'string'
             ? ((cause as Record<string, unknown>).code as string)
             : 'UNKNOWN_ERROR';
-        setActivityState(
-          code === 'HTTP_404' || code === 'STUDENT_NOT_FOUND'
-            ? 'hidden'
-            : 'error',
-        );
+        setActivityState(code === 'HTTP_404' || code === 'STUDENT_NOT_FOUND' ? 'hidden' : 'error');
       });
     return () => {
       cancelled = true;
@@ -441,12 +403,14 @@ export function StudentDetailPage(): ReactElement {
     setDecisionMessage(null);
     try {
       await apiClient.saveBriefDecision(brief.briefId, decision, feedback.trim() || undefined);
-      setBrief({...brief, reviewStatus: decision});
+      setBrief({ ...brief, reviewStatus: decision });
       setDecisionMessage(decision === 'accepted' ? 'Đã ghi nhận chấp nhận.' : 'Đã ghi nhận từ chối.');
       setFeedback('');
     } catch (cause) {
       setBriefError(describeAiError(cause, 'Không lưu được quyết định.'));
-    } finally { setBriefAction(null); }
+    } finally {
+      setBriefAction(null);
+    }
   }
 
   /** Vào chế độ edit inline — khởi tạo bản nháp từ brief hiện tại. */
@@ -461,8 +425,7 @@ export function StudentDetailPage(): ReactElement {
         evidenceFeatures: [...reason.evidenceFeatures],
       })),
       // Danh sách rỗng → seed 1 dòng trống để cố vấn có thể thêm nội dung.
-      supportSuggestions:
-        brief.supportSuggestions.length > 0 ? [...brief.supportSuggestions] : [''],
+      supportSuggestions: brief.supportSuggestions.length > 0 ? [...brief.supportSuggestions] : [''],
       limitations: brief.limitations.length > 0 ? [...brief.limitations] : [''],
     });
     setEditError(null);
@@ -483,9 +446,7 @@ export function StudentDetailPage(): ReactElement {
     if (draft.summary.trim() === '') {
       return 'Tóm tắt không được để trống.';
     }
-    const emptyReasonIndex = draft.reasons.findIndex(
-      (reason) => reason.text.trim() === '',
-    );
+    const emptyReasonIndex = draft.reasons.findIndex((reason) => reason.text.trim() === '');
     if (emptyReasonIndex !== -1) {
       return `Lý do #${emptyReasonIndex + 1} đang để trống nội dung.`;
     }
@@ -511,12 +472,8 @@ export function StudentDetailPage(): ReactElement {
           text: reason.text.trim(),
           evidenceFeatures: reason.evidenceFeatures,
         })),
-        supportSuggestions: editDraft.supportSuggestions
-          .map((item) => item.trim())
-          .filter((item) => item !== ''),
-        limitations: editDraft.limitations
-          .map((item) => item.trim())
-          .filter((item) => item !== ''),
+        supportSuggestions: editDraft.supportSuggestions.map((item) => item.trim()).filter((item) => item !== ''),
+        limitations: editDraft.limitations.map((item) => item.trim()).filter((item) => item !== ''),
       });
       setBrief(updated);
       setEditingBrief(false);
@@ -534,13 +491,26 @@ export function StudentDetailPage(): ReactElement {
 
   const back = { to: '/', label: 'Hồ sơ học tập' };
   if (loading) {
-    return <div className={ui.page}><p className={ui.loading} role="status">Đang tải hồ sơ dự đoán…</p></div>;
+    return (
+      <div className={ui.page}>
+        <p className={ui.loading} role="status">
+          Đang tải hồ sơ dự đoán…
+        </p>
+      </div>
+    );
   }
   if (error !== null) {
     return (
       <div className={ui.page}>
-        <ErrorState code={error.code} message={error.message}
-          action={<Button variant="secondary" onClick={() => navigate(-1)}>Quay lại danh sách</Button>} />
+        <ErrorState
+          code={error.code}
+          message={error.message}
+          action={
+            <Button variant="secondary" onClick={() => navigate(-1)}>
+              Quay lại danh sách
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -555,38 +525,71 @@ export function StudentDetailPage(): ReactElement {
 
   const display = predictionDisplay(prediction.status, prediction.predictedLabel);
   const briefReview = brief === null ? null : describeBriefReview(brief);
-  const reviewText = brief?.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief?.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét';
-  const list = (title: string, items: Array<{ key: string; text: string }>) => items.length > 0 && (
-    <div className={ui.stackTight}>
-      <h3>{title}</h3>
-      <ul>{items.map((item) => <li key={item.key}>{item.text}</li>)}</ul>
-    </div>
-  );
+  const reviewText =
+    brief?.reviewStatus === 'accepted' ? 'Đã chấp nhận' : brief?.reviewStatus === 'rejected' ? 'Đã từ chối' : 'Chờ cố vấn xem xét';
+  const list = (title: string, items: Array<{ key: string; text: string }>) =>
+    items.length > 0 && (
+      <div className={ui.stackTight}>
+        <h3>{title}</h3>
+        <ul>
+          {items.map((item) => (
+            <li key={item.key}>{item.text}</li>
+          ))}
+        </ul>
+      </div>
+    );
 
   return (
     <div className={ui.page}>
-      <PageHeader title={prediction.studentKey} back={back}
-        meta={`${prediction.codeModule} · ${prediction.codePresentation} · chấm lúc ${formatDateTime(prediction.scoredAt)}`}>
+      <PageHeader
+        title={prediction.studentKey}
+        back={back}
+        meta={`${prediction.codeModule} · ${prediction.codePresentation} · chấm lúc ${formatDateTime(prediction.scoredAt)}`}
+      >
         <Button variant="primary" onClick={() => setChatOpen(true)}>
           <Icon name="chat" /> Hỏi trợ lý AI
         </Button>
       </PageHeader>
 
-      {brief?.predictionStale && <p role="status" className={`${ui.notice} ${ui.warn}`}>Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.</p>}
+      {brief?.predictionStale && (
+        <p role="status" className={`${ui.notice} ${ui.warn}`}>
+          Dự đoán đã được cập nhật. Bản tóm tắt AI đang hiển thị dựa trên dữ liệu cũ; hãy tạo lại trước khi duyệt.
+        </p>
+      )}
 
       <div className={ui.split}>
         <div className={ui.stack}>
-          <Panel title="Dự đoán" help={<InfoTip>{STATUS_EXPLANATION[prediction.status]} Độ không chắc chắn đo độ gần ranh giới 50%, không phải khoảng tin cậy.</InfoTip>}
-            actions={prediction.reviewReason !== null
-              ? <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
-              : <StatusBadge status={prediction.status} />}>
+          <Panel
+            title="Dự đoán"
+            help={
+              <InfoTip>
+                {STATUS_EXPLANATION[prediction.status]} Độ không chắc chắn đo độ gần ranh giới 50%, không phải khoảng tin cậy.
+              </InfoTip>
+            }
+            actions={
+              prediction.reviewReason !== null ? (
+                <StatusBadge status={prediction.status} reason={prediction.reviewReason} />
+              ) : (
+                <StatusBadge status={prediction.status} />
+              )
+            }
+          >
             <dl className={ui.definitions}>
               <div>
                 <dt>Điểm nguy cơ</dt>
                 <dd>
                   {display.showScore ? (
-                    <RiskBar riskScore={prediction.riskScore} threshold={prediction.threshold} uncertainty={prediction.uncertainty} scoreLabel={display.scoreLabel} />
-                  ) : <>— <span className={ui.muted}>{display.note}</span></>}
+                    <RiskBar
+                      riskScore={prediction.riskScore}
+                      threshold={prediction.threshold}
+                      uncertainty={prediction.uncertainty}
+                      scoreLabel={display.scoreLabel}
+                    />
+                  ) : (
+                    <>
+                      — <span className={ui.muted}>{display.note}</span>
+                    </>
+                  )}
                 </dd>
               </div>
               <div>
@@ -601,18 +604,45 @@ export function StudentDetailPage(): ReactElement {
             <details className={ui.details}>
               <summary>Thông tin kỹ thuật</summary>
               <dl className={ui.definitions}>
-                <div><dt>Ngưỡng quyết định</dt><dd>{prediction.threshold ?? '—'}</dd></div>
-                <div><dt>Ngày cắt</dt><dd>{prediction.cutoffDay}</dd></div>
-                <div><dt>Phiên bản model</dt><dd><code>{prediction.modelVersion}</code></dd></div>
-                <div><dt>Phiên bản dữ liệu</dt><dd><code>{prediction.snapshotVersion}</code></dd></div>
-                <div><dt>Đợt chạy</dt><dd><code>{prediction.runId}</code></dd></div>
+                <div>
+                  <dt>Ngưỡng quyết định</dt>
+                  <dd>{prediction.threshold ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>Ngày cắt</dt>
+                  <dd>{prediction.cutoffDay}</dd>
+                </div>
+                <div>
+                  <dt>Phiên bản model</dt>
+                  <dd>
+                    <code>{prediction.modelVersion}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Phiên bản dữ liệu</dt>
+                  <dd>
+                    <code>{prediction.snapshotVersion}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Đợt chạy</dt>
+                  <dd>
+                    <code>{prediction.runId}</code>
+                  </dd>
+                </div>
               </dl>
             </details>
           </Panel>
 
-          <PredictionRefresh key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
-            prediction={prediction} disabled={briefBusy || editBusy || chatOpen}
-            onUpdated={(updated) => {setPrediction(updated); setBrief((old) => old ? {...old, predictionStale: true} : null); setEditingBrief(false);}}
+          <PredictionRefresh
+            key={`${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+            prediction={prediction}
+            disabled={briefBusy || editBusy || chatOpen}
+            onUpdated={(updated) => {
+              setPrediction(updated);
+              setBrief((old) => (old ? { ...old, predictionStale: true } : null));
+              setEditingBrief(false);
+            }}
           />
 
           <Panel title={`Học tập đến ngày ${prediction.cutoffDay}`}>
@@ -622,14 +652,27 @@ export function StudentDetailPage(): ReactElement {
               <dl className={ui.definitions}>
                 {Object.entries(FEATURE_LABELS).map(([name, label]) => {
                   const value = prediction.features[name];
-                  return <div key={name}><dt>{label}</dt><dd>{value === null ? '—' : formatStatValue(name, value)}</dd></div>;
+                  return (
+                    <div key={name}>
+                      <dt>{label}</dt>
+                      <dd>{value === null ? '—' : formatStatValue(name, value)}</dd>
+                    </div>
+                  );
                 })}
               </dl>
             )}
           </Panel>
 
-          <Panel flush title="Tín hiệu đóng góp chính"
-            help={<InfoTip>Mức đóng góp tính bằng Linear SHAP. Tín hiệu là tương quan thống kê, không phải nhân quả; cần xác minh trực tiếp với sinh viên.</InfoTip>}>
+          <Panel
+            flush
+            title="Tín hiệu đóng góp chính"
+            help={
+              <InfoTip>
+                Mức đóng góp tính bằng Linear SHAP. Tín hiệu là tương quan thống kê, không phải nhân quả; cần xác minh trực tiếp với sinh
+                viên.
+              </InfoTip>
+            }
+          >
             {prediction.topSignals.length === 0 ? (
               <p className={ui.muted}>Không có tín hiệu nào cho dự đoán này.</p>
             ) : (
@@ -646,7 +689,9 @@ export function StudentDetailPage(): ReactElement {
                   {prediction.topSignals.map((signal) => (
                     <tr key={signal.featureName}>
                       <td title={signal.featureName}>{signalLabel(businessFeatureName(signal.featureName))}</td>
-                      <td><SignalObservedValue featureName={signal.featureName} features={prediction.features} /></td>
+                      <td>
+                        <SignalObservedValue featureName={signal.featureName} features={prediction.features} />
+                      </td>
                       <td>{signal.contribution.toFixed(3)}</td>
                       <td>{signal.direction === 'increases_risk' ? 'Tăng nguy cơ' : 'Giảm nguy cơ'}</td>
                     </tr>
@@ -658,8 +703,16 @@ export function StudentDetailPage(): ReactElement {
 
           {activityState !== 'hidden' && (
             <Panel title="Hành vi 4 tuần trước ngày cắt">
-              {activityState === 'loading' && <p className={ui.loading} role="status">Đang tải dữ liệu hành vi…</p>}
-              {activityState === 'error' && <p className={`${ui.notice} ${ui.danger}`} role="alert">Không tải được dữ liệu hành vi.</p>}
+              {activityState === 'loading' && (
+                <p className={ui.loading} role="status">
+                  Đang tải dữ liệu hành vi…
+                </p>
+              )}
+              {activityState === 'error' && (
+                <p className={`${ui.notice} ${ui.danger}`} role="alert">
+                  Không tải được dữ liệu hành vi.
+                </p>
+              )}
               {activityState === 'ready' && activity !== null && <ActivityPanel activity={activity} />}
             </Panel>
           )}
@@ -671,42 +724,93 @@ export function StudentDetailPage(): ReactElement {
             <div className={ui.stack}>
               <p className={ui.muted}>Chưa có bản tóm tắt.</p>
               <div className={ui.inline}>
-                <Button variant="secondary" onClick={() => { void handleGenerateBrief(); }} disabled={briefBusy}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void handleGenerateBrief();
+                  }}
+                  disabled={briefBusy}
+                >
                   {briefAction === 'generate' ? 'Đang tạo…' : 'Tạo bản tóm tắt'}
                 </Button>
               </div>
-              {briefError !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{briefError}</p>}
+              {briefError !== null && (
+                <p className={`${ui.notice} ${ui.danger}`} role="alert">
+                  {briefError}
+                </p>
+              )}
             </div>
           ) : editingBrief && editDraft !== null ? (
-            <form className={ui.stack} onSubmit={(event) => { event.preventDefault(); void handleSaveBriefEdit(); }}>
+            <form
+              className={ui.stack}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSaveBriefEdit();
+              }}
+            >
               <label className={ui.field}>
                 Tóm tắt
-                <textarea id="brief-edit-summary" rows={4} value={editDraft.summary} disabled={editBusy}
-                  onChange={(event) => updateEditDraft({ summary: event.target.value })} />
+                <textarea
+                  id="brief-edit-summary"
+                  rows={4}
+                  value={editDraft.summary}
+                  disabled={editBusy}
+                  onChange={(event) => updateEditDraft({ summary: event.target.value })}
+                />
               </label>
               <fieldset className={ui.stackTight}>
                 <legend>Lý do</legend>
                 {editDraft.reasons.map((reason, index) => (
                   <div key={index} className={ui.stackTight}>
-                    <input value={reason.text} disabled={editBusy} placeholder={`Nội dung lý do #${index + 1}`} aria-label={`Nội dung lý do #${index + 1}`}
+                    <input
+                      value={reason.text}
+                      disabled={editBusy}
+                      placeholder={`Nội dung lý do #${index + 1}`}
+                      aria-label={`Nội dung lý do #${index + 1}`}
                       onChange={(event) => {
-                        const next = editDraft.reasons.map((entry, entryIndex) => (entryIndex === index ? { ...entry, text: event.target.value } : entry));
+                        const next = editDraft.reasons.map((entry, entryIndex) =>
+                          entryIndex === index ? { ...entry, text: event.target.value } : entry,
+                        );
                         updateEditDraft({ reasons: next });
                       }}
                     />
-                    {reason.evidenceFeatures.length > 0 && <p className={ui.meta}>Dựa trên: {reason.evidenceFeatures.map((name) => signalLabel(businessFeatureName(name))).join(', ')}</p>}
+                    {reason.evidenceFeatures.length > 0 && (
+                      <p className={ui.meta}>
+                        Dựa trên: {reason.evidenceFeatures.map((name) => signalLabel(businessFeatureName(name))).join(', ')}
+                      </p>
+                    )}
                   </div>
                 ))}
               </fieldset>
-              <StringListEditor label="Đề xuất hỗ trợ" items={editDraft.supportSuggestions} busy={editBusy}
-                onChange={(items) => updateEditDraft({ supportSuggestions: items })} />
-              <StringListEditor label="Hạn chế" items={editDraft.limitations} busy={editBusy}
-                onChange={(items) => updateEditDraft({ limitations: items })} />
-              {editValidation !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{editValidation}</p>}
-              {editError !== null && <p className={`${ui.notice} ${ui.danger}`} role="alert">{editError}</p>}
+              <StringListEditor
+                label="Đề xuất hỗ trợ"
+                items={editDraft.supportSuggestions}
+                busy={editBusy}
+                onChange={(items) => updateEditDraft({ supportSuggestions: items })}
+              />
+              <StringListEditor
+                label="Hạn chế"
+                items={editDraft.limitations}
+                busy={editBusy}
+                onChange={(items) => updateEditDraft({ limitations: items })}
+              />
+              {editValidation !== null && (
+                <p className={`${ui.notice} ${ui.danger}`} role="alert">
+                  {editValidation}
+                </p>
+              )}
+              {editError !== null && (
+                <p className={`${ui.notice} ${ui.danger}`} role="alert">
+                  {editError}
+                </p>
+              )}
               <div className={ui.inline}>
-                <Button type="submit" disabled={editBusy} loading={editBusy}>{editBusy ? 'Đang lưu…' : 'Lưu chỉnh sửa'}</Button>
-                <Button variant="secondary" disabled={editBusy} onClick={handleCancelEditBrief}>Huỷ</Button>
+                <Button type="submit" disabled={editBusy} loading={editBusy}>
+                  {editBusy ? 'Đang lưu…' : 'Lưu chỉnh sửa'}
+                </Button>
+                <Button variant="secondary" disabled={editBusy} onClick={handleCancelEditBrief}>
+                  Huỷ
+                </Button>
               </div>
             </form>
           ) : (
@@ -718,22 +822,70 @@ export function StudentDetailPage(): ReactElement {
               </p>
               {briefReview !== null && <AiReviewNotice notice={briefReview} role="alert" />}
               <p>{brief.summary}</p>
-              {list('Lý do', brief.reasons.map((reason, index) => ({ key: `${index}-${reason.text}`, text: reason.text })))}
-              {list('Đề xuất hỗ trợ', brief.supportSuggestions.map((text) => ({ key: text, text })))}
-              {list('Hạn chế', brief.limitations.map((text) => ({ key: text, text })))}
+              {list(
+                'Lý do',
+                brief.reasons.map((reason, index) => ({ key: `${index}-${reason.text}`, text: reason.text })),
+              )}
+              {list(
+                'Đề xuất hỗ trợ',
+                brief.supportSuggestions.map((text) => ({ key: text, text })),
+              )}
+              {list(
+                'Hạn chế',
+                brief.limitations.map((text) => ({ key: text, text })),
+              )}
               <p className={ui.muted}>Trạng thái xem xét: {reviewText}</p>
               <label className={ui.field} htmlFor="advisor-feedback">
                 Phản hồi của cố vấn (không bắt buộc)
-                <textarea id="advisor-feedback" rows={3} value={feedback} maxLength={4000} disabled={briefBusy}
-                  onChange={(event) => setFeedback(event.target.value)} />
+                <textarea
+                  id="advisor-feedback"
+                  rows={3}
+                  value={feedback}
+                  maxLength={4000}
+                  disabled={briefBusy}
+                  onChange={(event) => setFeedback(event.target.value)}
+                />
               </label>
-              {decisionMessage && <p role="status" className={`${ui.notice} ${ui.ok}`}>{decisionMessage}</p>}
-              {briefError && <p className={`${ui.notice} ${ui.danger}`} role="alert">{briefError}</p>}
+              {decisionMessage && (
+                <p role="status" className={`${ui.notice} ${ui.ok}`}>
+                  {decisionMessage}
+                </p>
+              )}
+              {briefError && (
+                <p className={`${ui.notice} ${ui.danger}`} role="alert">
+                  {briefError}
+                </p>
+              )}
               <div className={ui.inline}>
-                <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'accepted'} onClick={() => { void handleDecision('accepted'); }}>{briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}</Button>
-                <Button disabled={briefBusy || brief.predictionStale} loading={briefAction === 'rejected'} variant="secondary" onClick={() => { void handleDecision('rejected'); }}>{briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}</Button>
-                <Button variant="ghost" onClick={handleStartEditBrief} disabled={briefBusy}>Chỉnh sửa</Button>
-                <Button variant="ghost" onClick={() => { void handleGenerateBrief(); }} disabled={briefBusy}>
+                <Button
+                  disabled={briefBusy || brief.predictionStale}
+                  loading={briefAction === 'accepted'}
+                  onClick={() => {
+                    void handleDecision('accepted');
+                  }}
+                >
+                  {briefAction === 'accepted' ? 'Đang lưu…' : 'Chấp nhận'}
+                </Button>
+                <Button
+                  disabled={briefBusy || brief.predictionStale}
+                  loading={briefAction === 'rejected'}
+                  variant="secondary"
+                  onClick={() => {
+                    void handleDecision('rejected');
+                  }}
+                >
+                  {briefAction === 'rejected' ? 'Đang lưu…' : 'Từ chối'}
+                </Button>
+                <Button variant="ghost" onClick={handleStartEditBrief} disabled={briefBusy}>
+                  Chỉnh sửa
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    void handleGenerateBrief();
+                  }}
+                  disabled={briefBusy}
+                >
                   {briefAction === 'generate' ? 'Đang tạo lại…' : 'Tạo lại'}
                 </Button>
               </div>

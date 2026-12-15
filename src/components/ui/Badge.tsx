@@ -2,14 +2,7 @@ import type { ReactElement } from 'react';
 import type { PredictionStatus } from '../../contracts/api';
 import styles from './ui.module.css';
 
-export type BadgeColor =
-  | 'neutral'
-  | 'primary'
-  | 'success'
-  | 'scored'
-  | 'insufficient'
-  | 'manual'
-  | 'noPrediction';
+export type BadgeColor = 'neutral' | 'primary' | 'success' | 'scored' | 'insufficient' | 'manual' | 'noPrediction';
 
 export interface BadgeProps {
   color?: BadgeColor;

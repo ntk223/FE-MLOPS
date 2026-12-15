@@ -1,0 +1,6 @@
+dist
+tests/dist
+node_modules
+package-lock.json
+# CSS/theme is owned by the theme workstream; keep out of formatting churn
+*.css

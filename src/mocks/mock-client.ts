@@ -33,20 +33,14 @@ import type {
   QueueStats,
   StudentActivity,
 } from '../api/client';
-import {
-  MOCK_AUDIT_LOGS,
-  MOCK_BRIEFS,
-  MOCK_EVALUATION_DETAILS,
-  MOCK_EVALUATION_RUNS,
-  MOCK_STUDENTS,
-} from './data';
+import { MOCK_AUDIT_LOGS, MOCK_BRIEFS, MOCK_EVALUATION_DETAILS, MOCK_EVALUATION_RUNS, MOCK_STUDENTS } from './data';
 
 /**
  * RNG giả ngẫu nhiên deterministic cho mock activity — cùng 1 sinh viên
  * luôn sinh cùng 1 bộ số liệu qua các lần reload (demo ổn định).
  */
 function createActivityRng(seed: number): () => number {
-  let state = (seed >>> 0) || 1;
+  let state = seed >>> 0 || 1;
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0;
     return state / 0x100000000;
@@ -63,10 +57,7 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
   const random = createActivityRng(index * 7919 + 104729);
   const cutoff = student.cutoffDay;
   const highRisk =
-    student.status === 'scored' &&
-    student.riskScore !== null &&
-    student.threshold !== null &&
-    student.riskScore >= student.threshold;
+    student.status === 'scored' && student.riskScore !== null && student.threshold !== null && student.riskScore >= student.threshold;
 
   let clicks: number[];
   if (student.status === 'insufficient_data') {
@@ -111,9 +102,7 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
     toDay: spans[weekIndex][1],
     clicks: value,
     daysActive:
-      weekIndex === 0
-        ? Math.min(7, Math.ceil(value / 12))
-        : Math.min(spans[weekIndex][1] - spans[weekIndex][0] + 1, Math.ceil(value / 22)),
+      weekIndex === 0 ? Math.min(7, Math.ceil(value / 12)) : Math.min(spans[weekIndex][1] - spans[weekIndex][0] + 1, Math.ceil(value / 22)),
     // Demo mode has no class distribution.
     classP25: null,
     classMedian: null,
@@ -134,9 +123,7 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
         : highRisk
           ? 25 + Math.floor(random() * 40) // 25–64: thiên thấp
           : 45 + Math.floor(random() * 50); // 45–95
-    const status: 'submitted' | 'not_submitted' = notSubmitted
-      ? 'not_submitted'
-      : 'submitted';
+    const status: 'submitted' | 'not_submitted' = notSubmitted ? 'not_submitted' : 'submitted';
     return {
       assessmentType: types[subIndex % types.length],
       assessmentDay,
@@ -174,13 +161,36 @@ function buildMockActivity(student: StudentPrediction, index: number): StudentAc
 export function suggestByKeyword(note: string, today = new Date()): UpdateSuggestion['fields'] {
   const text = note.toLowerCase();
   const pick = (rules: [string, RegExp][]) => rules.find(([, pattern]) => pattern.test(text))?.[0];
-  const plus = (days: number) => new Date(today.getTime() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const plus = (days: number) =>
+    new Date(today.getTime() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
   const fields: UpdateSuggestion['fields'] = {
-    channel: pick([['phone', /gọi|điện thoại/], ['email', /e-?mail/], ['in_person', /gặp trực tiếp|gặp mặt/], ['online_meeting', /zoom|meet|trực tuyến/]]),
-    status: pick([['no_response', /không (nghe|bắt) máy|không (trả lời|phản hồi)/], ['contacted', /đã (gọi|nói chuyện|liên hệ|gặp|trao đổi)/]]),
-    needs_support: pick([['no', /không cần (hỗ trợ|giúp)/], ['yes', /cần (hỗ trợ|giúp)/]]),
-    barrier: pick([['work', /đi làm|làm thêm/], ['course_difficulty', /không hiểu|bài khó|môn khó/], ['technical', /mạng|máy tính|đăng nhập/], ['motivation', /chán|động lực/], ['health_family', /ốm|bệnh|gia đình/]]),
-    support_given: pick([['extension', /gia hạn/], ['study_guidance', /hướng dẫn/], ['referral', /giới thiệu|chuyển sang/], ['reminder', /nhắc/]]),
+    channel: pick([
+      ['phone', /gọi|điện thoại/],
+      ['email', /e-?mail/],
+      ['in_person', /gặp trực tiếp|gặp mặt/],
+      ['online_meeting', /zoom|meet|trực tuyến/],
+    ]),
+    status: pick([
+      ['no_response', /không (nghe|bắt) máy|không (trả lời|phản hồi)/],
+      ['contacted', /đã (gọi|nói chuyện|liên hệ|gặp|trao đổi)/],
+    ]),
+    needs_support: pick([
+      ['no', /không cần (hỗ trợ|giúp)/],
+      ['yes', /cần (hỗ trợ|giúp)/],
+    ]),
+    barrier: pick([
+      ['work', /đi làm|làm thêm/],
+      ['course_difficulty', /không hiểu|bài khó|môn khó/],
+      ['technical', /mạng|máy tính|đăng nhập/],
+      ['motivation', /chán|động lực/],
+      ['health_family', /ốm|bệnh|gia đình/],
+    ]),
+    support_given: pick([
+      ['extension', /gia hạn/],
+      ['study_guidance', /hướng dẫn/],
+      ['referral', /giới thiệu|chuyển sang/],
+      ['reminder', /nhắc/],
+    ]),
     follow_up_date: /ngày mai/.test(text) ? plus(1) : /tuần sau/.test(text) ? plus(7) : undefined,
     note: note.trim(),
   };
@@ -254,9 +264,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     ];
 
     const matched = accounts.find(
-      (account) =>
-        account.email === credentials.email.trim().toLowerCase() &&
-        account.password === credentials.password,
+      (account) => account.email === credentials.email.trim().toLowerCase() && account.password === credentials.password,
     );
 
     if (!matched) {
@@ -273,10 +281,7 @@ export class MockApiClient implements ILearnGuardApiClient {
 
   async getMe(): Promise<AuthUser> {
     await this.delay();
-    const raw =
-      typeof sessionStorage !== 'undefined'
-        ? sessionStorage.getItem('learnguard_session')
-        : null;
+    const raw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('learnguard_session') : null;
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<AdvisorSession>;
@@ -324,9 +329,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       const av = value(a) ?? -Infinity;
       const bv = value(b) ?? -Infinity;
       if (av !== bv) return bv - av;
-      return `${a.codeModule}/${a.codePresentation}/${a.studentKey}`.localeCompare(
-        `${b.codeModule}/${b.codePresentation}/${b.studentKey}`,
-      );
+      return `${a.codeModule}/${a.codePresentation}/${a.studentKey}`.localeCompare(`${b.codeModule}/${b.codePresentation}/${b.studentKey}`);
     });
 
     const limit = filters.limit ?? 20;
@@ -347,33 +350,22 @@ export class MockApiClient implements ILearnGuardApiClient {
     const scoredItems = filtered.filter((student) => student.status === 'scored');
 
     const aboveThreshold = scoredItems.filter(
-      (student) =>
-        student.riskScore !== null &&
-        student.threshold !== null &&
-        student.riskScore >= student.threshold,
+      (student) => student.riskScore !== null && student.threshold !== null && student.riskScore >= student.threshold,
     ).length;
 
     return {
       flaggedTotal: filtered.length,
       scored: scoredItems.length,
-      insufficientData: filtered.filter(
-        (student) => student.status === 'insufficient_data',
-      ).length,
-      manualReview: filtered.filter(
-        (student) => student.status === 'manual_review',
-      ).length,
-      noPrediction: filtered.filter(
-        (student) => student.status === 'no_prediction',
-      ).length,
+      insufficientData: filtered.filter((student) => student.status === 'insufficient_data').length,
+      manualReview: filtered.filter((student) => student.status === 'manual_review').length,
+      noPrediction: filtered.filter((student) => student.status === 'no_prediction').length,
       aboveThreshold,
     };
   }
 
   async listPredictionsForStudent(studentKey: string): Promise<PredictionPage> {
     await this.delay();
-    const items = this.students.filter(
-      (student) => student.studentKey === studentKey,
-    );
+    const items = this.students.filter((student) => student.studentKey === studentKey);
     return { items, total: items.length, limit: 50, offset: 0 };
   }
 
@@ -382,9 +374,7 @@ export class MockApiClient implements ILearnGuardApiClient {
 
     const found = this.students.find(
       (student) =>
-        student.codeModule === ref.codeModule &&
-        student.codePresentation === ref.codePresentation &&
-        student.studentKey === ref.studentKey,
+        student.codeModule === ref.codeModule && student.codePresentation === ref.codePresentation && student.studentKey === ref.studentKey,
     );
     if (!found) {
       throw this.error('PREDICTION_NOT_FOUND', 'Không tìm thấy dự đoán.');
@@ -395,32 +385,68 @@ export class MockApiClient implements ILearnGuardApiClient {
   async previewPrediction(ref: PredictionRef): Promise<PredictionRescore> {
     const before = structuredClone(await this.getPrediction(ref));
     const requestId = crypto.randomUUID();
-    const result: PredictionRescore = {requestId, state: 'preview', actorId: 1,
-      createdAt: new Date().toISOString(), confirmedAt: null, demo: true,
-      before, after: {...structuredClone(before), runId: `demo-rescore-${requestId}`, scoredAt: new Date().toISOString()}};
+    const result: PredictionRescore = {
+      requestId,
+      state: 'preview',
+      actorId: 1,
+      createdAt: new Date().toISOString(),
+      confirmedAt: null,
+      demo: true,
+      before,
+      after: { ...structuredClone(before), runId: `demo-rescore-${requestId}`, scoredAt: new Date().toISOString() },
+    };
     this.rescores.push(result);
     return structuredClone(result);
   }
 
   async confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore> {
     await this.delay();
-    const job = this.rescores.find((row) => row.requestId === requestId &&
-      row.before.codeModule === ref.codeModule && row.before.codePresentation === ref.codePresentation && row.before.studentKey === ref.studentKey);
+    const job = this.rescores.find(
+      (row) =>
+        row.requestId === requestId &&
+        row.before.codeModule === ref.codeModule &&
+        row.before.codePresentation === ref.codePresentation &&
+        row.before.studentKey === ref.studentKey,
+    );
     if (!job) throw this.error('RESCORE_NOT_FOUND', 'Không tìm thấy lượt dự đoán.');
     if (job.state === 'confirmed') return structuredClone(job);
     if (Date.now() - Date.parse(job.createdAt) > 15 * 60_000) throw this.error('HTTP_409', 'rescore_preview_expired');
     const current = await this.getPrediction(ref);
     if (JSON.stringify(current) !== JSON.stringify(job.before)) throw this.error('HTTP_409', 'prediction_changed_refresh_preview');
-    job.confirmedAt = new Date().toISOString(); job.after.scoredAt = job.confirmedAt; job.state = 'confirmed';
-    this.students = this.students.map((row) => row === current ? structuredClone(job.after) : row);
-    this.briefs = this.briefs.map((brief) => brief.codeModule === ref.codeModule && brief.codePresentation === ref.codePresentation && brief.studentKey === ref.studentKey ? {...brief, predictionStale: true} : brief);
-    this.chatSessions = this.chatSessions.map((chat) => chat.codeModule === ref.codeModule && chat.codePresentation === ref.codePresentation && chat.studentKey === ref.studentKey && chat.status === 'active' ? {...chat, status: 'archived'} : chat);
+    job.confirmedAt = new Date().toISOString();
+    job.after.scoredAt = job.confirmedAt;
+    job.state = 'confirmed';
+    this.students = this.students.map((row) => (row === current ? structuredClone(job.after) : row));
+    this.briefs = this.briefs.map((brief) =>
+      brief.codeModule === ref.codeModule && brief.codePresentation === ref.codePresentation && brief.studentKey === ref.studentKey
+        ? { ...brief, predictionStale: true }
+        : brief,
+    );
+    this.chatSessions = this.chatSessions.map((chat) =>
+      chat.codeModule === ref.codeModule &&
+      chat.codePresentation === ref.codePresentation &&
+      chat.studentKey === ref.studentKey &&
+      chat.status === 'active'
+        ? { ...chat, status: 'archived' }
+        : chat,
+    );
     return structuredClone(job);
   }
 
   async predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]> {
     await this.delay();
-    return structuredClone(this.rescores.filter((row) => row.state === 'confirmed' && row.before.codeModule === ref.codeModule && row.before.codePresentation === ref.codePresentation && row.before.studentKey === ref.studentKey).slice(-20).reverse());
+    return structuredClone(
+      this.rescores
+        .filter(
+          (row) =>
+            row.state === 'confirmed' &&
+            row.before.codeModule === ref.codeModule &&
+            row.before.codePresentation === ref.codePresentation &&
+            row.before.studentKey === ref.studentKey,
+        )
+        .slice(-20)
+        .reverse(),
+    );
   }
 
   /**
@@ -432,15 +458,10 @@ export class MockApiClient implements ILearnGuardApiClient {
     await this.delay();
     const index = this.students.findIndex(
       (student) =>
-        student.codeModule === ref.codeModule &&
-        student.codePresentation === ref.codePresentation &&
-        student.studentKey === ref.studentKey,
+        student.codeModule === ref.codeModule && student.codePresentation === ref.codePresentation && student.studentKey === ref.studentKey,
     );
     if (index === -1) {
-      throw this.error(
-        'HTTP_404',
-        `Không tìm thấy sinh viên "${ref.studentKey}" (student_not_found).`,
-      );
+      throw this.error('HTTP_404', `Không tìm thấy sinh viên "${ref.studentKey}" (student_not_found).`);
     }
     return buildMockActivity(this.students[index], index);
   }
@@ -450,7 +471,12 @@ export class MockApiClient implements ILearnGuardApiClient {
    * (so khớp PK composite) → version + 1, status 'generated'.
    */
   async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
-    return [...this.briefs].reverse().find((b) => b.codeModule === ref.codeModule && b.codePresentation === ref.codePresentation && b.studentKey === ref.studentKey) ?? null;
+    return (
+      [...this.briefs]
+        .reverse()
+        .find((b) => b.codeModule === ref.codeModule && b.codePresentation === ref.codePresentation && b.studentKey === ref.studentKey) ??
+      null
+    );
   }
 
   async generateBrief(ref: PredictionRef): Promise<AdvisorBrief> {
@@ -506,10 +532,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       editedAt,
     };
 
-    this.briefs = [
-      ...this.briefs.filter((item) => item.briefId !== brief.briefId),
-      brief,
-    ];
+    this.briefs = [...this.briefs.filter((item) => item.briefId !== brief.briefId), brief];
     return brief;
   }
 
@@ -536,30 +559,16 @@ export class MockApiClient implements ILearnGuardApiClient {
               evidenceFeatures: [...reason.evidenceFeatures],
             }))
           : current.reasons,
-      supportSuggestions:
-        edits.supportSuggestions !== undefined
-          ? [...edits.supportSuggestions]
-          : current.supportSuggestions,
-      limitations:
-        edits.limitations !== undefined
-          ? [...edits.limitations]
-          : current.limitations,
+      supportSuggestions: edits.supportSuggestions !== undefined ? [...edits.supportSuggestions] : current.supportSuggestions,
+      limitations: edits.limitations !== undefined ? [...edits.limitations] : current.limitations,
       editedAt: new Date().toISOString(),
     };
 
-    this.briefs = [
-      ...this.briefs.slice(0, index),
-      updated,
-      ...this.briefs.slice(index + 1),
-    ];
+    this.briefs = [...this.briefs.slice(0, index), updated, ...this.briefs.slice(index + 1)];
     return updated;
   }
 
-  async saveBriefDecision(
-    briefId: number,
-    decision: 'accepted' | 'rejected',
-    feedback?: string,
-  ): Promise<BriefDecision> {
+  async saveBriefDecision(briefId: number, decision: 'accepted' | 'rejected', feedback?: string): Promise<BriefDecision> {
     await this.delay();
 
     const index = this.briefs.findIndex((brief) => brief.briefId === briefId);
@@ -572,11 +581,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       status: decision === 'accepted' ? 'accepted' : 'rejected',
     };
 
-    this.briefs = [
-      ...this.briefs.slice(0, index),
-      updated,
-      ...this.briefs.slice(index + 1),
-    ];
+    this.briefs = [...this.briefs.slice(0, index), updated, ...this.briefs.slice(index + 1)];
     return {
       briefId,
       decision,
@@ -604,10 +609,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     await this.delay();
     const detail = this.evaluationDetails[runId];
     if (detail === undefined) {
-      throw this.error(
-        'HTTP_404',
-        `Không tìm thấy lần đánh giá "${runId}" (evaluation_not_found).`,
-      );
+      throw this.error('HTTP_404', `Không tìm thấy lần đánh giá "${runId}" (evaluation_not_found).`);
     }
     return detail;
   }
@@ -620,10 +622,7 @@ export class MockApiClient implements ILearnGuardApiClient {
   async triggerEvaluationRun(): Promise<EvaluationTriggerResult> {
     await this.delay();
     if (this.runStatus.status === 'running') {
-      throw this.error(
-        'HTTP_409',
-        'Một lần đánh giá đang chạy (evaluation_already_running).',
-      );
+      throw this.error('HTTP_409', 'Một lần đánh giá đang chạy (evaluation_already_running).');
     }
     const runId = `eval-ui-${Date.now()}`;
     const startedAt = new Date().toISOString();
@@ -814,10 +813,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       },
     ];
 
-    const scorecard = (
-      subject: string,
-      checks: EvaluationCheck[],
-    ): EvaluationScorecard => ({
+    const scorecard = (subject: string, checks: EvaluationCheck[]): EvaluationScorecard => ({
       schemaVersion: 'learnguard.eval.v1',
       runId,
       subject,
@@ -838,11 +834,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       [runId]: {
         runId,
         createdAt: finishedAt,
-        reports: [
-          scorecard('data', dataChecks),
-          scorecard('ml', mlChecks),
-          scorecard('llm', llmChecks),
-        ],
+        reports: [scorecard('data', dataChecks), scorecard('ml', mlChecks), scorecard('llm', llmChecks)],
       },
     };
     this.evaluationRuns = [
@@ -852,11 +844,7 @@ export class MockApiClient implements ILearnGuardApiClient {
         subjects: ['data', 'ml', 'llm'],
         combinedSummary: summary,
         overallStatus: 'warn',
-        reportsAvailable: [
-          'eval_data.json',
-          'eval_ml.json',
-          'eval_llm.json',
-        ],
+        reportsAvailable: ['eval_data.json', 'eval_ml.json', 'eval_llm.json'],
       },
       ...this.evaluationRuns,
     ];
@@ -885,9 +873,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     ];
   }
 
-  async createOrResumeChatSession(
-    params: CreateChatSessionParams,
-  ): Promise<ChatSession> {
+  async createOrResumeChatSession(params: CreateChatSessionParams): Promise<ChatSession> {
     await this.delay();
 
     const student = this.students.find(
@@ -923,9 +909,7 @@ export class MockApiClient implements ILearnGuardApiClient {
         codeModule: params.codeModule,
         codePresentation: params.codePresentation,
         userId: 1,
-        title:
-          params.title ||
-          `Tư vấn SV ${params.studentKey} (${params.codeModule}-${params.codePresentation})`,
+        title: params.title || `Tư vấn SV ${params.studentKey} (${params.codeModule}-${params.codePresentation})`,
         status: 'active',
         briefId: null,
         createdAt: now,
@@ -958,20 +942,13 @@ export class MockApiClient implements ILearnGuardApiClient {
     return session;
   }
 
-  async listChatMessages(
-    sessionId: number,
-    limit: number = 50,
-    offset: number = 0,
-  ): Promise<ChatMessage[]> {
+  async listChatMessages(sessionId: number, limit: number = 50, offset: number = 0): Promise<ChatMessage[]> {
     await this.delay();
     const messages = this.chatMessages.filter((m) => m.sessionId === sessionId);
     return messages.slice(offset, offset + limit);
   }
 
-  async sendChatMessage(
-    sessionId: number,
-    content: string,
-  ): Promise<ChatMessage> {
+  async sendChatMessage(sessionId: number, content: string): Promise<ChatMessage> {
     await this.delay();
 
     const session = this.chatSessions.find((s) => s.sessionId === sessionId);
@@ -979,17 +956,11 @@ export class MockApiClient implements ILearnGuardApiClient {
       throw this.error('CHAT_SESSION_NOT_FOUND', 'Không tìm thấy phiên chat.');
     }
     if (session.status !== 'active') {
-      throw this.error(
-        'CHAT_SESSION_NOT_ACTIVE',
-        `Phiên chat này đã kết thúc (${session.status}).`,
-      );
+      throw this.error('CHAT_SESSION_NOT_ACTIVE', `Phiên chat này đã kết thúc (${session.status}).`);
     }
 
     const student = this.students.find(
-      (s) =>
-        s.codeModule === session.codeModule &&
-        s.codePresentation === session.codePresentation &&
-        s.studentKey === session.studentKey,
+      (s) => s.codeModule === session.codeModule && s.codePresentation === session.codePresentation && s.studentKey === session.studentKey,
     );
 
     const now = new Date().toISOString();
@@ -1022,22 +993,15 @@ export class MockApiClient implements ILearnGuardApiClient {
       normalized.includes('nguyên nhân')
     ) {
       const riskScoreStr =
-        student?.riskScore !== null && student?.riskScore !== undefined
-          ? `${Math.round(student.riskScore * 100)}%`
-          : 'chưa có';
+        student?.riskScore !== null && student?.riskScore !== undefined ? `${Math.round(student.riskScore * 100)}%` : 'chưa có';
       const thresholdStr =
-        student?.threshold !== null && student?.threshold !== undefined
-          ? `${Math.round(student.threshold * 100)}%`
-          : '50%';
+        student?.threshold !== null && student?.threshold !== undefined ? `${Math.round(student.threshold * 100)}%` : '50%';
 
       replyText = `Sinh viên ${session.studentKey} có điểm nguy cơ dự đoán là ${riskScoreStr} (ngưỡng cảnh báo: ${thresholdStr}). Các yếu tố chính tác động đến dự đoán bao gồm:\n\n`;
 
       if (student && student.topSignals.length > 0) {
         student.topSignals.slice(0, 3).forEach((sig) => {
-          const dirText =
-            sig.direction === 'increases_risk'
-              ? 'làm tăng đáng kể nguy cơ'
-              : 'giảm nguy cơ';
+          const dirText = sig.direction === 'increases_risk' ? 'làm tăng đáng kể nguy cơ' : 'giảm nguy cơ';
           replyText += `- **${sig.featureName}**: Đóng góp ${sig.contribution.toFixed(2)} (${dirText}).\n`;
           citedEvidence.push({
             featureName: sig.featureName,
@@ -1047,7 +1011,8 @@ export class MockApiClient implements ILearnGuardApiClient {
           });
         });
       } else {
-        replyText += '- Số lượt tương tác trên hệ thống học tập VLE giảm dần trước mốc cutoff 27 ngày.\n- Tần suất nộp bài tập chưa đồng đều.';
+        replyText +=
+          '- Số lượt tương tác trên hệ thống học tập VLE giảm dần trước mốc cutoff 27 ngày.\n- Tần suất nộp bài tập chưa đồng đều.';
       }
     } else if (
       normalized.includes('sụt giảm') ||
@@ -1056,7 +1021,8 @@ export class MockApiClient implements ILearnGuardApiClient {
       normalized.includes('click') ||
       normalized.includes('vle')
     ) {
-      replyText = `Phân tích dữ liệu VLE cho sinh viên ${session.studentKey} cho thấy:\n\n` +
+      replyText =
+        `Phân tích dữ liệu VLE cho sinh viên ${session.studentKey} cho thấy:\n\n` +
         `- **Giai đoạn trước khóa & tuần 1–2**: Sinh viên duy trì hoạt động tương đối tốt (truy cập tài liệu và diễn đàn).\n` +
         `- **Tuần 3 trở đi**: Bắt đầu xuất hiện xu hướng sụt giảm rõ rệt. Lượt truy cập tài liệu môn học giảm hơn 65% so với tuần 2.\n` +
         `- **Tuần 4**: Tương tác gần như ngưng trệ, sinh viên hầu như không đăng nhập hệ thống VLE trước ngày cắt (cutoff_day 27).\n\n` +
@@ -1078,7 +1044,8 @@ export class MockApiClient implements ILearnGuardApiClient {
       normalized.includes('trễ') ||
       normalized.includes('assessment')
     ) {
-      replyText = `Về tình hình bài tập và đánh giá của sinh viên ${session.studentKey}:\n\n` +
+      replyText =
+        `Về tình hình bài tập và đánh giá của sinh viên ${session.studentKey}:\n\n` +
         `- Đã có bài đánh giá đầu kỳ (TMA 01): Sinh viên nộp trễ so với thời hạn quy định, điểm số đạt mức trung bình thấp (khoảng 45/100).\n` +
         `- Chưa hoàn thành quiz kiểm tra kiến thức tuần 3.\n` +
         `- **Khuyến nghị**: Cần nhắc nhở sinh viên về bài tập đánh giá tiếp theo (trọng số 20%), vì trượt bài tập này sẽ làm tăng nguy cơ không đủ điều kiện dự thi cuối kỳ.`;
@@ -1099,7 +1066,8 @@ export class MockApiClient implements ILearnGuardApiClient {
       normalized.includes('kế hoạch') ||
       normalized.includes('soạn')
     ) {
-      replyText = `Dưới đây là kịch bản trao đổi và kế hoạch can thiệp đề xuất cho Cố vấn:\n\n` +
+      replyText =
+        `Dưới đây là kịch bản trao đổi và kế hoạch can thiệp đề xuất cho Cố vấn:\n\n` +
         `**1. Mục tiêu trao đổi:**\n` +
         `- Tìm hiểu lý do sinh viên sụt giảm tương tác từ tuần 3.\n` +
         `- Động viên tinh thần và cung cấp hướng dẫn bù đắp bài tập đã trễ.\n\n` +
@@ -1137,23 +1105,13 @@ export class MockApiClient implements ILearnGuardApiClient {
     return { fields: suggestByKeyword(advisorNote), source: 'rules' };
   }
 
-  async finalizeChatToBrief(
-    sessionId: number,
-    params?: FinalizeBriefParams,
-  ): Promise<AdvisorBrief> {
+  async finalizeChatToBrief(sessionId: number, params?: FinalizeBriefParams): Promise<AdvisorBrief> {
     await this.delay();
 
     const session = this.chatSessions.find((s) => s.sessionId === sessionId);
     if (!session) {
       throw this.error('CHAT_SESSION_NOT_FOUND', 'Không tìm thấy phiên chat.');
     }
-
-    const student = this.students.find(
-      (s) =>
-        s.codeModule === session.codeModule &&
-        s.codePresentation === session.codePresentation &&
-        s.studentKey === session.studentKey,
-    );
 
     const existing = this.briefs.find(
       (brief) =>
@@ -1208,10 +1166,7 @@ export class MockApiClient implements ILearnGuardApiClient {
     session.updatedAt = new Date().toISOString();
 
     // Store in briefs list
-    this.briefs = [
-      ...this.briefs.filter((b) => b.briefId !== briefId),
-      finalizedBrief,
-    ];
+    this.briefs = [...this.briefs.filter((b) => b.briefId !== briefId), finalizedBrief];
 
     return finalizedBrief;
   }
@@ -1225,10 +1180,7 @@ export class MockApiClient implements ILearnGuardApiClient {
       if (filters.codeModule && student.codeModule !== filters.codeModule) {
         return false;
       }
-      if (
-        filters.codePresentation &&
-        student.codePresentation !== filters.codePresentation
-      ) {
+      if (filters.codePresentation && student.codePresentation !== filters.codePresentation) {
         return false;
       }
       if (filters.studentKey && student.studentKey !== filters.studentKey) {

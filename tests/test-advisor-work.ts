@@ -4,9 +4,21 @@ import { shownRowCount } from '../src/pages/AdvisorWorkPage';
 import type { Week } from '../src/pages/AdvisorWorkPage';
 
 export function runAdvisorWorkTests(): void {
-  const item = (id: number) => ({ code_module: 'AAA', code_presentation: '2014J', student_key: `s${id}`, category: 'not_recently_contacted' });
-  const week = (over: object) => ({ followups: [], assigned: 5, modules: [], predictions: null,
-    priority: { today: '2026-01-01', items: [item(1), item(2), item(3)], needs_review: { total: 1, items: [item(4)] } }, ...over }) as unknown as Week;
+  const item = (id: number) => ({
+    code_module: 'AAA',
+    code_presentation: '2014J',
+    student_key: `s${id}`,
+    category: 'not_recently_contacted',
+  });
+  const week = (over: object) =>
+    ({
+      followups: [],
+      assigned: 5,
+      modules: [],
+      predictions: null,
+      priority: { today: '2026-01-01', items: [item(1), item(2), item(3)], needs_review: { total: 1, items: [item(4)] } },
+      ...over,
+    }) as unknown as Week;
   assert.equal(shownRowCount(week({}), 15), 4);
   assert.ok(shownRowCount(week({}), 2) < 4);
   assert.equal(shownRowCount(week({ assigned: 0 }), 15), 0);
