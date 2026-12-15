@@ -13,15 +13,15 @@ export const toRef = (s: Ref): Ref => ({ code_module: s.code_module, code_presen
 export const count = (value: number): string => value.toLocaleString('vi-VN');
 
 export function toggleRef(selected: Ref[], student: Ref): Ref[] {
-  return selected.some(s => refKey(s) === refKey(student))
-    ? selected.filter(s => refKey(s) !== refKey(student))
+  return selected.some((s) => refKey(s) === refKey(student))
+    ? selected.filter((s) => refKey(s) !== refKey(student))
     : [...selected, toRef(student)];
 }
 
 /** Ticks every row of the page, or clears them when all are already ticked. */
 export function togglePage(selected: Ref[], page: Ref[]): Ref[] {
-  const chosen = new Map(selected.map(s => [refKey(s), s]));
-  const all = page.every(s => chosen.has(refKey(s)));
+  const chosen = new Map(selected.map((s) => [refKey(s), s]));
+  const all = page.every((s) => chosen.has(refKey(s)));
   for (const s of page) {
     if (all) chosen.delete(refKey(s));
     else chosen.set(refKey(s), toRef(s));
@@ -38,10 +38,19 @@ export async function collectAll(fetchPage: (offset: number) => Promise<Page<Ref
   }
 }
 
-export interface BatchResult { done: number; total: number; remaining: Ref[]; error: unknown }
+export interface BatchResult {
+  done: number;
+  total: number;
+  remaining: Ref[];
+  error: unknown;
+}
 
 /** Stops at the first failed batch; earlier batches stay saved and are counted in `done`. */
-export async function runBatches(students: Ref[], send: (batch: Ref[]) => Promise<number>, onProgress: (done: number, total: number) => void = () => undefined): Promise<BatchResult> {
+export async function runBatches(
+  students: Ref[],
+  send: (batch: Ref[]) => Promise<number>,
+  onProgress: (done: number, total: number) => void = () => undefined,
+): Promise<BatchResult> {
   const total = students.length;
   let done = 0;
   for (let start = 0; start < total; start += BATCH_SIZE) {
@@ -82,5 +91,5 @@ export function reassignWarning(students: number, advisorName: string): string {
 /** "Name (185 SV)"; the count is left out while the load figures are unavailable. */
 export function advisorOption(advisor: Advisor, loads: AdvisorLoad[] | null): string {
   if (!loads) return advisor.full_name;
-  return `${advisor.full_name} (${count(loads.find(l => l.advisor_id === advisor.user_id)?.students ?? 0)} SV)`;
+  return `${advisor.full_name} (${count(loads.find((l) => l.advisor_id === advisor.user_id)?.students ?? 0)} SV)`;
 }

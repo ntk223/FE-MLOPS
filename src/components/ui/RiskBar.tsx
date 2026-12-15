@@ -29,9 +29,15 @@ export function RiskBar({ riskScore, threshold, uncertainty, scoreLabel = 'Đi�
   const clamped = Math.min(1, Math.max(0, riskScore));
   return (
     <div className={styles.risk}>
-      <div className={styles.riskTrack} role="img" aria-label={`Điểm nguy cơ ${formatPercent(riskScore)}, ngưỡng ${formatPercent(threshold)}`}>
+      <div
+        className={styles.riskTrack}
+        role="img"
+        aria-label={`Điểm nguy cơ ${formatPercent(riskScore)}, ngưỡng ${formatPercent(threshold)}`}
+      >
         <div className={`${styles.riskFill} ${resolveTone(clamped, threshold)}`} style={{ width: `${clamped * 100}%` }} />
-        {threshold !== null ? <div className={styles.riskMark} style={{ left: `calc(${Math.min(1, Math.max(0, threshold)) * 100}% - 1px)` }} /> : null}
+        {threshold !== null ? (
+          <div className={styles.riskMark} style={{ left: `calc(${Math.min(1, Math.max(0, threshold)) * 100}% - 1px)` }} />
+        ) : null}
       </div>
       <span className={styles.meta}>
         {scoreLabel} <strong>{formatPercent(riskScore)}</strong>

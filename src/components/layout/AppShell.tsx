@@ -66,32 +66,56 @@ export function AppShell({ children, displayName, role, onLogout }: AppShellProp
   useEffect(() => {
     let active = true;
     setProvenance(null);
-    void reportsApi.systemInfo().then(info => {
-      if (active) setProvenance(info);
-    }).catch(() => undefined);
-    return () => { active = false; };
+    void reportsApi
+      .systemInfo()
+      .then((info) => {
+        if (active) setProvenance(info);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [role]);
   // `/` is the advisor's work list too, so the menu entry stays lit there.
   const current = role === 'advisor' && pathname === '/' ? '/priority-list' : pathname;
 
   return (
     <div className={styles.shell}>
-      <a href="#main-content" className={styles.skipLink}>Bỏ qua điều hướng</a>
-      <aside className={open ? `${styles.sidebar} ${styles.open}` : styles.sidebar} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+      <a href="#main-content" className={styles.skipLink}>
+        Bỏ qua điều hướng
+      </a>
+      <aside
+        className={open ? `${styles.sidebar} ${styles.open}` : styles.sidebar}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false);
+        }}
+      >
         <div className={styles.brandRow}>
           <NavLink to="/" className={styles.brand}>
             <AcademicMark />
             <span>LearnGuard</span>
           </NavLink>
-          <button type="button" className={styles.menuButton} aria-expanded={open} aria-controls="app-menu" aria-label={open ? 'Đóng menu' : 'Mở menu'} onClick={() => setOpen((v) => !v)}>
+          <button
+            type="button"
+            className={styles.menuButton}
+            aria-expanded={open}
+            aria-controls="app-menu"
+            aria-label={open ? 'Đóng menu' : 'Mở menu'}
+            onClick={() => setOpen((v) => !v)}
+          >
             <Icon name={open ? 'close' : 'menu'} size={22} />
           </button>
         </div>
         <div id="app-menu" className={styles.menu}>
           <nav aria-label="Điều hướng chính" className={styles.nav}>
             {NAV[role].map((entry) => (
-              <NavLink key={entry.to} to={entry.to} end={entry.end} aria-current={current === entry.to ? 'page' : undefined}
-                className={({ isActive }) => `${styles.navLink} ${isActive || current === entry.to ? styles.active : ''}`}>
+              <NavLink
+                key={entry.to}
+                to={entry.to}
+                end={entry.end}
+                aria-current={current === entry.to ? 'page' : undefined}
+                className={({ isActive }) => `${styles.navLink} ${isActive || current === entry.to ? styles.active : ''}`}
+              >
                 <Icon name={entry.icon} />
                 {entry.label}
               </NavLink>

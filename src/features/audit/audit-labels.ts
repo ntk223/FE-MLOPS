@@ -85,12 +85,24 @@ export function actionTone(action: string): ActionTone {
 
 export function entityLabel(entity: string): string {
   const labels: Record<string, string> = {
-    predictions: 'Dự đoán', prediction: 'Dự đoán', student: 'Sinh viên',
-    brief: 'Bản tóm tắt', evaluations: 'Đánh giá', evaluation: 'Đánh giá',
-    ml_prediction: 'Dự đoán mô hình', assignment: 'Phân công', intervention: 'Liên hệ hỗ trợ',
-    assessment: 'Đánh giá cảnh báo', deferral: 'Hoãn liên hệ', manual_flag: 'Thêm thủ công',
-    feedback: 'Phản hồi', outcome: 'Kết quả cuối kỳ', auth: 'Đăng nhập', endpoint: 'Chức năng',
-    chat_session: 'Trợ lý AI', demo_seed_v2: 'Dữ liệu demo',
+    predictions: 'Dự đoán',
+    prediction: 'Dự đoán',
+    student: 'Sinh viên',
+    brief: 'Bản tóm tắt',
+    evaluations: 'Đánh giá',
+    evaluation: 'Đánh giá',
+    ml_prediction: 'Dự đoán mô hình',
+    assignment: 'Phân công',
+    intervention: 'Liên hệ hỗ trợ',
+    assessment: 'Đánh giá cảnh báo',
+    deferral: 'Hoãn liên hệ',
+    manual_flag: 'Thêm thủ công',
+    feedback: 'Phản hồi',
+    outcome: 'Kết quả cuối kỳ',
+    auth: 'Đăng nhập',
+    endpoint: 'Chức năng',
+    chat_session: 'Trợ lý AI',
+    demo_seed_v2: 'Dữ liệu demo',
   };
   return labels[entity] ?? 'Đối tượng hệ thống';
 }

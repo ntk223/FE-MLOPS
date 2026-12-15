@@ -5,7 +5,8 @@ import { isForbidden } from '../advisor/work';
 export async function cleanCoverageCsv(blob: Blob): Promise<Blob> {
   const source = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await blob.arrayBuffer());
   const rows: string[][] = [[]];
-  let field = '', quoted = false;
+  let field = '',
+    quoted = false;
   for (let i = 0; i < source.length; i++) {
     const char = source[i];
     if (char === '"') {
@@ -13,7 +14,8 @@ export async function cleanCoverageCsv(blob: Blob): Promise<Blob> {
       if (quoted && source[i + 1] === '"') field += source[++i];
       else quoted = !quoted;
     } else if (!quoted && (char === ',' || char === '\n' || char === '\r')) {
-      rows[rows.length - 1].push(field); field = '';
+      rows[rows.length - 1].push(field);
+      field = '';
       if (char !== ',') {
         const newline = char === '\r' && source[i + 1] === '\n' ? char + source[++i] : char;
         rows.push([newline]);
@@ -21,14 +23,20 @@ export async function cleanCoverageCsv(blob: Blob): Promise<Blob> {
     } else field += char;
   }
   rows[rows.length - 1].push(field);
-  const decode = (value: string) => value.replace(/^\uFEFF/, '').replace(/^"(.*)"$/s, '$1').replace(/""/g, '"');
-  const column = rows[0].findIndex(value => decode(value) === 'code_module');
+  const decode = (value: string) =>
+    value
+      .replace(/^\uFEFF/, '')
+      .replace(/^"(.*)"$/s, '$1')
+      .replace(/""/g, '"');
+  const column = rows[0].findIndex((value) => decode(value) === 'code_module');
   if (column < 0) return blob;
-  const result = rows.map((row, index) => {
-    const offset = index ? 1 : 0;
-    if (index && row[column + offset] !== undefined && decode(row[column + offset]) === 'Không có dữ liệu') row[column + offset] = '';
-    return (index ? row[0] : '') + row.slice(offset).join(',');
-  }).join('');
+  const result = rows
+    .map((row, index) => {
+      const offset = index ? 1 : 0;
+      if (index && row[column + offset] !== undefined && decode(row[column + offset]) === 'Không có dữ liệu') row[column + offset] = '';
+      return (index ? row[0] : '') + row.slice(offset).join(',');
+    })
+    .join('');
   return new Blob([result], { type: blob.type });
 }
 

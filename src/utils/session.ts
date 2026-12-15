@@ -15,7 +15,9 @@ function isAdvisorSession(value: unknown): value is AdvisorSession {
   return (
     typeof record.accessToken === 'string' &&
     record.accessToken.length > 0 &&
-    typeof record.expiresAt === 'number' && Number.isFinite(record.expiresAt) && record.expiresAt > Date.now() &&
+    typeof record.expiresAt === 'number' &&
+    Number.isFinite(record.expiresAt) &&
+    record.expiresAt > Date.now() &&
     (record.role === 'advisor' || record.role === 'admin' || record.role === 'manager') &&
     typeof record.displayName === 'string'
   );

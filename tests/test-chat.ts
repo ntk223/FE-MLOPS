@@ -68,7 +68,10 @@ export async function runChatTests() {
   const vleReply = await chatService.sendMessage(session.sessionId, vleQuestion);
   assert.strictEqual(vleReply.role, 'assistant');
   assert(vleReply.content.includes('tuần 3'), 'Phản hồi phải phân tích mốc tuần 3');
-  assert(vleReply.citedEvidence.some((e) => e.featureName.includes('click') || e.featureName.includes('trend')), 'Phải trích dẫn chỉ số clicks');
+  assert(
+    vleReply.citedEvidence.some((e) => e.featureName.includes('click') || e.featureName.includes('trend')),
+    'Phải trích dẫn chỉ số clicks',
+  );
   console.log(`  ✓ Trợ lý phân tích chi tiết dữ liệu click theo tuần và độ dốc suy giảm`);
 
   // 7. Test advisor asking for intervention script and email draft
@@ -97,7 +100,10 @@ export async function runChatTests() {
   assert.strictEqual(finalizedBrief.codePresentation, studentRef.codePresentation);
   assert(finalizedBrief.reasons.length >= 2, 'Brief phải tổng hợp các lý do rủi ro từ cuộc hội thoại');
   assert(finalizedBrief.supportSuggestions.length >= 2, 'Brief phải có đề xuất hỗ trợ');
-  assert(finalizedBrief.limitations.some((l) => l.includes(advisorNotes)), 'Ghi chú của cố vấn phải được lưu trong limitations');
+  assert(
+    finalizedBrief.limitations.some((l) => l.includes(advisorNotes)),
+    'Ghi chú của cố vấn phải được lưu trong limitations',
+  );
   console.log(`  ✓ Đã tổng hợp thành công Brief #${finalizedBrief.briefId} (version ${finalizedBrief.version})`);
   console.log(`    - Tóm tắt: ${finalizedBrief.summary}`);
   console.log(`    - Số lý do: ${finalizedBrief.reasons.length}`);
@@ -108,16 +114,18 @@ export async function runChatTests() {
   const checkedSession = await chatService.getSession(session.sessionId);
   assert.strictEqual(checkedSession.status, 'finalized', 'Trạng thái phiên phải đổi thành finalized');
   assert.strictEqual(checkedSession.briefId, finalizedBrief.briefId, 'Phiên phải liên kết đúng briefId');
-  console.log(`  ✓ Phiên #${checkedSession.sessionId} chuyển sang trạng thái: ${checkedSession.status}, gắn với briefId: ${checkedSession.briefId}`);
+  console.log(
+    `  ✓ Phiên #${checkedSession.sessionId} chuyển sang trạng thái: ${checkedSession.status}, gắn với briefId: ${checkedSession.briefId}`,
+  );
 
   // 11. Test that sending message on finalized session is rejected
   console.log('\n[Test 11] Không cho phép gửi tin nhắn trên phiên đã chốt');
   let rejected = false;
   try {
     await chatService.sendMessage(session.sessionId, 'Thêm câu hỏi sau khi đã chốt');
-  } catch (err: any) {
+  } catch (err) {
     rejected = true;
-    console.log(`  ✓ Bị từ chối hợp lệ: ${err.message}`);
+    console.log(`  ✓ Bị từ chối hợp lệ: ${(err as Error).message}`);
   }
   assert(rejected, 'Gửi tin nhắn trên phiên đã chốt phải ném lỗi');
 

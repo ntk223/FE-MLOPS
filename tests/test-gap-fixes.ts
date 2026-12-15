@@ -52,10 +52,21 @@ export async function runGapFixTests(): Promise<void> {
     const coverage = page('/coverage');
     assert.match(coverage, /Độ phủ hỗ trợ/);
     assert.doesNotMatch(coverage, /Việc tuần này|Không có quyền truy cập/);
-    const totals = renderToStaticMarkup(createElement(CoverageTotals, {
-      totals: { students: 40, needing_contact: 12, contacted_last_7d: 6, not_yet_contacted: 5, needs_review: 3, follow_ups_overdue: 2, student_key: 'SV-SECRET' } as never,
-    }));
-    for (const text of ['SV theo dõi', '>40<', 'Cần liên hệ', '>12<', '>50%<', '6 / 12', '>5<', 'Ca quá hạn', '>2<']) assert.ok(totals.includes(text), text);
+    const totals = renderToStaticMarkup(
+      createElement(CoverageTotals, {
+        totals: {
+          students: 40,
+          needing_contact: 12,
+          contacted_last_7d: 6,
+          not_yet_contacted: 5,
+          needs_review: 3,
+          follow_ups_overdue: 2,
+          student_key: 'SV-SECRET',
+        } as never,
+      }),
+    );
+    for (const text of ['SV theo dõi', '>40<', 'Cần liên hệ', '>12<', '>50%<', '6 / 12', '>5<', 'Ca quá hạn', '>2<'])
+      assert.ok(totals.includes(text), text);
     assert.doesNotMatch(totals, /SV-SECRET/);
     for (const path of ['/priority-list', '/follow-ups', '/overview', '/audit', '/predictions/AAA/2014J/1']) {
       assert.match(page(path), /Không có quyền truy cập/, path);
@@ -89,8 +100,22 @@ export async function runGapFixTests(): Promise<void> {
     assert.ok(validateContact('contacted', '', '2026-01-02', '2026-02-01', '2026-01-01'));
     assert.ok(validateContact('contacted', '', '2026-01-01', '2026-02-01', null));
 
-    const record: Contact = { code_module: 'AAA', code_presentation: '2014J', student_key: '1', intervention_id: 7, advisor_name: 'A', channel: 'email', status: 'contacted', note: null, outcome: null, follow_up_date: '2020-01-01', created_at: '2020-01-01T00:00:00Z', contacted_at: null };
-    const form = (contact: Contact | null): string => renderToStaticMarkup(createElement(ContactForm, { student: record, contact, onSaved: noop, onCancel: noop }));
+    const record: Contact = {
+      code_module: 'AAA',
+      code_presentation: '2014J',
+      student_key: '1',
+      intervention_id: 7,
+      advisor_name: 'A',
+      channel: 'email',
+      status: 'contacted',
+      note: null,
+      outcome: null,
+      follow_up_date: '2020-01-01',
+      created_at: '2020-01-01T00:00:00Z',
+      contacted_at: null,
+    };
+    const form = (contact: Contact | null): string =>
+      renderToStaticMarkup(createElement(ContactForm, { student: record, contact, onSaved: noop, onCancel: noop }));
     assert.match(form(record), /type="date" value="2020-01-01"/);
     assert.doesNotMatch(form(record), /min="/);
     const fields = { channel: 'email', status: 'closed', note: '', outcome: 'Xong' };
@@ -112,14 +137,20 @@ export async function runGapFixTests(): Promise<void> {
     // (5) 403: no-access message, no retry
     for (const body of [{ detail: { code: 'FORBIDDEN', message: 'x' } }, { detail: 'Forbidden' }]) {
       reply(403, body);
-      const error = await client.request('/coverage/summary').then(() => null, (e: unknown) => e);
+      const error = await client.request('/coverage/summary').then(
+        () => null,
+        (e: unknown) => e,
+      );
       assert.ok(isForbidden(error));
       const html = renderToStaticMarkup(createElement(LoadError, { error, message: 'Không thể tải.', onRetry: noop }));
       assert.match(html, /Bạn không có quyền xem nội dung này/);
       assert.doesNotMatch(html, /Thử lại|<button/);
     }
     reply(500, { detail: 'boom' });
-    const failure = await client.request('/coverage/summary').then(() => null, (e: unknown) => e);
+    const failure = await client.request('/coverage/summary').then(
+      () => null,
+      (e: unknown) => e,
+    );
     assert.equal(isForbidden(failure), false);
     assert.match(renderToStaticMarkup(createElement(LoadError, { error: failure, message: 'Không thể tải.', onRetry: noop })), /Thử lại/);
     console.log('GAP fixes: manager coverage, route guards, follow-up dates, rounding and 403 states.');

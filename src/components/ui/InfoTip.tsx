@@ -4,7 +4,15 @@ import { Icon } from './Icon';
 import styles from './ui.module.css';
 
 /** Help text behind an info button; closes on Escape or on a click elsewhere. */
-export function InfoTip({ label = 'Giải thích', end = false, children }: { label?: string; end?: boolean; children: ReactNode }): ReactElement {
+export function InfoTip({
+  label = 'Giải thích',
+  end = false,
+  children,
+}: {
+  label?: string;
+  end?: boolean;
+  children: ReactNode;
+}): ReactElement {
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
@@ -14,11 +22,16 @@ export function InfoTip({ label = 'Giải thích', end = false, children }: { la
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
   }, []);
   return (
     <details ref={box} className={end ? `${styles.tip} ${styles.tipEnd}` : styles.tip}>
-      <summary aria-label={label} title={label}><Icon name="info" /></summary>
+      <summary aria-label={label} title={label}>
+        <Icon name="info" />
+      </summary>
       <div className={styles.tipBody}>{children}</div>
     </details>
   );

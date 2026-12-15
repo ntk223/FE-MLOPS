@@ -5,8 +5,21 @@ import { BoardMetricsView, CoverageTotals, CoverageView, LOW } from '../src/page
 import { DemoClockView } from '../src/components/DemoClockBar';
 import { mockBoard, mockMetrics } from '../src/mocks/board-data';
 import {
-  NO_FILTER, addDays, boardApi, boardError, checkDismiss, filterItems, mainModule, moduleOptions, moveLocal, moveTargets,
-  nextMonday, reasonOptions, snoozeDate, sortItems, validSnooze,
+  NO_FILTER,
+  addDays,
+  boardApi,
+  boardError,
+  checkDismiss,
+  filterItems,
+  mainModule,
+  moduleOptions,
+  moveLocal,
+  moveTargets,
+  nextMonday,
+  reasonOptions,
+  snoozeDate,
+  sortItems,
+  validSnooze,
 } from '../src/features/advisor/board-api';
 import { html, noop, route, withBrowser } from './ui-helpers';
 
@@ -38,7 +51,10 @@ function rules(): void {
   // backlog filters
   const backlog = board.columns.backlog;
   assert.deepEqual(moduleOptions(backlog), ['AAA', 'BBB', 'EEE']);
-  assert.deepEqual(reasonOptions(backlog).map(r => r.code), ['model_flag', 'low_score', 'missed_deadline']);
+  assert.deepEqual(
+    reasonOptions(backlog).map((r) => r.code),
+    ['model_flag', 'low_score', 'missed_deadline'],
+  );
   assert.equal(filterItems(backlog, { ...NO_FILTER, module: 'BBB' }).length, 1);
   assert.equal(filterItems(backlog, { ...NO_FILTER, reason: 'missed_deadline' }).length, 1);
   assert.equal(filterItems(backlog, { ...NO_FILTER, age: '7' }).length, 2);
@@ -75,7 +91,8 @@ function screens(): void {
   assert.match(limited, /SV 19/);
   assert.doesNotMatch(limited, />SV 20</);
   for (const title of ['Hôm nay', 'Tuần này', 'Backlog', 'Đã hoãn', 'Xong']) assert.ok(view.includes(`${title} <span`), title);
-  for (const text of ['Xấu đi', 'Đã học lại', 'Tồn lâu', 'Tự thêm', 'Đã liên hệ', 'Không còn học', 'Quay lại ngày 14/12']) assert.ok(view.includes(text), text);
+  for (const text of ['Xấu đi', 'Đã học lại', 'Tồn lâu', 'Tự thêm', 'Đã liên hệ', 'Không còn học', 'Quay lại ngày 14/12'])
+    assert.ok(view.includes(text), text);
   assert.match(view, /Cập nhật tình trạng sinh viên/);
   assert.match(view, /<button[^>]*aria-label="Chuyển thẻ sang cột khác"/, 'keyboard and touch move menu');
   assert.match(view, /aria-pressed="true"[^>]*aria-label="Bỏ ghim SV 1021"/);
@@ -92,7 +109,9 @@ function screens(): void {
   assert.doesNotMatch(view, /\bAUC\b|\bscore\b|risk_score|threshold|Snooze|Dismiss/);
   assert.match(view, /aria-expanded="true"[^>]*aria-controls="column-today"/, 'collapsible phone columns');
 
-  const empty = html(<BoardView board={{ ...board, columns: { ...board.columns, backlog: [] }, totals: { ...board.totals, backlog: 0 } }} />);
+  const empty = html(
+    <BoardView board={{ ...board, columns: { ...board.columns, backlog: [] }, totals: { ...board.totals, backlog: 0 } }} />,
+  );
   assert.match(empty, /Chưa có sinh viên\./);
   assert.doesNotMatch(empty, /Lọc backlog/);
   const none = html(<BoardView board={board} filter={{ module: 'ZZZ', reason: '', age: '' }} />);
@@ -101,7 +120,10 @@ function screens(): void {
   const snooze = html(<SnoozeDialog today="2026-12-10" count={1} busy={false} error="" onSubmit={noop} onClose={noop} />);
   for (const text of ['1 ngày', '3 ngày', 'Tuần sau', 'Chọn ngày']) assert.ok(snooze.includes(text), text);
   assert.match(snooze, /min="2026-12-11"/);
-  assert.match(html(<SnoozeDialog today="2026-12-10" count={3} busy={false} error="" onSubmit={noop} onClose={noop} />), /Hoãn 3 sinh viên/);
+  assert.match(
+    html(<SnoozeDialog today="2026-12-10" count={3} busy={false} error="" onSubmit={noop} onClose={noop} />),
+    /Hoãn 3 sinh viên/,
+  );
 
   const dismiss = html(<DismissDialog count={1} busy={false} error="Không thể bỏ qua." onSubmit={noop} onClose={noop} />);
   for (const text of ['Đã liên hệ rồi', 'Không còn học', 'Không đáng lo', 'Lý do khác', 'Lý do *']) assert.ok(dismiss.includes(text), text);
@@ -132,42 +154,125 @@ function routes(): void {
 
 function coverage(): void {
   // single cells are hidden, the rest of the row stays
-  const totals = html(<CoverageTotals totals={{ students: 40, needing_contact: 12, contacted_last_7d: null, not_yet_contacted: null, needs_review: 3, follow_ups_overdue: 2 } as never} />);
+  const totals = html(
+    <CoverageTotals
+      totals={
+        {
+          students: 40,
+          needing_contact: 12,
+          contacted_last_7d: null,
+          not_yet_contacted: null,
+          needs_review: 3,
+          follow_ups_overdue: 2,
+        } as never
+      }
+    />,
+  );
   assert.ok(totals.includes('<strong>40</strong>') && totals.includes('<strong>12</strong>') && totals.includes('<strong>2</strong>'));
   // the detail line and the not-yet-contacted card; the rate has a hidden input, so it is not a "<10"
   assert.equal((totals.match(/&lt;10/g) ?? []).length, 2);
   assert.ok(totals.includes('<strong>Ẩn để bảo vệ số nhỏ</strong>'));
   assert.doesNotMatch(totals, /NaN|—|<strong><\/strong>/);
-  const allHidden = html(<CoverageTotals totals={{ students: null, needing_contact: null, contacted_last_7d: null, not_yet_contacted: null, needs_review: null, follow_ups_overdue: null, suppressed: true } as never} />);
+  const allHidden = html(
+    <CoverageTotals
+      totals={
+        {
+          students: null,
+          needing_contact: null,
+          contacted_last_7d: null,
+          not_yet_contacted: null,
+          needs_review: null,
+          follow_ups_overdue: null,
+          suppressed: true,
+        } as never
+      }
+    />,
+  );
   assert.equal((allHidden.match(/<strong>&lt;10<\/strong>/g) ?? []).length, 4);
   assert.doesNotMatch(allHidden, /NaN|>0<|—/);
-  const row = (patch: object) => ({ code_module: 'AAA', students: 30, needing_contact: 12, contacted_last_7d: null, not_yet_contacted: 4, needs_review: null, follow_ups_overdue: 0, ...patch });
-  const view = html(<CoverageView data={{
-    generated_at: '2026-12-10T00:00:00Z',
-    totals: row({ code_module: undefined }),
-    by_module: [row({}), row({ code_module: 'BBB', suppressed: true, students: null, needing_contact: null, not_yet_contacted: null, follow_ups_overdue: null })],
-    by_advisor: [],
-  } as never} error={null} retry={noop} />);
-  assert.match(view, /<td>30<\/td><td>12<\/td><td>&lt;10<\/td><td>Ẩn để bảo vệ số nhỏ<\/td><td>4<\/td><td>&lt;10<\/td>/, 'cells, derived column included');
+  const row = (patch: object) => ({
+    code_module: 'AAA',
+    students: 30,
+    needing_contact: 12,
+    contacted_last_7d: null,
+    not_yet_contacted: 4,
+    needs_review: null,
+    follow_ups_overdue: 0,
+    ...patch,
+  });
+  const view = html(
+    <CoverageView
+      data={
+        {
+          generated_at: '2026-12-10T00:00:00Z',
+          totals: row({ code_module: undefined }),
+          by_module: [
+            row({}),
+            row({
+              code_module: 'BBB',
+              suppressed: true,
+              students: null,
+              needing_contact: null,
+              not_yet_contacted: null,
+              follow_ups_overdue: null,
+            }),
+          ],
+          by_advisor: [],
+        } as never
+      }
+      error={null}
+      retry={noop}
+    />,
+  );
+  assert.match(
+    view,
+    /<td>30<\/td><td>12<\/td><td>&lt;10<\/td><td>Ẩn để bảo vệ số nhỏ<\/td><td>4<\/td><td>&lt;10<\/td>/,
+    'cells, derived column included',
+  );
   // a hidden row: hidden counts are <10, the figure derived from them says why, and its bar has the same
   assert.match(view, /<th scope="row">BBB<\/th>(<td>&lt;10<\/td>){3}<td>Ẩn để bảo vệ số nhỏ<\/td>(<td>&lt;10<\/td>){2}/);
   assert.match(view, /<strong>BBB<\/strong><span>&lt;10 \/ &lt;10 đã liên hệ<\/span>/);
   assert.doesNotMatch(view, /NaN|undefined|aria-label="BBB/);
   // derived column: one null input is enough
-  const derived = html(<CoverageView data={{ generated_at: '2026-12-10T00:00:00Z', totals: row({ code_module: undefined }),
-    by_module: [row({ contacted_last_7d: 5 }), row({ code_module: 'CCC', needing_contact: null, contacted_last_7d: 5 })], by_advisor: [] } as never} error={null} retry={noop} />);
+  const derived = html(
+    <CoverageView
+      data={
+        {
+          generated_at: '2026-12-10T00:00:00Z',
+          totals: row({ code_module: undefined }),
+          by_module: [row({ contacted_last_7d: 5 }), row({ code_module: 'CCC', needing_contact: null, contacted_last_7d: 5 })],
+          by_advisor: [],
+        } as never
+      }
+      error={null}
+      retry={noop}
+    />,
+  );
   assert.match(derived, /<td>30<\/td><td>12<\/td><td>5<\/td><td>7<\/td>/);
   assert.match(derived, /<th scope="row">CCC<\/th><td>30<\/td><td>&lt;10<\/td><td>5<\/td><td>Ẩn để bảo vệ số nhỏ<\/td>/);
   assert.match(derived, /<strong>CCC<\/strong><span>5 \/ &lt;10 đã liên hệ<\/span>/);
   // advisor table and closed outcomes: null cells and a null outcome map
-  const advisors = html(<CoverageView data={{ generated_at: '2026-12-10T00:00:00Z', totals: { ...row({ code_module: undefined }), closed_by_outcome: { resolved: null, referred: 3 } },
-    by_module: [row({})], by_advisor: [{ advisor_id: 1, advisor_name: 'A', ...row({ students: null, open_cases: null }) }] } as never} error={null} retry={noop} />);
+  const advisors = html(
+    <CoverageView
+      data={
+        {
+          generated_at: '2026-12-10T00:00:00Z',
+          totals: { ...row({ code_module: undefined }), closed_by_outcome: { resolved: null, referred: 3 } },
+          by_module: [row({})],
+          by_advisor: [{ advisor_id: 1, advisor_name: 'A', ...row({ students: null, open_cases: null }) }],
+        } as never
+      }
+      error={null}
+      retry={noop}
+    />,
+  );
   assert.match(advisors, /<th scope="row">A<\/th><td>&lt;10<\/td><td>12<\/td><td>&lt;10<\/td><td>0<\/td>/);
   assert.match(advisors, /Đã ổn<\/th><td>&lt;10<\/td>/);
   assert.doesNotMatch(advisors, /NaN|undefined/);
 
   const metrics = html(<BoardMetricsView data={mockMetrics()} error={null} retry={noop} />);
-  for (const text of ['Bảng việc của cố vấn', '>42<', '>31<', '>18<', '>2<', 'Đã liên hệ rồi', 'Không còn học']) assert.ok(metrics.includes(text), text);
+  for (const text of ['Bảng việc của cố vấn', '>42<', '>31<', '>18<', '>2<', 'Đã liên hệ rồi', 'Không còn học'])
+    assert.ok(metrics.includes(text), text);
   assert.equal((metrics.match(new RegExp(LOW.replace('<', '&lt;'), 'g')) ?? []).length, 3, 'two null cells and the help text show <10');
   assert.doesNotMatch(metrics, /advisor_id|cố vấn #/i);
   assert.match(html(<BoardMetricsView data={null} error={{ status: 500 }} retry={noop} />), /Không thể tải số liệu bảng việc/);
@@ -175,9 +280,10 @@ function coverage(): void {
 }
 
 async function requests(): Promise<void> {
-  await withBrowser(async reply => {
+  await withBrowser(async (reply) => {
     const sent = reply(({ url, method }) => {
-      if (method === 'POST' && url.endsWith('/me/board/items')) return [409, { detail: { code: 'OPEN_ITEM_EXISTS', message: 'open item' } }];
+      if (method === 'POST' && url.endsWith('/me/board/items'))
+        return [409, { detail: { code: 'OPEN_ITEM_EXISTS', message: 'open item' } }];
       if (url.endsWith('/me/board/export.csv')) return [200, {}];
       if (url.endsWith('/me/board/bulk')) return [200, { updated: 2 }];
       if (url.includes('/me/board/items/')) return [200, mockBoard().columns.today[0]];
@@ -188,10 +294,14 @@ async function requests(): Promise<void> {
     await boardApi.patch(7, { column: 'week' });
     await boardApi.patch(7, { dismiss_reason: 'other', dismiss_note: 'ghi chú' });
     await boardApi.bulk({ ids: [1, 2], action: 'snooze', snoozed_until: '2026-12-11' });
-    await assert.rejects(boardApi.add({ person_key: '9', column: 'week', note: 'n' }), (error: unknown) => (error as { code?: string }).code === 'OPEN_ITEM_EXISTS');
-    assert.deepEqual(sent.map(s => `${s.method} ${s.url.replace(/^.*\/(me|admin|manager)/, '/$1')}`), [
-      'GET /me/board', 'PATCH /me/board/items/7', 'PATCH /me/board/items/7', 'POST /me/board/bulk', 'POST /me/board/items',
-    ]);
+    await assert.rejects(
+      boardApi.add({ person_key: '9', column: 'week', note: 'n' }),
+      (error: unknown) => (error as { code?: string }).code === 'OPEN_ITEM_EXISTS',
+    );
+    assert.deepEqual(
+      sent.map((s) => `${s.method} ${s.url.replace(/^.*\/(me|admin|manager)/, '/$1')}`),
+      ['GET /me/board', 'PATCH /me/board/items/7', 'PATCH /me/board/items/7', 'POST /me/board/bulk', 'POST /me/board/items'],
+    );
     assert.deepEqual(sent[1].body, { column: 'week' });
     assert.deepEqual(sent[2].body, { dismiss_reason: 'other', dismiss_note: 'ghi chú' });
     assert.deepEqual(sent[3].body, { ids: [1, 2], action: 'snooze', snoozed_until: '2026-12-11' });

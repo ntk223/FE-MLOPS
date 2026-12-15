@@ -15,14 +15,7 @@ const variantClass: Record<ButtonVariant, string> = {
   ghost: styles.buttonGhost,
 };
 
-export function Button({
-  variant = 'primary',
-  loading = false,
-  disabled,
-  children,
-  className,
-  ...rest
-}: ButtonProps): ReactElement {
+export function Button({ variant = 'primary', loading = false, disabled, children, className, ...rest }: ButtonProps): ReactElement {
   return (
     <button
       type="button"

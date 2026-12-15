@@ -7,8 +7,12 @@ const plain = (line: string): string => line.replace(/\*+/g, '').trim();
 
 /** The quoted lines when the reply has them, otherwise the reply without its markers and warnings. */
 export function draftText(content: string): string {
-  const lines = content.split('\n').map(line => line.trim());
-  const quoted = lines.filter(line => line.startsWith('>')).map(line => plain(line.replace(/^>\s*/, '')).replace(/^["“]|["”]$/g, ''));
+  const lines = content.split('\n').map((line) => line.trim());
+  const quoted = lines.filter((line) => line.startsWith('>')).map((line) => plain(line.replace(/^>\s*/, '')).replace(/^["“]|["”]$/g, ''));
   if (quoted.length) return quoted.join('\n').trim();
-  return lines.filter(line => !line.startsWith('⚠')).map(line => plain(line.replace(/^\[TẠM THỜI\]/, ''))).join('\n').trim();
+  return lines
+    .filter((line) => !line.startsWith('⚠'))
+    .map((line) => plain(line.replace(/^\[TẠM THỜI\]/, '')))
+    .join('\n')
+    .trim();
 }

@@ -15,8 +15,7 @@ export const PROMPT_INJECTION_MESSAGE =
   `và không được lưu. Hãy diễn đạt lại rồi gửi lại. (${PROMPT_INJECTION_CODE})`;
 
 export const REQUEST_TIMEOUT_MESSAGE =
-  'Hết thời gian chờ phản hồi (timeout). Máy chủ có thể vẫn đang xử lý; ' +
-  'hãy kiểm tra lại trước khi gửi lại.';
+  'Hết thời gian chờ phản hồi (timeout). Máy chủ có thể vẫn đang xử lý; ' + 'hãy kiểm tra lại trước khi gửi lại.';
 
 function stringField(value: unknown, key: string): string | null {
   if (typeof value !== 'object' || value === null) {
@@ -77,10 +76,7 @@ function fallbackCause(brief: AdvisorBrief): string {
       }
     }
     if (/^Đã gỡ \d+ reason không trích dẫn/.test(limitation)) {
-      return (
-        'Hệ thống đã gỡ lý do không có trích dẫn hợp lệ; phần còn lại do mô hình AI ' +
-        'sinh và cần được kiểm chứng.'
-      );
+      return 'Hệ thống đã gỡ lý do không có trích dẫn hợp lệ; phần còn lại do mô hình AI ' + 'sinh và cần được kiểm chứng.';
     }
   }
   return brief.status === 'unavailable'
@@ -107,9 +103,7 @@ export function describeBriefReview(brief: AdvisorBrief): ReviewNotice | null {
   if (brief.status === 'unavailable') {
     title = 'Brief không khả dụng — cần cố vấn xem xét';
   } else if (brief.status === 'fallback_review') {
-    title = provisional
-      ? 'Brief dự phòng, TẠM THỜI — cần cố vấn xem xét'
-      : 'Brief dự phòng — cần cố vấn xem xét';
+    title = provisional ? 'Brief dự phòng, TẠM THỜI — cần cố vấn xem xét' : 'Brief dự phòng — cần cố vấn xem xét';
   }
   return { title, details };
 }

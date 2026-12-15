@@ -6,25 +6,16 @@ export interface SelectOption {
   label: string;
 }
 
-export interface SelectProps
-  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id' | 'children'> {
+export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id' | 'children'> {
   id: string;
   label: string;
   options: SelectOption[];
 }
 
-export function Select({
-  id,
-  label,
-  options,
-  className,
-  ...rest
-}: SelectProps): ReactElement {
+export function Select({ id, label, options, className, ...rest }: SelectProps): ReactElement {
   return (
     <div className={styles.field}>
-      <label htmlFor={id}>
-        {label}
-      </label>
+      <label htmlFor={id}>{label}</label>
       <select id={id} className={`${styles.select} ${className ?? ''}`} {...rest}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>

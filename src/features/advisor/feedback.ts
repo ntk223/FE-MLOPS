@@ -17,7 +17,10 @@ export const DEFER_REASONS: Record<string, string> = {
 };
 export const NO_ACCESS = 'Bạn không có quyền xem nội dung này.';
 
-export interface ActionError { message: string; forbidden: boolean }
+export interface ActionError {
+  message: string;
+  forbidden: boolean;
+}
 
 export function errorCode(error: unknown): string {
   return typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : '';
@@ -48,7 +51,11 @@ export type ManualResult = { state: 'done' } | { state: 'half' } | { state: 'err
 /** Flag first, then the planned case. `flagged` retries only the case after a half failure. */
 export async function submitManualFlag(student: Ref, date: string, flagged: boolean): Promise<ManualResult> {
   if (!flagged) {
-    try { await workApi.flag(student); } catch (error) { return { state: 'error', error }; }
+    try {
+      await workApi.flag(student);
+    } catch (error) {
+      return { state: 'error', error };
+    }
   }
   try {
     await workApi.save(student, { channel: 'other', status: 'planned', note: '', outcome: '', follow_up_date: date, source: 'manual' });
@@ -59,30 +66,48 @@ export async function submitManualFlag(student: Ref, date: string, flagged: bool
 }
 
 /** The server refuses a manual flag when the score reaches the threshold, i.e. level "Cao". */
-export function modelFlagged(student: { status: string; risk_level?: string | null; risk_score?: number | null; threshold?: number | null }): boolean {
+export function modelFlagged(student: {
+  status: string;
+  risk_level?: string | null;
+  risk_score?: number | null;
+  threshold?: number | null;
+}): boolean {
   return displayLevel(student.status, student.risk_level, student.risk_score ?? null, student.threshold ?? null) === 'Cao';
 }
 
 /** dd/MM in Vietnam time. */
 export function shortDate(value: string): string {
-  const day = value.length === 10
-    ? value
-    : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+  const day =
+    value.length === 10
+      ? value
+      : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+          new Date(value),
+        );
   return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 }
 
-export interface HistoryLine { key: string; at: string; text: string; by: string }
+export interface HistoryLine {
+  key: string;
+  at: string;
+  text: string;
+  by: string;
+}
 
 export function feedbackHistory(assessments: Assessment[], deferrals: Deferral[]): HistoryLine[] {
   const lines: HistoryLine[] = [
-    ...assessments.map(a => ({
-      key: `a${a.assessment_id}`, at: a.created_at, by: a.advisor_name,
-      text: a.verdict === 'agree'
-        ? 'Đánh giá: đồng ý'
-        : `Đánh giá: không đồng ý${a.reason_code ? ` (${DISAGREE_REASONS[a.reason_code] ?? a.reason_code})` : ''}${a.reason ? ` · ${a.reason}` : ''}`,
+    ...assessments.map((a) => ({
+      key: `a${a.assessment_id}`,
+      at: a.created_at,
+      by: a.advisor_name,
+      text:
+        a.verdict === 'agree'
+          ? 'Đánh giá: đồng ý'
+          : `Đánh giá: không đồng ý${a.reason_code ? ` (${DISAGREE_REASONS[a.reason_code] ?? a.reason_code})` : ''}${a.reason ? ` · ${a.reason}` : ''}`,
     })),
-    ...deferrals.map(d => ({
-      key: `d${d.deferral_id}`, at: d.created_at, by: d.advisor_name,
+    ...deferrals.map((d) => ({
+      key: `d${d.deferral_id}`,
+      at: d.created_at,
+      by: d.advisor_name,
       text: `Chưa xử lý: ${(DEFER_REASONS[d.reason_code] ?? d.reason_code).toLowerCase()}`,
     })),
   ];

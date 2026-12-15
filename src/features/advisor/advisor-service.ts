@@ -1,8 +1,4 @@
-import type {
-  PredictionRef,
-  StudentFilters,
-  StudentPrediction,
-} from '../../contracts/api';
+import type { PredictionRef, StudentFilters, StudentPrediction } from '../../contracts/api';
 import type { ILearnGuardApiClient, QueueStats } from '../../api/client';
 
 /**
@@ -11,7 +7,7 @@ import type { ILearnGuardApiClient, QueueStats } from '../../api/client';
  * backend; this service is a thin, typed boundary.
  */
 export class AdvisorService {
-  private readonly inFlightQueue = new Map<string, Promise<any>>();
+  private readonly inFlightQueue = new Map<string, ReturnType<ILearnGuardApiClient['listPredictions']>>();
 
   constructor(private readonly api: ILearnGuardApiClient) {}
 

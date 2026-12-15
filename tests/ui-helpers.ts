@@ -13,9 +13,34 @@ export function html(element: ReactElement): string {
   return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, element));
 }
 
+/** Installs a Map-backed sessionStorage when the runtime has none; returns a function that removes it again. */
+function installFakeSessionStorage(): () => void {
+  if (typeof sessionStorage !== 'undefined') return noop;
+  const values = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    },
+  });
+  return () => {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+    else Reflect.deleteProperty(globalThis, 'sessionStorage');
+  };
+}
+
 export function route(path: string, role: UserRole): string {
-  saveSession({ accessToken: 't', expiresAt: Date.now() + 60_000, role, displayName: 'Người dùng thử' });
-  return renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(AppRoutes)));
+  const restoreStorage = installFakeSessionStorage();
+  try {
+    saveSession({ accessToken: 't', expiresAt: Date.now() + 60_000, role, displayName: 'Người dùng thử' });
+    return renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(AppRoutes)));
+  } finally {
+    clearSession();
+    restoreStorage();
+  }
 }
 
 /** The opening tag of the <button> whose text is exactly `label`. */
@@ -25,7 +50,11 @@ export function button(markup: string, label: string): string {
   return match[1];
 }
 
-export interface Sent { url: string; method: string; body: unknown }
+export interface Sent {
+  url: string;
+  method: string;
+  body: unknown;
+}
 
 /** Runs `test` with a fake sessionStorage and a recording fetch, then restores both. */
 export async function withBrowser(test: (reply: (handler: (sent: Sent) => [number, unknown]) => Sent[]) => Promise<void>): Promise<void> {
@@ -41,7 +70,7 @@ export async function withBrowser(test: (reply: (handler: (sent: Sent) => [numbe
     },
   });
   try {
-    await test(handler => {
+    await test((handler) => {
       const log: Sent[] = [];
       globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
         const sent = { url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };

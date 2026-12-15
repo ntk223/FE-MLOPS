@@ -9,7 +9,16 @@ import { activityCategoryLabel, submissionTitle } from '../src/pages/StudentDeta
 import { fromRunStatus, subjectMeta, triggerErrorMessage } from '../src/pages/EvaluationsPage';
 import { workApi } from '../src/features/advisor/work-api';
 
-for (const action of ['assignment_create', 'intervention_update', 'assessment_create', 'feedback_summary', 'follow_up_list', 'prediction_export', 'trajectory_read', 'priority_list']) {
+for (const action of [
+  'assignment_create',
+  'intervention_update',
+  'assessment_create',
+  'feedback_summary',
+  'follow_up_list',
+  'prediction_export',
+  'trajectory_read',
+  'priority_list',
+]) {
   assert.notEqual(actionLabel(action), action);
 }
 assert.equal(actionLabel('unknown_action'), 'Hoạt động hệ thống');
@@ -18,7 +27,19 @@ assert.equal(actionLabel('unknown_action'), 'Hoạt động hệ thống');
 for (const action of ['unassigned_list', 'deferral_list', 'manual_flag_list', 'prediction_activity', 'brief_read']) {
   assert.notEqual(actionLabel(action), 'Hoạt động hệ thống', action);
 }
-for (const entity of ['ml_prediction', 'assignment', 'intervention', 'assessment', 'deferral', 'manual_flag', 'feedback', 'outcome', 'auth', 'endpoint', 'chat_session']) {
+for (const entity of [
+  'ml_prediction',
+  'assignment',
+  'intervention',
+  'assessment',
+  'deferral',
+  'manual_flag',
+  'feedback',
+  'outcome',
+  'auth',
+  'endpoint',
+  'chat_session',
+]) {
   assert.notEqual(entityLabel(entity), 'Đối tượng hệ thống', entity);
 }
 
@@ -26,7 +47,10 @@ for (const entity of ['ml_prediction', 'assignment', 'intervention', 'assessment
 assert.equal(signalLabel('region_Wales'), 'Khu vực: Wales');
 assert.equal(activityCategoryLabel('resource'), 'Tài liệu');
 assert.equal(activityCategoryLabel('forumng'), 'Diễn đàn');
-assert.match(submissionTitle({ assessmentType: 'CMA', status: 'submitted', submittedDay: 20, score: 30, weight: 2 } as never), /^Bài máy chấm · /);
+assert.match(
+  submissionTitle({ assessmentType: 'CMA', status: 'submitted', submittedDay: 20, score: 30, weight: 2 } as never),
+  /^Bài máy chấm · /,
+);
 
 // Evaluations: no raw group name, server error string or setting name on screen
 assert.equal(subjectMeta('simulated').title, 'Phát lại');
@@ -53,9 +77,18 @@ void Promise.all([workApi.assign(8, [row]), workApi.removeAssignments([row])]).t
 
 // Feedback: only deferrals in scope must not leave an empty risk-band panel
 const noVerdicts = { total: 0, agree: 0, disagree: 0, agree_rate: null, disagree_rate: null };
-const deferralsOnly = renderToStaticMarkup(createElement(FeedbackSummaryView, {
-  data: { min_group_size: 10, assessments: { overall: noVerdicts, by_module: [], by_module_and_risk_band: [] }, disagreement_reasons: { total: 0, items: [] }, deferrals: { total: 1, by_reason: { overloaded: 1 } }, manual_flags: { total: 0 } },
-  error: null, retry: () => {},
-}));
+const deferralsOnly = renderToStaticMarkup(
+  createElement(FeedbackSummaryView, {
+    data: {
+      min_group_size: 10,
+      assessments: { overall: noVerdicts, by_module: [], by_module_and_risk_band: [] },
+      disagreement_reasons: { total: 0, items: [] },
+      deferrals: { total: 1, by_reason: { overloaded: 1 } },
+      manual_flags: { total: 0 },
+    },
+    error: null,
+    retry: () => {},
+  }),
+);
 assert.match(deferralsOnly, /Chưa có đánh giá trong phạm vi này\./);
 assert.doesNotMatch(deferralsOnly, /Dải rủi ro</);

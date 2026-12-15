@@ -19,24 +19,40 @@ const SEVERITY: Record<AlertSeverity, { text: string; icon: IconName; tone: stri
 export function AlertsView({ data, error, retry }: Loaded<MonitoringAlerts>) {
   return (
     <Panel title="Cảnh báo giám sát">
-      {error ? <LoadError error={error} message="Không thể tải cảnh báo giám sát." onRetry={retry} />
-        : !data ? <p className={styles.loading} role="status">Đang tải cảnh báo…</p>
-        : !data.alerts.length ? <p className={styles.muted}>Không có cảnh báo nào.</p>
-        : <>
-          <p className={styles.meta}>{data.counts.critical} nghiêm trọng · {data.counts.warn} cảnh báo · {data.counts.info} thông tin · đánh giá lúc {dateTime(data.generated_at)}</p>
+      {error ? (
+        <LoadError error={error} message="Không thể tải cảnh báo giám sát." onRetry={retry} />
+      ) : !data ? (
+        <p className={styles.loading} role="status">
+          Đang tải cảnh báo…
+        </p>
+      ) : !data.alerts.length ? (
+        <p className={styles.muted}>Không có cảnh báo nào.</p>
+      ) : (
+        <>
+          <p className={styles.meta}>
+            {data.counts.critical} nghiêm trọng · {data.counts.warn} cảnh báo · {data.counts.info} thông tin · đánh giá lúc{' '}
+            {dateTime(data.generated_at)}
+          </p>
           <ul className={styles.plainList}>
-            {data.alerts.map(alert => {
+            {data.alerts.map((alert) => {
               const severity = SEVERITY[alert.severity] ?? SEVERITY.warn;
               return (
                 <li key={alert.code} className={styles.stackTight}>
-                  <span className={styles.inline}><span className={`${styles.badge} ${styles[severity.tone]}`}><Icon name={severity.icon} size={14} />{severity.text}</span><strong>{alert.title}</strong></span>
+                  <span className={styles.inline}>
+                    <span className={`${styles.badge} ${styles[severity.tone]}`}>
+                      <Icon name={severity.icon} size={14} />
+                      {severity.text}
+                    </span>
+                    <strong>{alert.title}</strong>
+                  </span>
                   <span>{alert.detail}</span>
                   <span className={styles.meta}>Từ {dateTime(alert.since)}</span>
                 </li>
               );
             })}
           </ul>
-        </>}
+        </>
+      )}
     </Panel>
   );
 }

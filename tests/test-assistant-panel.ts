@@ -14,12 +14,17 @@ import { button, html, noop, withBrowser } from './ui-helpers';
 const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'SV-1' };
 const today = '2026-12-09';
 const retryDate = '2026-12-11';
-const fill = (state: FormState, fields: Record<string, string>): FormState => formReducer(state, { type: 'fill', fields, today, retryDate });
-const edit = (state: FormState, key: 'note' | 'status' | 'barrier' | 'channel' | 'date', value: string): FormState => formReducer(state, { type: 'edit', key, value, retryDate });
+const fill = (state: FormState, fields: Record<string, string>): FormState =>
+  formReducer(state, { type: 'fill', fields, today, retryDate });
+const edit = (state: FormState, key: 'note' | 'status' | 'barrier' | 'channel' | 'date', value: string): FormState =>
+  formReducer(state, { type: 'edit', key, value, retryDate });
 
 function mergeTests(): void {
   // Unknown codes, past or malformed dates and empty values never reach the form.
-  assert.deepEqual(suggestedValues({ channel: 'sms', status: 'toString', barrier: 'work', follow_up_date: '2026-12-01', note: '  ' }, today), { barrier: 'work' });
+  assert.deepEqual(
+    suggestedValues({ channel: 'sms', status: 'toString', barrier: 'work', follow_up_date: '2026-12-01', note: '  ' }, today),
+    { barrier: 'work' },
+  );
   assert.deepEqual(suggestedValues({ follow_up_date: 'thứ Sáu' }, today), {});
 
   const fresh = fill(initialFormState(null), { channel: 'phone', barrier: 'work' });
@@ -43,7 +48,19 @@ function mergeTests(): void {
   assert.equal(fill(fresh, { barrier: 'technical' }).values.barrier, 'technical');
 
   // Values already saved on a case count as the advisor's own.
-  const saved: Contact = { ...student, intervention_id: 7, advisor_id: 3, advisor_name: 'B', channel: 'email', status: 'planned', note: null, outcome: null, follow_up_date: null, created_at: '2026-12-01T00:00:00Z', contacted_at: null };
+  const saved: Contact = {
+    ...student,
+    intervention_id: 7,
+    advisor_id: 3,
+    advisor_name: 'B',
+    channel: 'email',
+    status: 'planned',
+    note: null,
+    outcome: null,
+    follow_up_date: null,
+    created_at: '2026-12-01T00:00:00Z',
+    contacted_at: null,
+  };
   const existing = fill(initialFormState(saved), { channel: 'phone', note: 'mới' });
   assert.deepEqual([existing.values.channel, existing.pending, existing.values.note], ['email', { channel: 'phone' }, 'mới']);
 
@@ -65,31 +82,66 @@ function renderTests(): void {
   assert.ok('error' in contactSubmission(initial, null, today));
   assert.ok('error' in contactSubmission({ ...initial, channel: 'email' }, null, today));
   assert.ok('body' in contactSubmission({ ...initial, channel: 'email', status: 'contacted' }, null, today));
-  const done = html(createElement(ContactForm, { student, contact: null, fill: { seq: 1, fields: { channel: 'phone', status: 'contacted' } }, onSaved: noop, onCancel: noop }));
+  const done = html(
+    createElement(ContactForm, {
+      student,
+      contact: null,
+      fill: { seq: 1, fields: { channel: 'phone', status: 'contacted' } },
+      onSaved: noop,
+      onCancel: noop,
+    }),
+  );
   assert.match(done, /Sẽ chuyển sang Xong/);
-  const deferred = html(createElement(ContactForm, { student, contact: null, fill: { seq: 1, fields: { status: 'contacted', follow_up_date: '2099-12-20' } }, onSaved: noop, onCancel: noop }));
+  const deferred = html(
+    createElement(ContactForm, {
+      student,
+      contact: null,
+      fill: { seq: 1, fields: { status: 'contacted', follow_up_date: '2099-12-20' } },
+      onSaved: noop,
+      onCancel: noop,
+    }),
+  );
   assert.match(deferred, /Sẽ hoãn đến 20\/12\/2099/);
-  const form = html(createElement(ContactForm, { student, contact: null, fill: { seq: 1, fields: { channel: 'phone' } }, onSaved: noop, onCancel: noop }));
+  const form = html(
+    createElement(ContactForm, { student, contact: null, fill: { seq: 1, fields: { channel: 'phone' } }, onSaved: noop, onCancel: noop }),
+  );
   assert.match(form, /Đã điền 1 mục theo gợi ý\. Kiểm tra rồi bấm Lưu\.[\s\S]*Kênh \* <span[^>]*>AI gợi ý</);
   assert.equal(form.match(/AI gợi ý/g)?.length, 1);
 
-  const card = html(createElement(SuggestionCard, { suggestion: { fields: { status: 'contacted', barrier: 'work' }, source: 'rules' }, applied: false, onFill: noop }));
+  const card = html(
+    createElement(SuggestionCard, {
+      suggestion: { fields: { status: 'contacted', barrier: 'work' }, source: 'rules' },
+      applied: false,
+      onFill: noop,
+    }),
+  );
   assert.match(card, /Trạng thái[\s\S]*Rào cản chính[\s\S]*Công việc[\s\S]*theo từ khóa/);
   assert.match(button(card, 'Điền vào phiếu'), /type="button"/);
   const none = html(createElement(SuggestionCard, { suggestion: { fields: {}, source: 'llm' }, applied: false, onFill: noop }));
   assert.ok(!none.includes('Điền vào phiếu'));
 
-  const message = { messageId: 1, sessionId: 1, role: 'assistant' as const, content: 'Tin nhắn gợi ý:\n\n> Chào em.', citedEvidence: [], tokensUsed: 0, createdAt: null };
+  const message = {
+    messageId: 1,
+    sessionId: 1,
+    role: 'assistant' as const,
+    content: 'Tin nhắn gợi ý:\n\n> Chào em.',
+    citedEvidence: [],
+    tokensUsed: 0,
+    createdAt: null,
+  };
   assert.match(html(createElement(MessageBubble, { message })), />Sao chép</);
   assert.ok(!html(createElement(MessageBubble, { message: { ...message, content: '**Chào** em' } })).includes('Sao chép'));
-  assert.match(html(createElement(MessageBubble, { message: { ...message, content: '**Chào** em' }, draft: true })), /<strong>Chào<\/strong> em[\s\S]*Sao chép/);
+  assert.match(
+    html(createElement(MessageBubble, { message: { ...message, content: '**Chào** em' }, draft: true })),
+    /<strong>Chào<\/strong> em[\s\S]*Sao chép/,
+  );
   assert.equal(draftText(message.content), 'Chào em.');
   assert.equal(draftText('[TẠM THỜI] **Chào** em\n⚠️ cảnh báo'), 'Chào em');
   assert.match(html(createElement(TypingIndicator)), /role="status" aria-label="Trợ lý đang trả lời"/);
 }
 
 async function apiTests(): Promise<void> {
-  await withBrowser(async reply => {
+  await withBrowser(async (reply) => {
     const sent = reply(() => [200, { fields: { status: 'contacted' }, source: 'llm' }]);
     const result = await new LearnGuardApiClient('http://api').suggestUpdate(5, 'đã gọi');
     assert.deepEqual(result, { fields: { status: 'contacted' }, source: 'llm' });
@@ -97,7 +149,13 @@ async function apiTests(): Promise<void> {
   });
 
   const note = 'Đã gọi điện, bạn ấy đang đi làm thêm, hẹn tuần sau';
-  assert.deepEqual(suggestByKeyword(note, new Date('2026-12-09T03:00:00Z')), { channel: 'phone', status: 'contacted', barrier: 'work', follow_up_date: '2026-12-16', note });
+  assert.deepEqual(suggestByKeyword(note, new Date('2026-12-09T03:00:00Z')), {
+    channel: 'phone',
+    status: 'contacted',
+    barrier: 'work',
+    follow_up_date: '2026-12-16',
+    note,
+  });
   assert.deepEqual(suggestByKeyword('xin chào'), { note: 'xin chào' });
   await assert.rejects(new MockApiClient().suggestUpdate(999, 'x'));
 }

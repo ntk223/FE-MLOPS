@@ -1,7 +1,4 @@
-import {
-  REQUEST_TIMEOUT_CODE,
-  REQUEST_TIMEOUT_MESSAGE,
-} from '../features/ai/ai-failure';
+import { REQUEST_TIMEOUT_CODE, REQUEST_TIMEOUT_MESSAGE } from '../features/ai/ai-failure';
 import type {
   AdvisorBrief,
   PredictionRescore,
@@ -26,11 +23,7 @@ import type {
   StudentPrediction,
   UserRole,
 } from '../contracts/api';
-import {
-  clearSession,
-  readSession,
-  saveAuthNotice,
-} from '../utils/session';
+import { clearSession, readSession, saveAuthNotice } from '../utils/session';
 
 export interface LoginCredentials {
   email: string;
@@ -410,11 +403,7 @@ export interface ILearnGuardApiClient {
    * version (chỉ regenerate mới tăng), không đổi status/decision.
    */
   editBrief(briefId: number, edits: BriefEdits): Promise<AdvisorBrief>;
-  saveBriefDecision(
-    briefId: number,
-    decision: 'accepted' | 'rejected',
-    feedback?: string,
-  ): Promise<BriefDecision>;
+  saveBriefDecision(briefId: number, decision: 'accepted' | 'rejected', feedback?: string): Promise<BriefDecision>;
   /**
    * GET /evaluations?limit=… (§1.11) — danh sách lần chạy đánh giá tự động
    * (3 gates: data / ml / llm), mới nhất trước.
@@ -453,18 +442,11 @@ export interface ILearnGuardApiClient {
   getQuickPrompts(): Promise<string[]>;
   createOrResumeChatSession(params: CreateChatSessionParams): Promise<ChatSession>;
   getChatSession(sessionId: number): Promise<ChatSession>;
-  listChatMessages(
-    sessionId: number,
-    limit?: number,
-    offset?: number,
-  ): Promise<ChatMessage[]>;
+  listChatMessages(sessionId: number, limit?: number, offset?: number): Promise<ChatMessage[]>;
   sendChatMessage(sessionId: number, content: string): Promise<ChatMessage>;
   /** POST /briefs/chat/sessions/{id}/suggest-update — suggests form fields; saves nothing. */
   suggestUpdate(sessionId: number, advisorNote: string): Promise<UpdateSuggestion>;
-  finalizeChatToBrief(
-    sessionId: number,
-    params?: FinalizeBriefParams,
-  ): Promise<AdvisorBrief>;
+  finalizeChatToBrief(sessionId: number, params?: FinalizeBriefParams): Promise<AdvisorBrief>;
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -473,10 +455,7 @@ export class BackendNotImplementedError extends Error {
   readonly feature: string;
 
   constructor(feature: string) {
-    super(
-      `Backend chưa hỗ trợ tính năng "${feature}". ` +
-        'Xem docs/API_CONTRACT.md §2 — tính năng này đang chạy mock.',
-    );
+    super(`Backend chưa hỗ trợ tính năng "${feature}". ` + 'Xem docs/API_CONTRACT.md §2 — tính năng này đang chạy mock.');
     this.feature = feature;
     this.name = 'BackendNotImplementedError';
   }
@@ -559,16 +538,10 @@ interface RawBriefDecision {
   feedback?: string | null;
 }
 
-const BRIEF_BACKEND_STATUSES: readonly BriefStatus[] = [
-  'generated',
-  'fallback_review',
-  'unavailable',
-];
+const BRIEF_BACKEND_STATUSES: readonly BriefStatus[] = ['generated', 'fallback_review', 'unavailable'];
 
 /** Lọc defensively reasons — entry thiếu text/evidence không làm crash UI. */
-function sanitizeBriefReasons(
-  raw: RawBrief['reasons'],
-): Array<{ text: string; evidenceFeatures: string[] }> {
+function sanitizeBriefReasons(raw: RawBrief['reasons']): Array<{ text: string; evidenceFeatures: string[] }> {
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -582,9 +555,7 @@ function sanitizeBriefReasons(
       continue;
     }
     const evidence = Array.isArray(record['evidence_features'])
-      ? record['evidence_features'].filter(
-          (name): name is string => typeof name === 'string',
-        )
+      ? record['evidence_features'].filter((name): name is string => typeof name === 'string')
       : [];
     reasons.push({ text: record['text'], evidenceFeatures: evidence });
   }
@@ -600,9 +571,7 @@ function sanitizeStringList(raw: unknown): string[] {
 }
 
 function toBrief(raw: RawBrief): AdvisorBrief {
-  const status = BRIEF_BACKEND_STATUSES.includes(raw.status as BriefStatus)
-    ? (raw.status as BriefStatus)
-    : 'unavailable';
+  const status = BRIEF_BACKEND_STATUSES.includes(raw.status as BriefStatus) ? (raw.status as BriefStatus) : 'unavailable';
   return {
     predictionStale: raw.prediction_stale === true,
     briefId: raw.brief_id,
@@ -639,10 +608,7 @@ interface RawChatSession {
 }
 
 function toChatSession(raw: RawChatSession): ChatSession {
-  const status: ChatSessionStatus =
-    raw.status === 'finalized' || raw.status === 'archived'
-      ? raw.status
-      : 'active';
+  const status: ChatSessionStatus = raw.status === 'finalized' || raw.status === 'archived' ? raw.status : 'active';
   return {
     sessionId: raw.session_id,
     studentKey: raw.student_key,
@@ -673,22 +639,11 @@ function toChatMessage(raw: RawChatMessage): ChatMessage {
   const citedEvidence: CitedEvidence[] = Array.isArray(raw.cited_evidence)
     ? raw.cited_evidence.map((entry) => ({
         featureName:
-          typeof entry['feature_name'] === 'string'
-            ? entry['feature_name']
-            : (typeof entry['feature'] === 'string' ? entry['feature'] : ''),
+          typeof entry['feature_name'] === 'string' ? entry['feature_name'] : typeof entry['feature'] === 'string' ? entry['feature'] : '',
         observedValue: entry['observed_value'] ?? entry['value'],
-        contribution:
-          typeof entry['contribution'] === 'number'
-            ? entry['contribution']
-            : undefined,
-        direction:
-          typeof entry['direction'] === 'string'
-            ? entry['direction']
-            : undefined,
-        description:
-          typeof entry['description'] === 'string'
-            ? entry['description']
-            : undefined,
+        contribution: typeof entry['contribution'] === 'number' ? entry['contribution'] : undefined,
+        direction: typeof entry['direction'] === 'string' ? entry['direction'] : undefined,
+        description: typeof entry['description'] === 'string' ? entry['description'] : undefined,
         ...entry,
       }))
     : [];
@@ -703,23 +658,12 @@ function toChatMessage(raw: RawChatMessage): ChatMessage {
   };
 }
 
-const STATUSES: readonly PredictionStatus[] = [
-  'scored',
-  'insufficient_data',
-  'manual_review',
-  'no_prediction',
-];
+const STATUSES: readonly PredictionStatus[] = ['scored', 'insufficient_data', 'manual_review', 'no_prediction'];
 
-const REVIEW_REASONS: readonly ReviewReason[] = [
-  'insufficient_data',
-  'high_uncertainty',
-  'no_prediction',
-];
+const REVIEW_REASONS: readonly ReviewReason[] = ['insufficient_data', 'high_uncertainty', 'no_prediction'];
 
 /** Lọc defensively object features từ backend — chỉ giữ number/null. */
-function sanitizeFeatures(
-  raw: Record<string, number | null> | null | undefined,
-): Record<string, number | null> {
+function sanitizeFeatures(raw: Record<string, number | null> | null | undefined): Record<string, number | null> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return {};
   }
@@ -853,11 +797,7 @@ function toAuditPayload(raw: unknown): Record<string, unknown> | null {
       return null;
     }
   }
-  if (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    !Array.isArray(candidate)
-  ) {
+  if (typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)) {
     return candidate as Record<string, unknown>;
   }
   return null;
@@ -865,8 +805,7 @@ function toAuditPayload(raw: unknown): Record<string, unknown> | null {
 
 /** Map 1 dòng audit log defensively — trường lạ/null về giá trị an toàn. */
 function toAuditLog(raw: RawAuditLog, index: number): AuditLog {
-  const nullableString = (value: unknown): string | null =>
-    typeof value === 'string' && value !== '' ? value : null;
+  const nullableString = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
   const stringOrNumber = (value: unknown): string | null => {
     if (typeof value === 'string' && value !== '') {
       return value;
@@ -891,34 +830,16 @@ function toAuditLog(raw: RawAuditLog, index: number): AuditLog {
 }
 
 /** Map body GET /audit-logs defensively — mảng hỏng → rỗng, không crash UI. */
-function toAuditLogList(
-  raw: RawAuditLogList,
-  fallbackLimit: number,
-): AuditLogListResult {
+function toAuditLogList(raw: RawAuditLogList, fallbackLimit: number): AuditLogListResult {
   const logs = Array.isArray(raw.logs)
-    ? raw.logs.map((entry, index) =>
-        toAuditLog(
-          (typeof entry === 'object' && entry !== null
-            ? entry
-            : {}) as RawAuditLog,
-          index,
-        ),
-      )
+    ? raw.logs.map((entry, index) => toAuditLog((typeof entry === 'object' && entry !== null ? entry : {}) as RawAuditLog, index))
     : [];
   const stringList = (value: unknown): string[] =>
-    Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === 'string')
-      : [];
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   return {
     logs,
-    total:
-      typeof raw.total === 'number' && Number.isFinite(raw.total)
-        ? raw.total
-        : logs.length,
-    limit:
-      typeof raw.limit === 'number' && Number.isFinite(raw.limit)
-        ? raw.limit
-        : fallbackLimit,
+    total: typeof raw.total === 'number' && Number.isFinite(raw.total) ? raw.total : logs.length,
+    limit: typeof raw.limit === 'number' && Number.isFinite(raw.limit) ? raw.limit : fallbackLimit,
     actions: stringList(raw.actions),
     entities: stringList(raw.entities),
   };
@@ -937,16 +858,11 @@ interface RawStudentActivity {
   summary?: unknown;
 }
 
-const ACTIVITY_SUBMISSION_STATUSES: readonly ActivitySubmissionStatus[] = [
-  'submitted',
-  'not_submitted',
-];
+const ACTIVITY_SUBMISSION_STATUSES: readonly ActivitySubmissionStatus[] = ['submitted', 'not_submitted'];
 
 /** Đọc số nguyên defensively — thiếu/lạ/thập phân lạ → fallback. */
 function activityInt(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.round(value)
-    : fallback;
+  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback;
 }
 
 /** Đọc số nullable defensively — thiếu/lạ → null. */
@@ -956,15 +872,9 @@ function activityNullableNumber(value: unknown): number | null {
 
 /** Map 1 bucket tuần defensively — trường thiếu về giá trị an toàn. */
 function toActivityWeek(raw: unknown, index: number): ActivityWeek {
-  const record =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+  const record = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
-    label:
-      typeof record['label'] === 'string' && record['label'] !== ''
-        ? record['label']
-        : `Tuần ${index}`,
+    label: typeof record['label'] === 'string' && record['label'] !== '' ? record['label'] : `Tuần ${index}`,
     fromDay: activityInt(record['from_day'], 0),
     toDay: activityInt(record['to_day'], 0),
     clicks: Math.max(0, activityInt(record['clicks'], 0)),
@@ -979,13 +889,15 @@ function toActivityWeek(raw: unknown, index: number): ActivityWeek {
 function toActivityDay(raw: unknown): ActivityDay | null {
   const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const day = activityNullableNumber(record['day']);
-  return day === null ? null : {
-    day,
-    clicks: Math.max(0, activityInt(record['clicks'], 0)),
-    classP25: activityNullableNumber(record['class_p25']),
-    classMedian: activityNullableNumber(record['class_median']),
-    classP75: activityNullableNumber(record['class_p75']),
-  };
+  return day === null
+    ? null
+    : {
+        day,
+        clicks: Math.max(0, activityInt(record['clicks'], 0)),
+        classP25: activityNullableNumber(record['class_p25']),
+        classMedian: activityNullableNumber(record['class_median']),
+        classP75: activityNullableNumber(record['class_p75']),
+      };
 }
 
 function toActivitySummary(raw: unknown): ActivitySummary | null {
@@ -1013,21 +925,12 @@ function toActivitySummary(raw: unknown): ActivitySummary | null {
 
 /** Map 1 bài nộp defensively — status lạ → 'not_submitted', score null. */
 function toActivitySubmission(raw: unknown): ActivitySubmission {
-  const record =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
-  const status = ACTIVITY_SUBMISSION_STATUSES.includes(
-    record['status'] as ActivitySubmissionStatus,
-  )
+  const record = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const status = ACTIVITY_SUBMISSION_STATUSES.includes(record['status'] as ActivitySubmissionStatus)
     ? (record['status'] as ActivitySubmissionStatus)
     : 'not_submitted';
   return {
-    assessmentType:
-      typeof record['assessment_type'] === 'string' &&
-      record['assessment_type'] !== ''
-        ? record['assessment_type']
-        : 'N/A',
+    assessmentType: typeof record['assessment_type'] === 'string' && record['assessment_type'] !== '' ? record['assessment_type'] : 'N/A',
     assessmentDay: activityNullableNumber(record['assessment_day']),
     submittedDay: activityNullableNumber(record['submitted_day']),
     score: activityNullableNumber(record['score']),
@@ -1039,15 +942,9 @@ function toActivitySubmission(raw: unknown): ActivitySubmission {
 
 /** Map 1 dòng activity_breakdown defensively — category lạ vẫn giữ nguyên. */
 function toActivityCategory(raw: unknown): ActivityCategory {
-  const record =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+  const record = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
-    category:
-      typeof record['category'] === 'string' && record['category'] !== ''
-        ? record['category']
-        : 'other',
+    category: typeof record['category'] === 'string' && record['category'] !== '' ? record['category'] : 'other',
     clicks: Math.max(0, activityInt(record['clicks'], 0)),
     classMedianClicks: activityNullableNumber(record['class_median_clicks']),
   };
@@ -1055,51 +952,32 @@ function toActivityCategory(raw: unknown): ActivityCategory {
 
 /** Map body GET …/activity defensively — payload hỏng không crash UI. */
 function toStudentActivity(raw: RawStudentActivity): StudentActivity {
-  const weeks = Array.isArray(raw.weeks)
-    ? raw.weeks.map((entry, index) => toActivityWeek(entry, index))
-    : [];
-  const submissions = Array.isArray(raw.submissions)
-    ? raw.submissions.map((entry) => toActivitySubmission(entry))
-    : [];
-  const breakdown = Array.isArray(raw.activity_breakdown)
-    ? raw.activity_breakdown.map((entry) => toActivityCategory(entry))
-    : [];
+  const weeks = Array.isArray(raw.weeks) ? raw.weeks.map((entry, index) => toActivityWeek(entry, index)) : [];
+  const submissions = Array.isArray(raw.submissions) ? raw.submissions.map((entry) => toActivitySubmission(entry)) : [];
+  const breakdown = Array.isArray(raw.activity_breakdown) ? raw.activity_breakdown.map((entry) => toActivityCategory(entry)) : [];
   return {
     cutoffDay: activityInt(raw.cutoff_day, 27),
     weeks,
     submissions,
     activityBreakdown: breakdown,
-    days: Array.isArray(raw.days)
-      ? raw.days.map(toActivityDay).filter((day): day is ActivityDay => day !== null)
-      : [],
+    days: Array.isArray(raw.days) ? raw.days.map(toActivityDay).filter((day): day is ActivityDay => day !== null) : [],
     classSize: activityNullableNumber(raw.class_size),
     summary: toActivitySummary(raw.summary),
   };
 }
 
-const RUN_STATUSES: readonly EvaluationRunStatus[] = [
-  'idle',
-  'running',
-  'done',
-  'error',
-];
+const RUN_STATUSES: readonly EvaluationRunStatus[] = ['idle', 'running', 'done', 'error'];
 
 /** Map run-status defensively — trường lạ/null về giá trị an toàn. */
 function toRunStatusInfo(raw: RawEvaluationRunStatus): EvaluationRunStatusInfo {
-  const status = RUN_STATUSES.includes(raw.status as EvaluationRunStatus)
-    ? (raw.status as EvaluationRunStatus)
-    : 'idle';
-  const nullableString = (value: unknown): string | null =>
-    typeof value === 'string' && value !== '' ? value : null;
+  const status = RUN_STATUSES.includes(raw.status as EvaluationRunStatus) ? (raw.status as EvaluationRunStatus) : 'idle';
+  const nullableString = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
   return {
     status,
     runId: nullableString(raw.run_id),
     startedAt: nullableString(raw.started_at),
     finishedAt: nullableString(raw.finished_at),
-    summary:
-      typeof raw.summary === 'object' && raw.summary !== null
-        ? toSummaryCounts(raw.summary)
-        : null,
+    summary: typeof raw.summary === 'object' && raw.summary !== null ? toSummaryCounts(raw.summary) : null,
     error: nullableString(raw.error),
   };
 }
@@ -1108,9 +986,7 @@ function toRunStatusInfo(raw: RawEvaluationRunStatus): EvaluationRunStatusInfo {
  * Giữ raw observed khi parse được object — observed từ backend có thể là
  * object trực tiếp hoặc JSON string. Scalar/mảng → undefined.
  */
-function toObservedRaw(
-  raw: unknown,
-): Record<string, unknown> | undefined {
+function toObservedRaw(raw: unknown): Record<string, unknown> | undefined {
   let candidate = raw;
   if (typeof candidate === 'string') {
     const trimmed = candidate.trim();
@@ -1123,11 +999,7 @@ function toObservedRaw(
       return undefined;
     }
   }
-  if (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    !Array.isArray(candidate)
-  ) {
+  if (typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)) {
     return candidate as Record<string, unknown>;
   }
   return undefined;
@@ -1151,12 +1023,7 @@ interface RawEvaluationDetail {
   reports?: unknown;
 }
 
-const CHECK_STATUSES: readonly EvaluationCheckStatus[] = [
-  'pass',
-  'warn',
-  'fail',
-  'skipped',
-];
+const CHECK_STATUSES: readonly EvaluationCheckStatus[] = ['pass', 'warn', 'fail', 'skipped'];
 
 /** Thứ tự hiển thị ưu tiên cho các subject (gate). */
 const SUBJECT_ORDER: readonly string[] = ['data', 'ml', 'llm'];
@@ -1194,12 +1061,8 @@ export function formatEvaluationValue(raw: unknown): string {
 
 /** Đọc bộ đếm summary defensively — thiếu/hỏng trường nào về 0. */
 function toSummaryCounts(raw: unknown): EvaluationSummaryCounts {
-  const record =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
-  const count = (value: unknown): number =>
-    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const record = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
   return {
     total: count(record['total']),
     pass: count(record['pass']),
@@ -1211,23 +1074,14 @@ function toSummaryCounts(raw: unknown): EvaluationSummaryCounts {
 
 /** Map 1 check defensively — status lạ → 'skipped', thiếu id/name → fallback. */
 function toEvaluationCheck(raw: RawEvaluationCheck, index: number): EvaluationCheck {
-  const status = CHECK_STATUSES.includes(raw.status as EvaluationCheckStatus)
-    ? (raw.status as EvaluationCheckStatus)
-    : 'skipped';
-  const id =
-    typeof raw.id === 'string' && raw.id !== '' ? raw.id : `check-${index + 1}`;
+  const status = CHECK_STATUSES.includes(raw.status as EvaluationCheckStatus) ? (raw.status as EvaluationCheckStatus) : 'skipped';
+  const id = typeof raw.id === 'string' && raw.id !== '' ? raw.id : `check-${index + 1}`;
   const observedRaw = toObservedRaw(raw.observed);
   return {
     id,
-    name:
-      typeof raw.name === 'string' && raw.name !== ''
-        ? raw.name
-        : 'Kiểm tra không tên',
+    name: typeof raw.name === 'string' && raw.name !== '' ? raw.name : 'Kiểm tra không tên',
     status,
-    threshold:
-      raw.threshold === null || raw.threshold === undefined
-        ? null
-        : formatEvaluationValue(raw.threshold),
+    threshold: raw.threshold === null || raw.threshold === undefined ? null : formatEvaluationValue(raw.threshold),
     observed: formatEvaluationValue(raw.observed),
     ...(observedRaw !== undefined ? { observedRaw } : {}),
     details: typeof raw.details === 'string' ? raw.details : '',
@@ -1235,28 +1089,16 @@ function toEvaluationCheck(raw: RawEvaluationCheck, index: number): EvaluationCh
 }
 
 /** Map 1 scorecard defensively — subject thiếu → dùng key của reports. */
-function toEvaluationScorecard(
-  raw: RawEvaluationScorecard,
-  fallbackSubject: string,
-): EvaluationScorecard {
+function toEvaluationScorecard(raw: RawEvaluationScorecard, fallbackSubject: string): EvaluationScorecard {
   const checks = Array.isArray(raw.checks)
     ? raw.checks.map((entry, index) =>
-        toEvaluationCheck(
-          (typeof entry === 'object' && entry !== null
-            ? entry
-            : {}) as RawEvaluationCheck,
-          index,
-        ),
+        toEvaluationCheck((typeof entry === 'object' && entry !== null ? entry : {}) as RawEvaluationCheck, index),
       )
     : [];
   return {
-    schemaVersion:
-      typeof raw.schema_version === 'string' ? raw.schema_version : '',
+    schemaVersion: typeof raw.schema_version === 'string' ? raw.schema_version : '',
     runId: typeof raw.run_id === 'string' ? raw.run_id : '',
-    subject:
-      typeof raw.subject === 'string' && raw.subject !== ''
-        ? raw.subject
-        : fallbackSubject,
+    subject: typeof raw.subject === 'string' && raw.subject !== '' ? raw.subject : fallbackSubject,
     createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
     inputs: formatEvaluationValue(raw.inputs),
     checks,
@@ -1265,27 +1107,17 @@ function toEvaluationScorecard(
 }
 
 /** Map 1 dòng danh sách evaluations defensively. */
-function toEvaluationRunSummary(
-  raw: RawEvaluationRunSummary,
-): EvaluationRunSummary {
-  const subjects = Array.isArray(raw.subjects)
-    ? raw.subjects.filter((item): item is string => typeof item === 'string')
-    : [];
+function toEvaluationRunSummary(raw: RawEvaluationRunSummary): EvaluationRunSummary {
+  const subjects = Array.isArray(raw.subjects) ? raw.subjects.filter((item): item is string => typeof item === 'string') : [];
   const reportsAvailable = Array.isArray(raw.reports_available)
-    ? raw.reports_available.filter(
-        (item): item is string => typeof item === 'string',
-      )
+    ? raw.reports_available.filter((item): item is string => typeof item === 'string')
     : [];
   return {
     runId: typeof raw.run_id === 'string' ? raw.run_id : '',
     createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
-    subjects: [...subjects].sort(
-      (a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b),
-    ),
+    subjects: [...subjects].sort((a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b)),
     combinedSummary: toSummaryCounts(raw.combined_summary),
-    overallStatus: CHECK_STATUSES.includes(
-      raw.overall_status as EvaluationCheckStatus,
-    )
+    overallStatus: CHECK_STATUSES.includes(raw.overall_status as EvaluationCheckStatus)
       ? (raw.overall_status as EvaluationCheckStatus)
       : 'skipped',
     reportsAvailable,
@@ -1295,28 +1127,13 @@ function toEvaluationRunSummary(
 /** Map chi tiết 1 run: reports object → mảng scorecard sort theo subject. */
 function toEvaluationDetail(raw: RawEvaluationDetail): EvaluationDetail {
   let reports: EvaluationScorecard[] = [];
-  if (
-    typeof raw.reports === 'object' &&
-    raw.reports !== null &&
-    !Array.isArray(raw.reports)
-  ) {
-    reports = Object.entries(raw.reports as Record<string, unknown>).map(
-      ([subject, value]) =>
-        toEvaluationScorecard(
-          (typeof value === 'object' && value !== null
-            ? value
-            : {}) as RawEvaluationScorecard,
-          subject,
-        ),
+  if (typeof raw.reports === 'object' && raw.reports !== null && !Array.isArray(raw.reports)) {
+    reports = Object.entries(raw.reports as Record<string, unknown>).map(([subject, value]) =>
+      toEvaluationScorecard((typeof value === 'object' && value !== null ? value : {}) as RawEvaluationScorecard, subject),
     );
   } else if (Array.isArray(raw.reports)) {
     reports = raw.reports.map((value, index) =>
-      toEvaluationScorecard(
-        (typeof value === 'object' && value !== null
-          ? value
-          : {}) as RawEvaluationScorecard,
-        `subject-${index + 1}`,
-      ),
+      toEvaluationScorecard((typeof value === 'object' && value !== null ? value : {}) as RawEvaluationScorecard, `subject-${index + 1}`),
     );
   }
   reports.sort((a, b) => subjectRank(a.subject) - subjectRank(b.subject));
@@ -1328,24 +1145,16 @@ function toEvaluationDetail(raw: RawEvaluationDetail): EvaluationDetail {
 }
 
 function toPrediction(raw: RawPrediction): StudentPrediction {
-  const status = STATUSES.includes(raw.status as PredictionStatus)
-    ? (raw.status as PredictionStatus)
-    : 'no_prediction';
+  const status = STATUSES.includes(raw.status as PredictionStatus) ? (raw.status as PredictionStatus) : 'no_prediction';
   const reviewReason =
-    raw.review_reason !== null &&
-    REVIEW_REASONS.includes(raw.review_reason as ReviewReason)
-      ? (raw.review_reason as ReviewReason)
-      : null;
+    raw.review_reason !== null && REVIEW_REASONS.includes(raw.review_reason as ReviewReason) ? (raw.review_reason as ReviewReason) : null;
   return {
     codeModule: raw.code_module,
     codePresentation: raw.code_presentation,
     studentKey: raw.student_key,
     split: raw.split,
     riskScore: raw.risk_score,
-    predictedLabel:
-      raw.predicted_label === 0 || raw.predicted_label === 1
-        ? raw.predicted_label
-        : null,
+    predictedLabel: raw.predicted_label === 0 || raw.predicted_label === 1 ? raw.predicted_label : null,
     threshold: raw.threshold,
     uncertainty: raw.uncertainty,
     status,
@@ -1386,11 +1195,7 @@ function defaultOnUnauthorized(error: ApiErrorLike): void {
   redirectingToLogin = true;
   clearSession();
   saveAuthNotice(formatUnauthorizedMessage(error.code));
-  if (
-    typeof window !== 'undefined' &&
-    window.location &&
-    window.location.pathname !== '/login'
-  ) {
+  if (typeof window !== 'undefined' && window.location && window.location.pathname !== '/login') {
     window.location.assign('/login');
   }
 }
@@ -1404,8 +1209,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
     options?: LearnGuardApiClientOptions,
   ) {
-    this.getAccessToken =
-      options?.getAccessToken ?? (() => readSession()?.accessToken ?? null);
+    this.getAccessToken = options?.getAccessToken ?? (() => readSession()?.accessToken ?? null);
     this.onUnauthorized = options?.onUnauthorized ?? defaultOnUnauthorized;
   }
 
@@ -1423,7 +1227,9 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       typeof raw.access_token !== 'string' ||
       raw.access_token.length === 0 ||
       role === null ||
-      typeof raw.expires_in !== 'number' || !Number.isFinite(raw.expires_in) || raw.expires_in <= 0 ||
+      typeof raw.expires_in !== 'number' ||
+      !Number.isFinite(raw.expires_in) ||
+      raw.expires_in <= 0 ||
       typeof raw.display_name !== 'string'
     ) {
       throw this.toApiError(500, {
@@ -1470,10 +1276,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     if (filters.codeModule !== undefined && filters.codeModule !== '') {
       params.set('code_module', filters.codeModule);
     }
-    if (
-      filters.codePresentation !== undefined &&
-      filters.codePresentation !== ''
-    ) {
+    if (filters.codePresentation !== undefined && filters.codePresentation !== '') {
       params.set('code_presentation', filters.codePresentation);
     }
     if (filters.studentKey !== undefined && filters.studentKey !== '') {
@@ -1505,16 +1308,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     if (filters.codeModule !== undefined && filters.codeModule !== '') {
       params.set('code_module', filters.codeModule);
     }
-    if (
-      filters.codePresentation !== undefined &&
-      filters.codePresentation !== ''
-    ) {
+    if (filters.codePresentation !== undefined && filters.codePresentation !== '') {
       params.set('code_presentation', filters.codePresentation);
     }
     const qs = params.toString();
-    const raw = await this.request<RawQueueStats>(
-      `/predictions/stats${qs !== '' ? `?${qs}` : ''}`,
-    );
+    const raw = await this.request<RawQueueStats>(`/predictions/stats${qs !== '' ? `?${qs}` : ''}`);
     return {
       flaggedTotal: raw.flagged_total,
       scored: raw.scored,
@@ -1526,9 +1324,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   }
 
   async listPredictionsForStudent(studentKey: string): Promise<PredictionPage> {
-    const page = await this.request<RawPage>(
-      `/predictions/by-student/${encodeURIComponent(studentKey)}`,
-    );
+    const page = await this.request<RawPage>(`/predictions/by-student/${encodeURIComponent(studentKey)}`);
     return {
       items: page.items.map(toPrediction),
       total: page.total,
@@ -1555,7 +1351,9 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   }
 
   async confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore> {
-    return toRescore(await this.request<RawRescore>(`${this.predictionPath(ref)}/rescore/${encodeURIComponent(requestId)}/confirm`, { method: 'POST' }));
+    return toRescore(
+      await this.request<RawRescore>(`${this.predictionPath(ref)}/rescore/${encodeURIComponent(requestId)}/confirm`, { method: 'POST' }),
+    );
   }
 
   async predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]> {
@@ -1563,7 +1361,9 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   }
 
   async getLatestBrief(ref: PredictionRef): Promise<AdvisorBrief | null> {
-    const raw = await this.request<RawBrief | null>(`/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}/brief`);
+    const raw = await this.request<RawBrief | null>(
+      `/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}/brief`,
+    );
     return raw === null ? null : toBrief(raw);
   }
 
@@ -1600,26 +1400,16 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     if (edits.limitations !== undefined) {
       body.limitations = [...edits.limitations];
     }
-    const raw = await this.request<RawBrief>(
-      `/briefs/${encodeURIComponent(String(briefId))}`,
-      { method: 'PUT', body },
-    );
+    const raw = await this.request<RawBrief>(`/briefs/${encodeURIComponent(String(briefId))}`, { method: 'PUT', body });
     return toBrief(raw);
   }
 
-  async saveBriefDecision(
-    briefId: number,
-    decision: 'accepted' | 'rejected',
-    feedback?: string,
-  ): Promise<BriefDecision> {
+  async saveBriefDecision(briefId: number, decision: 'accepted' | 'rejected', feedback?: string): Promise<BriefDecision> {
     // POST /briefs/{brief_id}/decision — body {"decision", "feedback"?}.
-    const raw = await this.request<RawBriefDecision>(
-      `/briefs/${encodeURIComponent(String(briefId))}/decision`,
-      {
-        method: 'POST',
-        body: { decision, feedback },
-      },
-    );
+    const raw = await this.request<RawBriefDecision>(`/briefs/${encodeURIComponent(String(briefId))}/decision`, {
+      method: 'POST',
+      body: { decision, feedback },
+    });
     return {
       briefId: raw.brief_id,
       decision: raw.decision === 'rejected' ? 'rejected' : 'accepted',
@@ -1635,37 +1425,23 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       params.set('limit', String(limit));
     }
     const query = params.toString();
-    const raw = await this.request<RawEvaluationList>(
-      query !== '' ? `/evaluations?${query}` : '/evaluations',
-    );
+    const raw = await this.request<RawEvaluationList>(query !== '' ? `/evaluations?${query}` : '/evaluations');
     const runs = Array.isArray(raw.runs)
       ? raw.runs.map((entry) =>
-          toEvaluationRunSummary(
-            (typeof entry === 'object' && entry !== null
-              ? entry
-              : {}) as RawEvaluationRunSummary,
-          ),
+          toEvaluationRunSummary((typeof entry === 'object' && entry !== null ? entry : {}) as RawEvaluationRunSummary),
         )
       : [];
     return {
       runs,
-      total:
-        typeof raw.total === 'number' && Number.isFinite(raw.total)
-          ? raw.total
-          : runs.length,
-      limit:
-        typeof raw.limit === 'number' && Number.isFinite(raw.limit)
-          ? raw.limit
-          : (limit ?? 20),
+      total: typeof raw.total === 'number' && Number.isFinite(raw.total) ? raw.total : runs.length,
+      limit: typeof raw.limit === 'number' && Number.isFinite(raw.limit) ? raw.limit : (limit ?? 20),
     };
   }
 
   async getEvaluation(runId: string): Promise<EvaluationDetail> {
     // GET /evaluations/{run_id} (§1.11) — 404 evaluation_not_found,
     // 503 evaluations_dir_not_configured → HTTP_404/HTTP_503 qua toApiError.
-    const raw = await this.request<RawEvaluationDetail>(
-      `/evaluations/${encodeURIComponent(runId)}`,
-    );
+    const raw = await this.request<RawEvaluationDetail>(`/evaluations/${encodeURIComponent(runId)}`);
     return toEvaluationDetail(raw);
   }
 
@@ -1683,9 +1459,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
 
   async getEvaluationRunStatus(): Promise<EvaluationRunStatusInfo> {
     // GET /evaluations/run-status (FROZEN CONTRACT §2).
-    const raw = await this.request<RawEvaluationRunStatus>(
-      '/evaluations/run-status',
-    );
+    const raw = await this.request<RawEvaluationRunStatus>('/evaluations/run-status');
     return toRunStatusInfo(raw);
   }
 
@@ -1713,9 +1487,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       if (value !== undefined && value !== '') requestParams.set(name, value);
     }
     const query = requestParams.toString();
-    const raw = await this.request<RawAuditLogList>(
-      query !== '' ? `/audit-logs?${query}` : '/audit-logs',
-    );
+    const raw = await this.request<RawAuditLogList>(query !== '' ? `/audit-logs?${query}` : '/audit-logs');
     return toAuditLogList(raw, params?.limit ?? 50);
   }
 
@@ -1736,9 +1508,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return Array.isArray(raw) ? raw : [];
   }
 
-  async createOrResumeChatSession(
-    params: CreateChatSessionParams,
-  ): Promise<ChatSession> {
+  async createOrResumeChatSession(params: CreateChatSessionParams): Promise<ChatSession> {
     const raw = await this.request<RawChatSession>('/briefs/chat/sessions', {
       method: 'POST',
       body: {
@@ -1752,44 +1522,27 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
   }
 
   async getChatSession(sessionId: number): Promise<ChatSession> {
-    const raw = await this.request<RawChatSession>(
-      `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}`,
-    );
+    const raw = await this.request<RawChatSession>(`/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}`);
     return toChatSession(raw);
   }
 
-  async listChatMessages(
-    sessionId: number,
-    limit: number = 50,
-    offset: number = 0,
-  ): Promise<ChatMessage[]> {
+  async listChatMessages(sessionId: number, limit: number = 50, offset: number = 0): Promise<ChatMessage[]> {
     const params = new URLSearchParams();
     params.set('limit', String(limit));
     params.set('offset', String(offset));
-    const raw = await this.request<RawChatMessage[]>(
-      `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/messages?${params}`,
-    );
+    const raw = await this.request<RawChatMessage[]>(`/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/messages?${params}`);
     return Array.isArray(raw) ? raw.map(toChatMessage) : [];
   }
 
-  async sendChatMessage(
-    sessionId: number,
-    content: string,
-  ): Promise<ChatMessage> {
-    const raw = await this.request<RawChatMessage>(
-      `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/messages`,
-      {
-        method: 'POST',
-        body: { content },
-      },
-    );
+  async sendChatMessage(sessionId: number, content: string): Promise<ChatMessage> {
+    const raw = await this.request<RawChatMessage>(`/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/messages`, {
+      method: 'POST',
+      body: { content },
+    });
     return toChatMessage(raw);
   }
 
-  async suggestUpdate(
-    sessionId: number,
-    advisorNote: string,
-  ): Promise<UpdateSuggestion> {
+  async suggestUpdate(sessionId: number, advisorNote: string): Promise<UpdateSuggestion> {
     const raw = await this.request<Partial<UpdateSuggestion>>(
       `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/suggest-update`,
       { method: 'POST', body: { advisor_note: advisorNote } },
@@ -1797,17 +1550,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return { fields: raw.fields ?? {}, source: raw.source === 'llm' ? 'llm' : 'rules' };
   }
 
-  async finalizeChatToBrief(
-    sessionId: number,
-    params?: FinalizeBriefParams,
-  ): Promise<AdvisorBrief> {
-    const raw = await this.request<RawBrief>(
-      `/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/finalize-brief`,
-      {
-        method: 'POST',
-        body: params?.advisorNotes ? { advisor_notes: params.advisorNotes } : {},
-      },
-    );
+  async finalizeChatToBrief(sessionId: number, params?: FinalizeBriefParams): Promise<AdvisorBrief> {
+    const raw = await this.request<RawBrief>(`/briefs/chat/sessions/${encodeURIComponent(String(sessionId))}/finalize-brief`, {
+      method: 'POST',
+      body: params?.advisorNotes ? { advisor_notes: params.advisorNotes } : {},
+    });
     return toBrief(raw);
   }
 
@@ -1816,7 +1563,8 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     init?: { method?: 'POST' | 'PUT' | 'PATCH'; body?: unknown; skipAuth?: boolean; blob?: boolean },
   ): Promise<T> {
     const controller = new AbortController();
-    const isGeneration = /\/briefs\/generate$|\/messages$|\/finalize-brief$|\/suggest-update$|\/rescore$/.test(path) && init?.method === 'POST';
+    const isGeneration =
+      /\/briefs\/generate$|\/messages$|\/finalize-brief$|\/suggest-update$|\/rescore$/.test(path) && init?.method === 'POST';
     const timer = setTimeout(() => controller.abort(), isGeneration ? Math.max(this.timeoutMs, 240_000) : this.timeoutMs);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init?.body !== undefined) {
@@ -1850,10 +1598,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       clearTimeout(timer);
     }
     if (!response.ok) {
-      const error = this.toApiError(
-        response.status,
-        await this.readErrorPayload(response),
-      );
+      const error = this.toApiError(response.status, await this.readErrorPayload(response));
       if (response.status === 401 && !init?.skipAuth) {
         this.onUnauthorized(error);
       }
@@ -1863,9 +1608,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return (await (init?.blob ? response.blob() : response.json())) as T;
   }
 
-  private async readErrorPayload(
-    response: Response,
-  ): Promise<{ code?: string; message: string }> {
+  private async readErrorPayload(response: Response): Promise<{ code?: string; message: string }> {
     try {
       const body: unknown = await response.json();
       if (typeof body === 'object' && body !== null) {
@@ -1875,14 +1618,9 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
         }
         if (typeof detail === 'object' && detail !== null && !Array.isArray(detail)) {
           const detailRecord = detail as Record<string, unknown>;
-          const code =
-            typeof detailRecord['code'] === 'string' &&
-            detailRecord['code'].length > 0
-              ? detailRecord['code']
-              : undefined;
+          const code = typeof detailRecord['code'] === 'string' && detailRecord['code'].length > 0 ? detailRecord['code'] : undefined;
           const message =
-            typeof detailRecord['message'] === 'string' &&
-            detailRecord['message'].length > 0
+            typeof detailRecord['message'] === 'string' && detailRecord['message'].length > 0
               ? detailRecord['message']
               : response.statusText || 'Yêu cầu thất bại.';
           return { code, message };
@@ -1898,21 +1636,13 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     if (status === 0) {
       return {
         code: 'NETWORK_ERROR',
-        message:
-          'Không kết nối được backend. Kiểm tra VITE_BACKEND_API_URL và thử lại.',
+        message: 'Không kết nối được backend. Kiểm tra VITE_BACKEND_API_URL và thử lại.',
         requestId: undefined,
       };
     }
-    if (
-      typeof cause === 'object' &&
-      cause !== null &&
-      typeof (cause as Record<string, unknown>)['message'] === 'string'
-    ) {
+    if (typeof cause === 'object' && cause !== null && typeof (cause as Record<string, unknown>)['message'] === 'string') {
       const record = cause as { code?: unknown; message: string };
-      const code =
-        typeof record.code === 'string' && record.code.length > 0
-          ? record.code
-          : `HTTP_${status}`;
+      const code = typeof record.code === 'string' && record.code.length > 0 ? record.code : `HTTP_${status}`;
       return { code, message: record.message };
     }
     const detail = typeof cause === 'string' ? cause : 'Yêu cầu thất bại.';
@@ -1928,19 +1658,30 @@ export interface ApiErrorLike {
 }
 
 interface RawRescore {
-  request_id: string; state: 'preview' | 'confirmed'; actor_id: number;
-  created_at: string; confirmed_at: string | null;
-  before: RawPrediction; after: RawPrediction;
+  request_id: string;
+  state: 'preview' | 'confirmed';
+  actor_id: number;
+  created_at: string;
+  confirmed_at: string | null;
+  before: RawPrediction;
+  after: RawPrediction;
 }
 function toRescore(raw: RawRescore): PredictionRescore {
-  return {requestId: raw.request_id, state: raw.state, actorId: raw.actor_id,
-    createdAt: raw.created_at, confirmedAt: raw.confirmed_at,
-    before: rescorePrediction(raw.before), after: rescorePrediction(raw.after)};
+  return {
+    requestId: raw.request_id,
+    state: raw.state,
+    actorId: raw.actor_id,
+    createdAt: raw.created_at,
+    confirmedAt: raw.confirmed_at,
+    before: rescorePrediction(raw.before),
+    after: rescorePrediction(raw.after),
+  };
 }
 
 function rescorePrediction(raw: RawPrediction): StudentPrediction {
-  const stored = raw as RawPrediction & {top_signals_json?: string; features_json?: string};
-  return toPrediction({...raw,
+  const stored = raw as RawPrediction & { top_signals_json?: string; features_json?: string };
+  return toPrediction({
+    ...raw,
     top_signals: stored.top_signals_json ? JSON.parse(stored.top_signals_json) : raw.top_signals,
     features: stored.features_json ? JSON.parse(stored.features_json) : raw.features,
   });
