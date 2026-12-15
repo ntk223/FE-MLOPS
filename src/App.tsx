@@ -192,6 +192,18 @@ export function AppRoutes(): ReactElement {
       />
       <Route path="/overview" element={<OverviewRoute />} />
       <Route
+        path="/profiles"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['admin', 'advisor']}>
+                <AdvisorDashboardPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/evaluations"
         element={
           <RequireAuth>

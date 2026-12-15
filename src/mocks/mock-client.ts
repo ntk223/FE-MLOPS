@@ -329,6 +329,14 @@ export class MockApiClient implements ILearnGuardApiClient {
         role: 'admin',
         displayName: 'Trần Quản Trị',
       },
+      {
+        email: 'manager@learnguard.vn',
+        password: 'manager123',
+        expiresAt: Date.now() + 28800000,
+        accessToken: 'mock-token-manager',
+        role: 'manager',
+        displayName: 'Lê Quản Lý',
+      },
     ];
 
     const matched = accounts.find(
@@ -359,6 +367,14 @@ export class MockApiClient implements ILearnGuardApiClient {
             email: 'admin@learnguard.vn',
             role: 'admin',
             displayName: parsed.displayName ?? 'Trần Quản Trị',
+          };
+        }
+        if (parsed.role === 'manager') {
+          return {
+            userId: 3,
+            email: 'manager@learnguard.vn',
+            role: 'manager',
+            displayName: parsed.displayName ?? 'Lê Quản Lý',
           };
         }
         if (parsed.role === 'advisor') {

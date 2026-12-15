@@ -7,6 +7,14 @@ import { RiskBadge } from '../components/ui/RiskBadge';
 import { Button } from '../components/ui';
 import styles from './AdvisorOverviewPage.module.css';
 
+/** Where an overview drill-down goes: the profile queue, which applies these filters. */
+export function overviewTarget(filter: { status?: string; module?: string }): string {
+  const query = new URLSearchParams();
+  if (filter.status) query.set('status', filter.status);
+  if (filter.module) query.set('module', filter.module);
+  return `/profiles?${query.toString()}`;
+}
+
 export function AdvisorOverviewPage() {
   const navigate = useNavigate();
   const [reloadToken, setReloadToken] = useState(0);
@@ -53,8 +61,8 @@ export function AdvisorOverviewPage() {
       <AdvisorDashboardInsights
         reloadToken={reloadToken}
         onReload={() => setReloadToken((token) => token + 1)}
-        onSelectStatus={(status) => navigate(`/?status=${encodeURIComponent(status)}`)}
-        onSelectModule={(moduleCode) => navigate(`/?module=${encodeURIComponent(moduleCode)}`)}
+        onSelectStatus={(status) => navigate(overviewTarget({ status }))}
+        onSelectModule={(moduleCode) => navigate(overviewTarget({ module: moduleCode }))}
       />
       <div className={styles.bottomGrid}>
         <section className={styles.card} aria-labelledby="priority-heading">
@@ -63,7 +71,7 @@ export function AdvisorOverviewPage() {
               <h2 id="priority-heading">Hồ sơ nên xem trước</h2>
               <p>Tối đa 5 hồ sơ đã có đánh giá, xếp theo mức độ cần quan tâm.</p>
             </div>
-            <Link to="/">Xem danh sách →</Link>
+            <Link to="/profiles?status=scored">Xem danh sách →</Link>
           </div>
           {loading ? (
             <p role="status" className={styles.empty}>

@@ -113,22 +113,25 @@ function rowKey(row: StudentPrediction): string {
   return `${row.codeModule}-${row.codePresentation}-${row.studentKey}`;
 }
 
+/** The queue filters a `/profiles?status=…&module=…` link asks for; anything unknown is ignored. */
+export function filtersFromSearch(searchParams: URLSearchParams): QueueFilters {
+  const status = searchParams.get('status') ?? '';
+  const moduleCode = searchParams.get('module') ?? '';
+  const sortBy = searchParams.get('sort') ?? '';
+  return {
+    moduleCode: MODULE_OPTIONS.some((option) => option.value === moduleCode) ? moduleCode : '',
+    presentationCode: searchParams.get('presentation') ?? '',
+    riskState: isPredictionStatus(status) ? status : '',
+    sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? (sortBy as PredictionOrderBy) : 'risk_score',
+  };
+}
+
 export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): ReactElement {
   const navigate = useNavigate();
   const { presentations } = useScopeOptions();
   const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map((value) => ({ value, label: value }))];
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo<QueueFilters>(() => {
-    const status = searchParams.get('status') ?? '';
-    const moduleCode = searchParams.get('module') ?? '';
-    const sortBy = searchParams.get('sort') ?? '';
-    return {
-      moduleCode: MODULE_OPTIONS.some((option) => option.value === moduleCode) ? moduleCode : '',
-      presentationCode: searchParams.get('presentation') ?? '',
-      riskState: isPredictionStatus(status) ? status : '',
-      sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? (sortBy as PredictionOrderBy) : 'risk_score',
-    };
-  }, [searchParams]);
+  const filters = useMemo<QueueFilters>(() => filtersFromSearch(searchParams), [searchParams]);
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<StudentPrediction[]>([]);
   const [total, setTotal] = useState(0);

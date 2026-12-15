@@ -21,6 +21,10 @@ import {
   sortItems,
   validSnooze,
 } from '../src/features/advisor/board-api';
+import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
+import { filtersFromSearch } from '../src/pages/AdvisorDashboardPage';
+import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
+import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
 
 function rules(): void {
@@ -151,6 +155,47 @@ function routes(): void {
   // main's learning overview now owns /overview for advisors; the board stays at / and /priority-list
   assert.match(route('/overview', 'advisor'), /<h1>Tổng quan học tập<\/h1>/);
   assert.match(route('/priority-list', 'manager'), /Không có quyền truy cập/);
+  // the advisor profile carries main's support notebook (with the combined history) next to our own sections
+  const profile = route('/predictions/AAA/2013J/1001', 'advisor');
+  assert.match(profile, /Sổ theo dõi hỗ trợ/);
+  assert.match(profile, /Đang tải hồ sơ/);
+  // the filtered queue is open to advisors
+  assert.match(route('/profiles?status=scored', 'advisor'), /<h1>Hồ sơ học tập<\/h1>/);
+  assert.match(route('/profiles', 'manager'), /Không có quyền truy cập/);
+  assert.match(route('/coverage', 'manager'), /<h1>Độ phủ hỗ trợ<\/h1>/);
+}
+
+/** The overview links must land on a page that applies the filter they carry. */
+function drillDowns(): void {
+  const status = overviewTarget({ status: 'manual_review' });
+  assert.equal(status, '/profiles?status=manual_review');
+  const module = overviewTarget({ module: 'DDD' });
+  assert.equal(module, '/profiles?module=DDD');
+  assert.equal(filtersFromSearch(new URLSearchParams(status.split('?')[1])).riskState, 'manual_review');
+  assert.equal(filtersFromSearch(new URLSearchParams(module.split('?')[1])).moduleCode, 'DDD');
+  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ')).riskState, '');
+  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ')).moduleCode, '');
+}
+
+async function advisorProfileInsights(): Promise<void> {
+  const mock = new MockApiClient();
+  const prediction = (await mock.listPredictions({ status: 'scored', limit: 1 })).items[0];
+  const activity = await mock.getStudentActivity(prediction);
+  const classStats = await mock.getClassStatistics(prediction, prediction.cutoffDay);
+  const markup = html(
+    <ProfileInsightsView
+      prediction={prediction}
+      activity={activity}
+      classStats={classStats}
+      classStatsLoading={false}
+      classStatsError={false}
+      onUpdated={noop}
+    />,
+  );
+  assert.match(markup, /Tổng quan học tập/);
+  assert.match(markup, /TB lớp/, 'class comparison is shown');
+  assert.match(markup, /Cập nhật tình trạng học tập/, 'prediction refresh is mounted');
+  assert.doesNotMatch(markup, /Học tập đến ngày/);
 }
 
 function coverage(): void {
@@ -314,6 +359,8 @@ export async function runBoardTests(): Promise<void> {
   rules();
   screens();
   routes();
+  drillDowns();
+  await advisorProfileInsights();
   coverage();
   await requests();
 }

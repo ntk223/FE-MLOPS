@@ -3,7 +3,13 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { InfoTip, LevelBadge, PageHeader, Panel, Table } from '../components/ui';
 import { workApi } from '../features/advisor/work-api';
 import type { Contact, Detail, Fact, Person, Ref } from '../features/advisor/work-api';
-import type { StudentActivity } from '../api/client';
+import { apiClient } from '../api';
+import type { ClassStatistics, StudentActivity } from '../api/client';
+import type { StudentPrediction } from '../contracts/api';
+import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
+import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
+import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
+import { activityCategoryLabel } from './StudentDetailPage';
 import { ActivityInsight } from '../components/ActivityInsight';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
@@ -187,6 +193,124 @@ export function HistoryTable({ contacts, user, onEdit }: { contacts: Contact[]; 
   );
 }
 
+/**
+ * Main's learning overview (with the class comparison) and the prediction refresh.
+ * The overview replaces the older activity cards, which showed the same numbers.
+ */
+export function ProfileInsightsView({
+  prediction,
+  activity,
+  classStats,
+  classStatsLoading,
+  classStatsError,
+  onUpdated,
+}: {
+  prediction: StudentPrediction;
+  activity: StudentActivity;
+  classStats: ClassStatistics | null;
+  classStatsLoading: boolean;
+  classStatsError: boolean;
+  onUpdated: (value: StudentPrediction) => void;
+}) {
+  return (
+    <>
+      <StudentLearningOverview
+        key={prediction.studentKey}
+        prediction={prediction}
+        activity={activity}
+        loading={false}
+        error={false}
+        classStats={classStats}
+        classStatsLoading={classStatsLoading}
+        classStatsError={classStatsError}
+      />
+      {activity.activityBreakdown.length > 0 && (
+        <p className={styles.muted}>
+          {activity.activityBreakdown
+            .map((category) => `${activityCategoryLabel(category.category)}: ${category.clicks.toLocaleString('vi-VN')} lượt`)
+            .join(' · ')}
+        </p>
+      )}
+      <PredictionRefresh prediction={prediction} onUpdated={onUpdated} />
+    </>
+  );
+}
+
+/** Loads the prediction and class averages; falls back to the older activity cards if the prediction is unavailable. */
+function ProfileInsights({
+  student,
+  activity,
+  activityError,
+  onRetry,
+  onPrediction,
+}: {
+  student: Ref;
+  activity: StudentActivity | null;
+  activityError: unknown;
+  onRetry: () => void;
+  onPrediction: (prediction: StudentPrediction | null) => void;
+}) {
+  const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
+  const [classLoading, setClassLoading] = useState(false);
+  const [classError, setClassError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setPrediction(null);
+    setFailed(false);
+    setClassStats(null);
+    setClassError(false);
+    setClassLoading(true);
+    apiClient
+      .getPrediction({ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key })
+      .then((value) => {
+        if (!active) return;
+        setPrediction(value);
+        onPrediction(value);
+        return apiClient
+          .getClassStatistics(value, value.cutoffDay)
+          .then((stats) => {
+            if (active) setClassStats(stats);
+          })
+          .catch(() => {
+            if (active) setClassError(true);
+          });
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setClassLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the student changes
+  }, [student.code_module, student.code_presentation, student.student_key]);
+  if (activityError) return <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={onRetry} />;
+  if (!activity)
+    return (
+      <p className={styles.loading} role="status">
+        Đang tải hoạt động…
+      </p>
+    );
+  if (!prediction) return failed ? <ActivityInsight activity={activity} /> : null;
+  return (
+    <ProfileInsightsView
+      prediction={prediction}
+      activity={activity}
+      classStats={classStats}
+      classStatsLoading={classLoading}
+      classStatsError={classError}
+      onUpdated={(value) => {
+        setPrediction(value);
+        onPrediction(value);
+      }}
+    />
+  );
+}
+
 /** Header actions: both open the same docked panel; "Hỏi trợ lý AI" also opens its assistant part. */
 export function PanelButtons({
   open,
@@ -228,6 +352,7 @@ export function SupportProfilePage() {
   const [contactsError, setContactsError] = useState<unknown>(null);
   const [user, setUser] = useState<User>(null);
   const [reload, setReload] = useState(0);
+  const [runId, setRunId] = useState('');
   const [editing, setEditing] = useState<Contact | 'new' | null>(null);
   const [saved, setSaved] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -398,13 +523,13 @@ export function SupportProfilePage() {
           loading('Đang tải hồ sơ…')
         ) : (
           <>
-            {activityError ? (
-              <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={retry} />
-            ) : !activity ? (
-              loading('Đang tải hoạt động…')
-            ) : (
-              <ActivityInsight activity={activity} />
-            )}
+            <ProfileInsights
+              student={student}
+              activity={activity}
+              activityError={activityError}
+              onRetry={retry}
+              onPrediction={(value) => setRunId(value?.runId ?? '')}
+            />
             <div className={styles.fluidHalves}>
               <div className={styles.stack}>
                 <Panel title="Tình hình">
@@ -448,6 +573,13 @@ export function SupportProfilePage() {
               )}
             </Panel>
           </>
+        )}
+        {!error && (
+          <ProfileSupportPanel
+            key={`${student.code_module}/${student.code_presentation}/${student.student_key}`}
+            profile={{ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key }}
+            refreshToken={runId}
+          />
         )}
       </div>
       {/* Outside the page body, so a reload behind the panel does not drop what is being typed. */}
