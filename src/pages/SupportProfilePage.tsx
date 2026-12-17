@@ -10,6 +10,7 @@ import { useClassStatistics } from '../features/advisor/use-class-statistics';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
 import { LoadError } from '../components/ui/LoadError';
+import { RiskTrajectory } from '../components/RiskTrajectory';
 import { FeedbackHistory, StudentActions } from '../components/StudentActions';
 import { ContactDrawer, UPDATE_STATUS } from '../components/ContactDrawer';
 import { Icon } from '../components/ui/Icon';
@@ -423,6 +424,7 @@ export function SupportProfilePage() {
           loading('Đang tải hồ sơ…')
         ) : (
           <>
+            <RiskTrajectory key={`${student.code_module}/${student.code_presentation}/${student.student_key}`} student={student} />
             {activityError ? (
               <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={retry} />
             ) : !activity ? (

@@ -1,4 +1,6 @@
 import { LearnGuardApiClient } from '../../api/client';
+import type { Trajectory } from './trajectory';
+import type { StreamAction, StreamState } from '../admin/stream';
 
 const client = new LearnGuardApiClient((import.meta.env.VITE_BACKEND_API_URL ?? '').trim());
 export interface Ref {
@@ -193,6 +195,9 @@ export const workApi = {
   detail: (r: Ref) => client.request<Detail>(studentPath(r)),
   activity: (r: Ref) =>
     client.getStudentActivity({ codeModule: r.code_module, codePresentation: r.code_presentation, studentKey: r.student_key }),
+  stream: () => client.request<StreamState>('/admin/stream'),
+  streamCommand: (action: StreamAction) => client.request('/admin/stream/commands', { method: 'POST', body: { action } }),
+  trajectory: (r: Ref) => client.request<Trajectory>(`${studentPath(r)}/trajectory`),
   contacts: (r: Ref) => client.request<{ items: Contact[]; total: number }>(`${studentPath(r)}/interventions`),
   save: (r: Ref, body: ContactInput, id?: number) =>
     client.request<Contact>(`${studentPath(r)}/interventions${id === undefined ? '' : `/${id}`}`, {

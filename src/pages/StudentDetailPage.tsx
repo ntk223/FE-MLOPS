@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { AdvisorBrief, ApiError, BriefStatus, StudentPrediction } from '../contracts/api';
 import type { StudentActivity } from '../api/client';
 import { apiClient } from '../api';
+import { RiskTrajectory } from '../components/RiskTrajectory';
 import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
 import { AdvisorService } from '../features/advisor/advisor-service';
 import { Button, ErrorState, Icon, InfoTip, PageHeader, Panel, RiskBar, StatusBadge, Table } from '../components/ui';
@@ -642,6 +643,15 @@ export function StudentDetailPage(): ReactElement {
               setPrediction(updated);
               setBrief((old) => (old ? { ...old, predictionStale: true } : null));
               setEditingBrief(false);
+            }}
+          />
+
+          <RiskTrajectory
+            key={`trajectory/${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`}
+            student={{
+              code_module: prediction.codeModule,
+              code_presentation: prediction.codePresentation,
+              student_key: prediction.studentKey,
             }}
           />
 
