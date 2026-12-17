@@ -712,7 +712,7 @@ export function StudentDetailPage(): ReactElement {
           </Panel>
 
           {activityState !== 'hidden' && (
-            <Panel title="Hành vi 4 tuần trước ngày cắt">
+            <Panel title={activity ? `Hành vi đến ngày ${activity.cutoffDay}` : 'Hành vi trước ngày cắt'}>
               {activityState === 'loading' && (
                 <p className={ui.loading} role="status">
                   Đang tải dữ liệu hành vi…
