@@ -11,12 +11,15 @@ import { shortDate } from '../features/advisor/feedback';
 import { exportError, saveBlob } from '../features/reports/download';
 import { termFile, termLabel, useCurrentTerm } from '../features/reports/scope-options';
 import {
+  ALERT_TEXT,
   COLUMNS,
   DISMISS_REASONS,
   DONE_TEXT,
   LABEL_TEXT,
   NO_FILTER,
   SNOOZE_TEXT,
+  alertCounts,
+  alertText,
   boardApi,
   boardError,
   checkDismiss,
@@ -102,6 +105,11 @@ function Card({ item, selected, actions }: { item: BoardItem; selected: boolean;
       <div className={css.badges}>
         {item.priority === 'P1' && <span className={`${ui.badge} ${ui.danger}`}>Ưu tiên cao</span>}
         {item.priority === 'P2' && <span className={`${ui.badge} ${ui.warn}`}>Ưu tiên vừa</span>}
+        {item.alert_state && (
+          <span className={`${ui.badge} ${item.alert_state === 'escalated' ? ui.danger : ''}`}>
+            {alertText(item.alert_state, item.weeks_open)}
+          </span>
+        )}
         {item.labels.map((l) => (
           <span key={l} className={`${ui.badge} ${l === 'recovered' ? ui.ok : l === 'worsened' ? ui.danger : ''}`}>
             {LABEL_TEXT[l]}
@@ -256,6 +264,15 @@ export function BoardView({
   const [expanded, setExpanded] = useState<Column[]>(['today']);
   return (
     <div className={css.board}>
+      {alertCounts(board).length > 0 && (
+        <p className={css.badges} aria-label="Số sinh viên theo trạng thái cảnh báo">
+          {alertCounts(board).map(([state, count]) => (
+            <span key={state} className={`${ui.badge} ${state === 'escalated' ? ui.danger : ''}`}>
+              {ALERT_TEXT[state]}: {count}
+            </span>
+          ))}
+        </p>
+      )}
       <div className={css.columns}>
         {COLUMNS.map((c) => {
           const all = sortItems(board.columns[c.id]);
