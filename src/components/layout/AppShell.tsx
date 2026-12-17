@@ -51,6 +51,7 @@ const NAV: Record<UserRole, NavEntry[]> = {
     { to: '/audit', label: 'Nhật ký', icon: 'list' },
     { to: '/evaluations', label: 'Đánh giá tự động', icon: 'check' },
     { to: '/model-quality', label: 'Chất lượng mô hình', icon: 'shield' },
+    { to: '/stream', label: 'Luồng dữ liệu', icon: 'chart' },
   ],
 };
 

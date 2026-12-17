@@ -15,9 +15,9 @@ export interface Trajectory {
 export const TRAJECTORY_POLL_MS = 5_000;
 
 /** Loads now, then again `ms` after each answer, so requests never overlap. Returns stop. */
-export function pollTrajectory(
-  load: () => Promise<Trajectory>,
-  onData: (data: Trajectory) => void,
+export function pollTrajectory<T = Trajectory>(
+  load: () => Promise<T>,
+  onData: (data: T) => void,
   onError: (error: unknown) => void,
   ms: number = TRAJECTORY_POLL_MS,
 ): () => void {

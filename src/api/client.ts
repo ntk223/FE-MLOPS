@@ -1896,7 +1896,7 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
       if (response.status === 401 && !init?.skipAuth) {
         this.onUnauthorized(error);
       }
-      if (response.status === 403) error.status = 403;
+      if (response.status === 403 || response.status === 409) error.status = response.status;
       throw error;
     }
     return (await (init?.blob ? response.blob() : response.json())) as T;

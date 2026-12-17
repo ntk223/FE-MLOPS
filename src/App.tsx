@@ -22,6 +22,7 @@ import { AssignmentsPage } from './pages/AssignmentsPage';
 import { AboutPage } from './pages/AboutPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 import { ModelQualityPage } from './pages/ModelQualityPage';
+import { StreamPage } from './pages/StreamPage';
 import { AuthService } from './features/auth/auth-service';
 import type { UserRole } from './contracts/api';
 import { clearSession, readSession } from './utils/session';
@@ -318,6 +319,18 @@ export function AppRoutes(): ReactElement {
             <AuthedShell>
               <RequireRole allow={['admin']}>
                 <ModelQualityPage />
+              </RequireRole>
+            </AuthedShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/stream"
+        element={
+          <RequireAuth>
+            <AuthedShell>
+              <RequireRole allow={['admin']}>
+                <StreamPage />
               </RequireRole>
             </AuthedShell>
           </RequireAuth>
