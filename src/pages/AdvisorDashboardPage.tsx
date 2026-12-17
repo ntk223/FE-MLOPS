@@ -3,10 +3,22 @@ import type { ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ApiError, PredictionPage, PredictionOrderBy, PredictionStatus, StudentFilters, StudentPrediction } from '../contracts/api';
 import { apiClient } from '../api';
-import { AdvisorDashboardInsights } from '../components/advisor/AdvisorDashboardInsights';
-import { RiskBadge } from '../components/ui/RiskBadge';
 import { AdvisorService } from '../features/advisor/advisor-service';
-import { Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Panel, Select, StatusBadge, Table } from '../components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  InfoTip,
+  LevelBadge,
+  PageHeader,
+  Panel,
+  RiskBar,
+  Select,
+  StatusBadge,
+  Table,
+} from '../components/ui';
+import { readSession } from '../utils/session';
 import { useScopeOptions } from '../features/reports/scope-options';
 import type { SelectOption } from '../components/ui';
 import styles from '../components/ui/ui.module.css';
@@ -51,18 +63,28 @@ const MODULE_OPTIONS: SelectOption[] = [
 ];
 
 const SORT_OPTIONS: SelectOption[] = [
-  { value: 'risk_score', label: 'Ưu tiên cần quan tâm' },
-  { value: 'uncertainty', label: 'Ưu tiên cần xác minh' },
-  { value: 'scored_at', label: 'Đánh giá gần nhất' },
+  { value: 'risk_score', label: 'Điểm nguy cơ cao nhất' },
+  { value: 'uncertainty', label: 'Độ không chắc chắn cao nhất' },
+  { value: 'scored_at', label: 'Chấm điểm gần nhất' },
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: '', label: 'Tất cả' },
-  { value: 'scored', label: 'Đã có đánh giá' },
+  { value: 'scored', label: 'Có điểm nguy cơ' },
   { value: 'insufficient_data', label: 'Thiếu dữ liệu' },
   { value: 'manual_review', label: 'Cần xem xét thủ công' },
   { value: 'no_prediction', label: 'Không có dự đoán' },
 ];
+
+/**
+ * §3.9-bis: non-scored statuses must show an explicit reason label instead of
+ * a bar or a default score.
+ */
+const NO_SCORE_REASONS: Record<Exclude<PredictionStatus, 'scored'>, string> = {
+  insufficient_data: 'Thiếu dữ liệu để chấm điểm',
+  manual_review: 'Chờ xem xét thủ công',
+  no_prediction: 'Không có dự đoán',
+};
 
 function isPredictionStatus(value: string): value is PredictionStatus {
   return value === 'scored' || value === 'insufficient_data' || value === 'manual_review' || value === 'no_prediction';
@@ -99,15 +121,6 @@ function toApiError(error: unknown): ApiError {
   };
 }
 
-/** One-line hint on what to look at next for this profile. */
-function reviewHint(row: StudentPrediction): string {
-  if (row.status === 'manual_review') return 'Đối chiếu dữ liệu trước khi kết luận';
-  if (row.status === 'insufficient_data') return 'Kiểm tra và bổ sung dữ liệu học tập';
-  if (row.status === 'no_prediction') return 'Kiểm tra tình trạng cập nhật hồ sơ';
-  if (row.predictedLabel === null) return 'Kiểm tra kết quả đánh giá';
-  return row.predictedLabel === 1 ? 'Xem hoạt động học tập và bài đã nộp' : 'Tiếp tục theo dõi việc học';
-}
-
 /** Stable unique key of a prediction row. */
 function rowKey(row: StudentPrediction): string {
   return `${row.codeModule}-${row.codePresentation}-${row.studentKey}`;
@@ -123,7 +136,7 @@ export function filtersFromSearch(searchParams: URLSearchParams, presentations: 
     moduleCode: MODULE_OPTIONS.some((option) => option.value === moduleCode) ? moduleCode : '',
     presentationCode: presentations.includes(presentation) ? presentation : '',
     riskState: isPredictionStatus(status) ? status : '',
-    sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? (sortBy as PredictionOrderBy) : 'risk_score',
+    sortBy: SORT_OPTIONS.some((option) => option.value === sortBy) ? (sortBy as PredictionOrderBy) : DEFAULT_FILTERS.sortBy,
   };
 }
 
@@ -135,6 +148,8 @@ export function waitsForPresentations(searchParams: URLSearchParams, ready: bool
 export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): ReactElement {
   const navigate = useNavigate();
   const { presentations, ready } = useScopeOptions();
+  // Advisors read levels in words; scores stay on the admin screens.
+  const advisor = readSession()?.role === 'advisor';
   const presentationOptions: SelectOption[] = [{ value: '', label: 'Tất cả' }, ...presentations.map((value) => ({ value, label: value }))];
   const [searchParams, setSearchParams] = useSearchParams();
   const waiting = waitsForPresentations(searchParams, ready);
@@ -203,8 +218,8 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
     if (next.moduleCode) params.set('module', next.moduleCode);
     if (next.presentationCode) params.set('presentation', next.presentationCode);
     if (next.riskState) params.set('status', next.riskState);
-    if (next.sortBy !== 'risk_score') params.set('sort', next.sortBy);
-    setSearchParams(params);
+    if (next.sortBy !== DEFAULT_FILTERS.sortBy) params.set('sort', next.sortBy);
+    setSearchParams(params, { replace: true });
     setOffset(0);
   }
 
@@ -219,28 +234,26 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
 
   const sortLabel = SORT_OPTIONS.find((option) => option.value === filters.sortBy)?.label;
   const pristine = Object.entries(filters).every(([key, value]) => value === DEFAULT_FILTERS[key as keyof QueueFilters]);
-  const reset = (): void => handleFilterChange(DEFAULT_FILTERS);
+  const reset = (): void => {
+    setSearchParams({}, { replace: true });
+    setOffset(0);
+  };
   const reload = (): void => setReloadToken((token) => token + 1);
 
   return (
     <div className={styles.page}>
-      <PageHeader title="Hồ sơ học tập" meta={queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt}` : undefined}>
-        <InfoTip end>
-          Mức nguy cơ giúp xác định hồ sơ cần quan tâm. Hãy xem dữ liệu học tập và trao đổi với sinh viên trước khi quyết định hỗ trợ.
-        </InfoTip>
+      <PageHeader
+        title="Hồ sơ học tập"
+        back={advisor ? { to: '/overview', label: 'Tổng quan học tập' } : undefined}
+        meta={queueUpdatedAt !== null ? `Cập nhật lúc ${queueUpdatedAt}` : undefined}
+      >
+        {!advisor && (
+          <InfoTip end>Vạch trên thanh điểm là ngưỡng cảnh báo. Độ không chắc chắn đo độ gần 50%, không phải khoảng tin cậy.</InfoTip>
+        )}
         <Button variant="secondary" disabled={loading} onClick={reload}>
           Tải lại
         </Button>
       </PageHeader>
-
-      <AdvisorDashboardInsights
-        moduleCode={filters.moduleCode}
-        presentationCode={filters.presentationCode}
-        reloadToken={reloadToken}
-        onReload={reload}
-        onSelectModule={(moduleCode) => handleFilterChange({ moduleCode, riskState: '' })}
-        onSelectStatus={(riskState) => handleFilterChange({ riskState })}
-      />
 
       <section className={styles.filters} aria-label="Bộ lọc danh sách">
         <Select
@@ -313,7 +326,7 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
             <Table caption={`Danh sách hồ sơ: ${sortLabel}`}>
               <thead>
                 <tr>
-                  {['Sinh viên', 'Học phần / Kỳ', 'Mức nguy cơ', 'Hướng xem xét', 'Hành động'].map((head) => (
+                  {['Sinh viên', 'Học phần / Kỳ', advisor ? 'Mức nguy cơ' : 'Điểm nguy cơ', 'Trạng thái', 'Hành động'].map((head) => (
                     <th key={head} scope="col">
                       {head}
                     </th>
@@ -330,11 +343,24 @@ export function AdvisorDashboardPage({ onSelect }: AdvisorDashboardPageProps): R
                       {row.codeModule} · {row.codePresentation}
                     </td>
                     <td>
-                      <RiskBadge status={row.status} predictedLabel={row.predictedLabel} />
+                      {row.status === 'scored' && advisor ? (
+                        row.predictedLabel === null ? (
+                          <span className={styles.muted}>Chưa xác định</span>
+                        ) : (
+                          <LevelBadge level={row.predictedLabel === 1 ? 'Cao' : 'Thấp'} />
+                        )
+                      ) : row.status === 'scored' ? (
+                        <RiskBar riskScore={row.riskScore} threshold={row.threshold} uncertainty={row.uncertainty} />
+                      ) : (
+                        <span className={styles.muted}>{NO_SCORE_REASONS[row.status]}</span>
+                      )}
                     </td>
                     <td>
-                      <StatusBadge status={row.status} reason={row.reviewReason ?? undefined} />
-                      <div className={styles.muted}>{reviewHint(row)}</div>
+                      {row.reviewReason !== null ? (
+                        <StatusBadge status={row.status} reason={row.reviewReason} />
+                      ) : (
+                        <StatusBadge status={row.status} />
+                      )}
                     </td>
                     <td>
                       <button type="button" className={styles.small} onClick={() => openProfile(row)}>

@@ -1,16 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactElement } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { InfoTip, LevelBadge, PageHeader, Panel, Table } from '../components/ui';
+import { InfoTip, LevelBadge, PageHeader, Panel, Table, EmptyState } from '../components/ui';
 import { workApi } from '../features/advisor/work-api';
 import type { Contact, Detail, Fact, Person, Ref } from '../features/advisor/work-api';
-import { apiClient } from '../api';
-import type { ClassStatistics, StudentActivity } from '../api/client';
-import type { StudentPrediction } from '../contracts/api';
-import { StudentLearningOverview } from '../components/predictions/StudentLearningOverview';
-import { PredictionRefresh } from '../components/predictions/PredictionRefresh';
-import { ProfileSupportPanel } from '../components/support/ProfileSupportPanel';
-import { buildSnapshot, createRequestGate, profileState, retryTarget, type ProfileSnapshot } from '../features/advisor/profile-snapshot';
-import { ActivityDetails, ActivityInsight } from '../components/ActivityInsight';
+import type { StudentActivity } from '../api/client';
+import { ActivityInsight } from '../components/ActivityInsight';
+import { useClassStatistics } from '../features/advisor/use-class-statistics';
 import { canEditContact, displayLevel, formatNumber, isForbidden, sourceLabel } from '../features/advisor/work';
 import { recentChange } from '../features/advisor/activity-insight';
 import { LoadError } from '../components/ui/LoadError';
@@ -193,201 +189,6 @@ export function HistoryTable({ contacts, user, onEdit }: { contacts: Contact[]; 
   );
 }
 
-/**
- * Main's learning overview (with the class comparison) and the prediction refresh.
- * The overview replaces the older activity cards, which showed the same numbers.
- */
-export function ProfileInsightsView({
-  prediction,
-  activity,
-  classStats,
-  classStatsLoading,
-  classStatsError,
-  onUpdated,
-}: {
-  prediction: StudentPrediction;
-  activity: StudentActivity;
-  classStats: ClassStatistics | null;
-  classStatsLoading: boolean;
-  classStatsError: boolean;
-  onUpdated: (value: StudentPrediction) => void;
-}) {
-  return (
-    <>
-      <StudentLearningOverview
-        key={prediction.studentKey}
-        prediction={prediction}
-        activity={activity}
-        loading={false}
-        error={false}
-        classStats={classStats}
-        classStatsLoading={classStatsLoading}
-        classStatsError={classStatsError}
-      />
-      <ActivityDetails activity={activity} />
-      <PredictionRefresh prediction={prediction} onUpdated={onUpdated} />
-    </>
-  );
-}
-
-/** Loads the prediction and class averages; falls back to the older activity cards if the prediction is unavailable. */
-function ProfileInsights({
-  student,
-  activity,
-  activityError,
-  activityLoading,
-  onRetry,
-  onPrediction,
-  onRefreshed,
-}: {
-  student: Ref;
-  activity: StudentActivity | null;
-  activityError: unknown;
-  activityLoading: boolean;
-  onRetry: () => void;
-  onPrediction: (prediction: StudentPrediction | null) => void;
-  /** Load the activity again (after a re-score, or to retry a cutoff mismatch). */
-  onRefreshed: () => void;
-}) {
-  const [prediction, setPrediction] = useState<StudentPrediction | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [classStats, setClassStats] = useState<ClassStatistics | null>(null);
-  const [classError, setClassError] = useState(false);
-  const [shown, setShown] = useState<ProfileSnapshot | null>(null);
-  const classGate = useRef(createRequestGate());
-  const [classVersion, setClassVersion] = useState(0);
-  const [classDone, setClassDone] = useState('');
-  const [retrying, setRetrying] = useState(false);
-  const retryGate = useRef(createRequestGate());
-  useEffect(() => {
-    const gate = retryGate.current;
-    return () => gate.cancel();
-  }, []);
-  // The prediction follows the student.
-  useEffect(() => {
-    let active = true;
-    retryGate.current.cancel();
-    setRetrying(false);
-    setPrediction(null);
-    setShown(null);
-    setFailed(false);
-    apiClient
-      .getPrediction({ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key })
-      .then((value) => {
-        if (!active) return;
-        setPrediction(value);
-        onPrediction(value);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the student changes
-  }, [student.code_module, student.code_presentation, student.student_key]);
-  // Class averages follow the prediction's cutoff and run; a late answer for an older cutoff is dropped.
-  const scope = prediction ? `${prediction.codeModule}/${prediction.codePresentation}/${prediction.cutoffDay}/${prediction.runId}` : '';
-  const classKey = `${scope}#${classVersion}`;
-  useEffect(() => {
-    if (!prediction) return;
-    const gate = classGate.current;
-    const isCurrent = gate.begin();
-    setClassStats(null);
-    setClassError(false);
-    apiClient
-      .getClassStatistics(prediction, prediction.cutoffDay)
-      .then((stats) => {
-        if (isCurrent()) setClassStats(stats);
-      })
-      .catch(() => {
-        if (isCurrent()) setClassError(true);
-      })
-      .finally(() => {
-        if (isCurrent()) setClassDone(classKey);
-      });
-    return () => gate.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by `scope`, which covers the fields used
-  }, [classKey]);
-  const next = buildSnapshot(prediction, activity, classStats, classError);
-  useEffect(() => {
-    if (next) setShown(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `next` is rebuilt every render; its parts are the inputs
-  }, [prediction, activity, classStats, classError]);
-  if (activityError) return <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={onRetry} />;
-  if (!activity && !shown)
-    return (
-      <p className={styles.loading} role="status">
-        Đang tải hoạt động…
-      </p>
-    );
-  if (!prediction) return failed && activity ? <ActivityInsight activity={activity} /> : null;
-  // Until activity and class statistics for the new cutoff arrive, the previous snapshot stays whole on screen.
-  const state = profileState(next, shown, activityLoading || retrying || classDone !== classKey);
-  if (state.kind === 'loading')
-    return (
-      <p className={styles.loading} role="status">
-        Đang tải số liệu học tập…
-      </p>
-    );
-  if (state.kind === 'mismatch')
-    return (
-      <p className={styles.notice} role="alert">
-        Số liệu hoạt động và so sánh lớp chưa khớp với kỳ cập nhật hiện tại.{' '}
-        <button
-          type="button"
-          className={styles.linkButton}
-          onClick={() => {
-            // The server may have moved to a new cutoff: read the prediction again, then reload the rest for it.
-            const isCurrent = retryGate.current.begin();
-            const requested = prediction;
-            setRetrying(true);
-            apiClient
-              .getPrediction({
-                codeModule: student.code_module,
-                codePresentation: student.code_presentation,
-                studentKey: student.student_key,
-              })
-              .catch(() => null)
-              .then((fresh) => {
-                if (!isCurrent()) return;
-                const target = retryTarget(requested, fresh);
-                setPrediction(target.prediction);
-                onPrediction(target.prediction);
-                setClassVersion((n) => n + 1);
-                onRefreshed();
-                setRetrying(false);
-              });
-          }}
-        >
-          Tải lại
-        </button>
-      </p>
-    );
-  const view = state.snapshot;
-  return (
-    <>
-      {state.kind === 'updating' && (
-        <p className={styles.loading} role="status">
-          Đang cập nhật số liệu theo kỳ cập nhật mới…
-        </p>
-      )}
-      <ProfileInsightsView
-        prediction={view.prediction}
-        activity={view.activity}
-        classStats={view.classStats}
-        classStatsLoading={false}
-        classStatsError={view.classStatsError}
-        onUpdated={(value) => {
-          setPrediction(value);
-          onPrediction(value);
-          onRefreshed();
-        }}
-      />
-    </>
-  );
-}
-
 /** Header actions: both open the same docked panel; "Hỏi trợ lý AI" also opens its assistant part. */
 export function PanelButtons({
   open,
@@ -413,6 +214,25 @@ export function PanelButtons({
   );
 }
 
+/** The server refuses a student the advisor is not assigned to in the current term. */
+export function ProfileForbidden(): ReactElement {
+  return (
+    <EmptyState
+      title="Bạn không có quyền xem sinh viên này."
+      description="Cố vấn chỉ xem được hồ sơ của sinh viên được phân công trong kỳ hiện tại."
+      action={<Link to="/priority-list">Về bảng việc</Link>}
+    />
+  );
+}
+
+export function ClassStatisticsForbidden(): ReactElement {
+  return (
+    <p className={styles.muted} role="status">
+      Không có số liệu lớp: bạn chưa được phân công lớp này trong kỳ hiện tại.
+    </p>
+  );
+}
+
 export function SupportProfilePage() {
   const params = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -429,11 +249,6 @@ export function SupportProfilePage() {
   const [contactsError, setContactsError] = useState<unknown>(null);
   const [user, setUser] = useState<User>(null);
   const [reload, setReload] = useState(0);
-  const [runId, setRunId] = useState('');
-  const [activityVersion, setActivityVersion] = useState(0);
-  const [activityLoading, setActivityLoading] = useState(true);
-  const activityKey = useRef('');
-  const activityGate = useRef(createRequestGate());
   const [editing, setEditing] = useState<Contact | 'new' | null>(null);
   const [saved, setSaved] = useState(false);
   const [assistant, setAssistant] = useState(false);
@@ -488,7 +303,9 @@ export function SupportProfilePage() {
     let active = true;
     setDetail(null);
     setError(null);
+    setActivity(null);
     setContacts(null);
+    setActivityError(null);
     setContactsError(null);
     workApi
       .detail(student)
@@ -497,6 +314,14 @@ export function SupportProfilePage() {
       })
       .catch((cause: unknown) => {
         if (active) setError(cause);
+      });
+    workApi
+      .activity(student)
+      .then((a) => {
+        if (active) setActivity(a);
+      })
+      .catch((cause: unknown) => {
+        if (active) setActivityError(cause);
       });
     workApi
       .contacts(student)
@@ -528,29 +353,13 @@ export function SupportProfilePage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
   }, [params.codeModule, params.codePresentation, params.studentKey, reload]);
-  // Activity is loaded for the student and again after a re-score, keeping the old data on screen meanwhile.
-  useEffect(() => {
-    const isCurrent = activityGate.current.begin();
-    const key = `${params.codeModule}/${params.codePresentation}/${params.studentKey}`;
-    if (activityKey.current !== key) setActivity(null);
-    activityKey.current = key;
-    setActivityError(null);
-    setActivityLoading(true);
-    workApi
-      .activity(student)
-      .then((a) => {
-        if (isCurrent()) setActivity(a);
-      })
-      .catch((cause: unknown) => {
-        if (isCurrent()) setActivityError(cause);
-      })
-      .finally(() => {
-        if (isCurrent()) setActivityLoading(false);
-      });
-    const gate = activityGate.current;
-    return () => gate.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
-  }, [params.codeModule, params.codePresentation, params.studentKey, reload, activityVersion]);
+  // Class averages only line up with the student's numbers at the same cutoff day.
+  const cutoffsDiffer = detail !== null && activity !== null && detail.cutoff_day !== activity.cutoffDay;
+  const classStats = useClassStatistics(
+    student.code_module,
+    student.code_presentation,
+    detail !== null && activity !== null && !cutoffsDiffer ? activity.cutoffDay : null,
+  );
   const open = contacts?.find((c) => c.status !== 'closed' && canEditContact(user, c));
   useEffect(() => {
     const next = drawerFromSearch(searchParams, contacts, user);
@@ -606,30 +415,33 @@ export function SupportProfilePage() {
             {toast}
           </p>
         )}
-        {error ? (
-          <LoadError
-            error={error}
-            message="Không thể tải hồ sơ. Vui lòng thử lại."
-            forbidden="Bạn không có quyền xem sinh viên này."
-            onRetry={retry}
-          />
+        {isForbidden(error) ? (
+          <ProfileForbidden />
+        ) : error ? (
+          <LoadError error={error} message="Không thể tải hồ sơ. Vui lòng thử lại." onRetry={retry} />
         ) : !detail ? (
           loading('Đang tải hồ sơ…')
         ) : (
           <>
-            <ProfileInsights
-              key={`${student.code_module}/${student.code_presentation}/${student.student_key}`}
-              student={student}
-              activity={activity}
-              activityError={activityError}
-              activityLoading={activityLoading}
-              onRetry={retry}
-              onPrediction={(value) => setRunId(value?.runId ?? '')}
-              onRefreshed={() => {
-                setActivityLoading(true);
-                setActivityVersion((n) => n + 1);
-              }}
-            />
+            {activityError ? (
+              <LoadError error={activityError} message="Không thể tải dữ liệu hoạt động." onRetry={retry} />
+            ) : !activity ? (
+              loading('Đang tải hoạt động…')
+            ) : (
+              <>
+                {classStats.loading && loading('Đang tải trung bình lớp…')}
+                {classStats.error && (
+                  <LoadError
+                    error={null}
+                    message="Chưa tải được số liệu trung bình lớp. Số liệu sinh viên vẫn được hiển thị."
+                    onRetry={classStats.retry}
+                  />
+                )}
+                {classStats.forbidden && <ClassStatisticsForbidden />}
+                {cutoffsDiffer && <p className={styles.muted}>Chưa so sánh được với lớp vì hai nguồn số liệu khác ngày chốt.</p>}
+                <ActivityInsight activity={activity} classStats={classStats.stats} />
+              </>
+            )}
             <div className={styles.fluidHalves}>
               <div className={styles.stack}>
                 <Panel title="Tình hình">
@@ -673,13 +485,6 @@ export function SupportProfilePage() {
               )}
             </Panel>
           </>
-        )}
-        {!error && (
-          <ProfileSupportPanel
-            key={`${student.code_module}/${student.code_presentation}/${student.student_key}`}
-            profile={{ codeModule: student.code_module, codePresentation: student.code_presentation, studentKey: student.student_key }}
-            refreshToken={runId}
-          />
         )}
       </div>
       {/* Outside the page body, so a reload behind the panel does not drop what is being typed. */}

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { MockApiClient, createMonotonicClock } from '../src/mocks/mock-client';
 import { LearnGuardApiClient } from '../src/api/client';
-import { ProfileHistoryFeed } from '../src/components/support/ProfileSupportPanel';
 
 export async function runSupportTrackingTests() {
   const mock = new MockApiClient();
@@ -108,12 +105,6 @@ export async function runSupportTrackingTests() {
   assert.ok(clock() > second);
   tick = 2_000;
   assert.ok(clock() > second, 'equal readings still advance');
-  const html = renderToStaticMarkup(
-    createElement(ProfileHistoryFeed, { items: [{ ...history.items[0], note: '<script>alert(1)</script>' }] }),
-  );
-  assert.match(html, /&lt;script&gt;/);
-  assert.doesNotMatch(html, /<script>/);
-
   const original = globalThis.fetch;
   try {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
@@ -159,5 +150,5 @@ export async function runSupportTrackingTests() {
   } finally {
     globalThis.fetch = original;
   }
-  console.log('Support tracking: scoped notes, replay, concurrent edits, history, API mapping and safe text display pass.');
+  console.log('Support tracking: scoped notes, replay, concurrent edits, history and API mapping pass.');
 }

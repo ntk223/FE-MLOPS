@@ -76,16 +76,11 @@ export function LoginPage({ onSubmit }: LoginPageProps): ReactElement {
     setSubmitting(true);
     onSubmit(email.trim(), password)
       .then(() => {
-        // Về trang chủ theo vai: Quản trị → Tổng quan, Cố vấn → Hàng đợi.
+        // Về trang chủ theo vai: Quản trị và Cố vấn → Tổng quan.
         const session = readSession();
-        const from = location.state && typeof location.state === 'object' ? (location.state as { from?: unknown }).from : null;
-        const destination =
-          import.meta.env.DEV && session?.role === 'admin' && from === '/demo-control'
-            ? '/demo-control'
-            : session?.role === 'admin'
-              ? '/overview'
-              : '/';
-        navigate(destination, { replace: true });
+        const from = (location.state as { from?: unknown } | null)?.from;
+        const demo = import.meta.env.DEV && session?.role === 'admin' && from === '/demo-control';
+        navigate(demo ? '/demo-control' : session?.role === 'manager' ? '/' : '/overview', { replace: true });
       })
       .catch((error: unknown) => {
         setSubmitError(mapLoginError(error));

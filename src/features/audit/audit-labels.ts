@@ -50,7 +50,8 @@ export const ACTION_LABEL: Readonly<Record<string, string>> = {
   feedback_summary: 'Xem phản hồi',
   feedback_export: 'Xuất phản hồi',
   feedback_ml_export: 'Xuất phản hồi cho ML',
-  demo_seed_v2: 'Nạp dữ liệu demo',
+  demo_seed_v2: 'Nạp dữ liệu ban đầu',
+  demo_clock_advance: 'Chuyển ngày làm việc',
 };
 
 export type ActionTone = 'indigo' | 'success' | 'warn' | 'danger' | 'neutral';
@@ -104,7 +105,8 @@ export function entityLabel(entity: string): string {
     auth: 'Đăng nhập',
     endpoint: 'Chức năng',
     chat_session: 'Trợ lý AI',
-    demo_seed_v2: 'Dữ liệu demo',
+    demo_seed_v2: 'Dữ liệu ban đầu',
+    demo_clock: 'Đồng hồ hệ thống',
   };
   return labels[entity] ?? 'Đối tượng hệ thống';
 }

@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactElement } from 'react';
-import type { ActivityCategory, ActivityDay, ActivitySubmission, ActivitySummary, ActivityWeek, StudentActivity } from '../api/client';
+import type {
+  ActivityCategory,
+  ActivityDay,
+  ActivitySubmission,
+  ActivitySummary,
+  ActivityWeek,
+  ClassMetric,
+  ClassStatistics,
+  StudentActivity,
+} from '../api/client';
+import { compareWithClass } from '../features/advisor/class-comparison';
 import {
   axisMax,
   dayPosition,
@@ -23,6 +33,7 @@ import styles from './ActivityInsight.module.css';
 
 const TYPE_LABELS: Record<string, string> = { TMA: 'Bài giảng viên chấm', CMA: 'Bài máy chấm', Exam: 'Bài thi' };
 const typeLabel = (type: string): string => TYPE_LABELS[type] ?? type;
+const round = (value: number): number => Math.round(value * 10) / 10;
 const optional = (value: number | null): string => (value === null ? '—' : formatNumber(value));
 const classText = (value: number | null): string | null => (value === null ? null : formatNumber(value));
 
@@ -63,6 +74,7 @@ function StatCard({
   classValue,
   gap,
   percentile = '',
+  average,
 }: {
   label: string;
   value: string;
@@ -70,6 +82,8 @@ function StatCard({
   classValue: string | null;
   gap: Gap;
   percentile?: string;
+  /** Class average; it also gives the comparison when the class median is unknown. */
+  average?: { text: string; compare: string };
 }): ReactElement {
   return (
     <li className={styles.card}>
@@ -83,7 +97,12 @@ function StatCard({
           {TYPICAL.label}: {classValue}
         </span>
       )}
-      {gap.text !== 'Chưa đủ dữ liệu lớp' && <span className={gap.below ? styles.below : styles.level}>{gap.text}</span>}
+      {average && <span className={ui.meta}>Trung bình lớp: {average.text}</span>}
+      {average && classValue === null ? (
+        <span className={styles.level}>{average.compare}</span>
+      ) : (
+        gap.text !== 'Chưa đủ dữ liệu lớp' && <span className={gap.below ? styles.below : styles.level}>{gap.text}</span>
+      )}
       {percentile && <span className={ui.meta}>{percentile}</span>}
     </li>
   );
@@ -91,11 +110,19 @@ function StatCard({
 
 const arrow = (change: Change): string => `${formatNumber(change.from)} → ${formatNumber(change.to)}`;
 
-export function StatCards({ activity }: { activity: StudentActivity }): ReactElement {
+export function StatCards({ activity, classStats }: { activity: StudentActivity; classStats?: ClassStatistics }): ReactElement {
   const s: ActivitySummary | null = activity.summary;
   const recent = recentChange(s, activity.weeks);
   const since = sinceLastActivity(activity.days, activity.cutoffDay);
   const none: Gap = { text: 'Chưa có số liệu', below: false };
+  const metrics = classStats?.metrics;
+  const average = (metric: ClassMetric | undefined, value: number | null | undefined, unit: string) =>
+    metric && { text: metric.mean === null ? 'chưa có' : formatNumber(round(metric.mean)), compare: compareWithClass(value, metric, unit) };
+  // Own clicks cover days 0 to the cutoff; the class total also counts days before the course, so add the two halves.
+  const early = metrics?.clicks_weeks_1_2;
+  const late = metrics?.clicks_weeks_3_4;
+  const clicks: ClassMetric | undefined = early &&
+    late && { ...early, mean: early.mean === null || late.mean === null ? null : early.mean + late.mean };
   return (
     <div className={styles.cardsBox}>
       <ul className={styles.cards} aria-label="So với sinh viên điển hình">
@@ -105,6 +132,7 @@ export function StatCards({ activity }: { activity: StudentActivity }): ReactEle
           classValue={classText(s?.classMedianClicks ?? null)}
           gap={s ? gapText(s.clicks, s.classMedianClicks, 'lượt') : none}
           percentile={percentileText(s?.clicksPercentile ?? null)}
+          average={average(clicks, s?.clicks, 'lượt')}
         />
         <StatCard
           label="Ngày có hoạt động"
@@ -112,6 +140,7 @@ export function StatCards({ activity }: { activity: StudentActivity }): ReactEle
           of="/28"
           classValue={classText(s?.classMedianDaysActive ?? null)}
           gap={s ? gapText(s.daysActive, s.classMedianDaysActive, 'ngày', 'Ít hơn', 'Nhiều hơn') : none}
+          average={average(metrics?.active_days, s?.daysActive, 'ngày')}
         />
         <StatCard
           label="Điểm trung bình"
@@ -119,6 +148,7 @@ export function StatCards({ activity }: { activity: StudentActivity }): ReactEle
           classValue={classText(s?.classMedianAvgScore ?? null)}
           gap={s ? gapText(s.avgScore, s.classMedianAvgScore, 'điểm') : none}
           percentile={percentileText(s?.avgScorePercentile ?? null)}
+          average={average(metrics?.average_score, s?.avgScore, 'điểm')}
         />
         <StatCard
           label="Bài đã nộp"
@@ -126,18 +156,28 @@ export function StatCards({ activity }: { activity: StudentActivity }): ReactEle
           of={s ? `/${s.due}` : undefined}
           classValue={classText(s?.classMedianSubmitted ?? null)}
           gap={s ? submittedText(s.submitted, s.due) : none}
+          average={average(metrics?.submitted_assignments, s?.submitted, 'bài')}
         />
         <StatCard
           label="Lượt nhấp: tuần 1–2 → tuần 3–4"
           value={recent.own ? arrow(recent.own) : '—'}
           classValue={recent.cls ? arrow(recent.cls) : null}
           gap={recent.gap}
+          average={
+            early && late && early.mean !== null && late.mean !== null
+              ? {
+                  text: arrow({ from: round(early.mean), to: round(late.mean) }),
+                  compare: compareWithClass(recent.own?.to, late, 'lượt trong tuần 3–4'),
+                }
+              : undefined
+          }
         />
         <StatCard
           label="Ngày từ lần hoạt động cuối"
           value={optional(since.days)}
           classValue={classText(s?.classMedianDaysSinceActive ?? null)}
           gap={since}
+          average={average(metrics?.days_since_last_activity, since.days, 'ngày')}
         />
       </ul>
     </div>
@@ -156,10 +196,20 @@ interface Point {
   classMedian: number | null;
   classP75: number | null;
   classDaysActive: number | null;
+  classMean?: number | null;
 }
 
 export const weekPoints = (weeks: ActivityWeek[]): Point[] =>
   weeks.map((w) => ({ ...w, tick: w.label, classDaysActive: w.classMedianDaysActive }));
+
+/** Adds the class mean of each position: the sum of the daily means it covers. */
+export function withClassMean(points: Point[], daily: ClassStatistics['daily']): Point[] {
+  return points.map((point) => {
+    const days = daily.filter((d) => d.day >= point.fromDay && d.day <= point.toDay);
+    return { ...point, classMean: days.length ? round(days.reduce((sum, d) => sum + d.meanClicks, 0)) : null };
+  });
+}
+
 export const dayPoints = (days: ActivityDay[]): Point[] =>
   days.map((d) => ({
     ...d,
@@ -197,7 +247,7 @@ export function TrendChart({
     return () => observer.disconnect();
   }, []);
 
-  const top = axisMax(Math.max(0, ...points.flatMap((w) => [w.clicks, w.classMedian ?? 0, w.classP75 ?? 0])));
+  const top = axisMax(Math.max(0, ...points.flatMap((w) => [w.clicks, w.classMedian ?? 0, w.classP75 ?? 0, w.classMean ?? 0])));
   const step = (width - LEFT - RIGHT) / Math.max(1, points.length);
   const x = (index: number): number => LEFT + step * (index + 0.5);
   const y = (value: number): number => TOP + (HEIGHT - TOP - BOTTOM) * (1 - value / top);
@@ -205,6 +255,7 @@ export function TrendChart({
     points.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
 
   const medians = points.flatMap((w, i): [number, number][] => (w.classMedian === null ? [] : [[x(i), y(w.classMedian)]]));
+  const means = points.flatMap((w, i): [number, number][] => (w.classMean == null ? [] : [[x(i), y(w.classMean)]]));
   const banded = points.flatMap((w, i) =>
     w.classP25 === null || w.classP75 === null ? [] : [{ x: x(i), low: y(w.classP25), high: y(w.classP75) }],
   );
@@ -242,11 +293,13 @@ export function TrendChart({
   const hasMedian = points.some((w) => w.classMedian !== null);
   const hasRange = points.some((w) => w.classP25 !== null && w.classP75 !== null);
   const hasDays = weekly && points.some((w) => w.classDaysActive !== null);
+  const hasMean = means.length > 0;
   const columns: { label: string; tip?: string }[] = [
     { label: weekly ? 'Tuần' : 'Ngày' },
     { label: 'Lượt nhấp' },
     ...(hasMedian ? [TYPICAL] : []),
     ...(hasRange ? [USUAL] : []),
+    ...(hasMean ? [{ label: 'Trung bình lớp' }] : []),
     ...(weekly ? [{ label: 'Ngày hoạt động' }] : []),
     ...(hasDays ? [TYPICAL_DAYS] : []),
   ];
@@ -269,6 +322,12 @@ export function TrendChart({
           <span title={USUAL.tip}>
             <i className={styles.keyBand} />
             {USUAL.label}
+          </span>
+        )}
+        {hasMean && (
+          <span>
+            <i className={styles.keyMean} />
+            Trung bình lớp
           </span>
         )}
         {dues.length > 0 && (
@@ -318,6 +377,7 @@ export function TrendChart({
           ))}
           {shown && active !== null && <line className={styles.cross} x1={x(active)} x2={x(active)} y1={TOP} y2={HEIGHT - BOTTOM} />}
           {medians.length > 0 && <path className={styles.median} d={path(medians)} />}
+          {hasMean && <path className={styles.mean} d={path(means)} />}
           <path className={styles.student} d={path(points.map((w, i) => [x(i), y(w.clicks)]))} />
           {points.map(
             (w, i) =>
@@ -360,6 +420,7 @@ export function TrendChart({
                 {USUAL.label}: {formatNumber(shown.classP25)}–{formatNumber(shown.classP75)} lượt
               </span>
             )}
+            {shown.classMean != null && <span>Trung bình lớp: {formatNumber(shown.classMean)} lượt</span>}
             {dueIn(shown) && <span>Hạn nộp: {dueIn(shown)}</span>}
           </div>
         )}
@@ -385,6 +446,7 @@ export function TrendChart({
                 {hasRange && (
                   <td>{w.classP25 === null || w.classP75 === null ? '—' : `${formatNumber(w.classP25)}–${formatNumber(w.classP75)}`}</td>
                 )}
+                {hasMean && <td>{optional(w.classMean ?? null)}</td>}
                 {weekly && <td>{w.daysActive}</td>}
                 {hasDays && <td>{optional(w.classDaysActive)}</td>}
               </tr>
@@ -396,11 +458,20 @@ export function TrendChart({
   );
 }
 
-export function ActivityChart({ activity, initial = 'ngày' }: { activity: StudentActivity; initial?: 'ngày' | 'tuần' }): ReactElement {
+export function ActivityChart({
+  activity,
+  initial = 'ngày',
+  classStats,
+}: {
+  activity: StudentActivity;
+  initial?: 'ngày' | 'tuần';
+  classStats?: ClassStatistics;
+}): ReactElement {
   const [mode, setMode] = useState(initial);
   // A backend without daily data still gets the weekly view.
   const unit = activity.days.length ? mode : 'tuần';
-  const points = unit === 'ngày' ? dayPoints(activity.days) : weekPoints(activity.weeks);
+  const own = unit === 'ngày' ? dayPoints(activity.days) : weekPoints(activity.weeks);
+  const points = classStats ? withClassMean(own, classStats.daily) : own;
   return (
     <>
       <div className={styles.toggle} role="group" aria-label="Chọn cách xem">
@@ -544,44 +615,36 @@ export function AssessmentList({ submissions, cutoffDay }: { submissions: Activi
   );
 }
 
-export function ActivityInsight({ activity }: { activity: StudentActivity }): ReactElement {
-  const compare = hasClassData(activity);
+export function ActivityInsight({
+  activity,
+  classStats,
+}: {
+  activity: StudentActivity;
+  classStats?: ClassStatistics | null;
+}): ReactElement {
+  // Same privacy floor as the other class figures: nothing about very small classes.
+  const small = activity.classSize !== null && activity.classSize < 10;
+  const stats =
+    classStats && classStats.cutoffDay === activity.cutoffDay && classStats.studentCount >= 10 && !small ? classStats : undefined;
+  const compare = hasClassData(activity) || stats !== undefined;
   return (
     <>
+      {stats && (
+        <p className={ui.muted}>
+          So sánh với trung bình của {formatNumber(stats.studentCount)} sinh viên trong cùng học phần, kỳ học, đến ngày {stats.cutoffDay}.
+          {stats.source === 'mock' && ' Dữ liệu minh họa.'}
+        </p>
+      )}
       {!compare && (
         <p className={ui.notice} role="note">
           {activity.classSize !== null && activity.classSize < 10 ? SMALL_CLASS : NO_CLASS}
         </p>
       )}
-      <StatCards activity={activity} />
+      <StatCards activity={activity} classStats={stats} />
       <Panel title="Hoạt động theo thời gian">
         {activity.weeks.length > 0 && <p className={styles.headline}>{weeklyHeadline(activity.weeks)}</p>}
-        <ActivityChart activity={activity} />
+        <ActivityChart activity={activity} classStats={stats} />
       </Panel>
-      <div className={styles.lowerBox}>
-        <div className={styles.lower}>
-          <Panel title="28 ngày đầu">
-            <DayCalendar days={activity.days} />
-          </Panel>
-          <Panel title="Loại hoạt động">
-            <CategoryBars breakdown={activity.activityBreakdown} />
-          </Panel>
-        </div>
-      </div>
-      <Panel flush title="Bài đánh giá">
-        <AssessmentList submissions={activity.submissions} cutoffDay={activity.cutoffDay} />
-      </Panel>
-    </>
-  );
-}
-
-/**
- * What ActivityInsight shows beyond the overview cards and chart: the first-28-days
- * calendar, the activity types and the assessment table with class medians and late marks.
- */
-export function ActivityDetails({ activity }: { activity: StudentActivity }): ReactElement {
-  return (
-    <>
       <div className={styles.lowerBox}>
         <div className={styles.lower}>
           <Panel title="28 ngày đầu">

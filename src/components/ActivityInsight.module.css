@@ -293,3 +293,15 @@
     grid-template-columns: 5.5rem minmax(0, 1fr) 3.5rem;
   }
 }
+
+.mean {
+  fill: none;
+  stroke: var(--color-warn);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+}
+
+.keyMean.keyMean {
+  height: 0;
+  border-top: 2px dotted var(--color-warn);
+}

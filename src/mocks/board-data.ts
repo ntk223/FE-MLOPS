@@ -30,7 +30,7 @@ export function boardItem(column: Column, patch: Partial<BoardItem> & { key: str
     labels: [],
     age_days: 2,
     note: null,
-    modules: [{ code_module: module, code_presentation: '2014J', student_key: `${key}-${module}`, level: 'Cao', flagged: true }],
+    modules: [{ code_module: module, code_presentation: '2014B', student_key: `${key}-${module}`, level: 'Cao', flagged: true }],
     ...rest,
   };
 }

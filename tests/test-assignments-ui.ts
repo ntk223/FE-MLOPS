@@ -17,7 +17,7 @@ import { AdvisorLoadPanel, AssignedPanel, BatchStatus, ConfirmDialog, Unassigned
 import { button, html, noop, route, withBrowser } from './ui-helpers';
 
 const refs = (n: number): Ref[] =>
-  Array.from({ length: n }, (_, i) => ({ code_module: 'AAA', code_presentation: '2014J', student_key: `SV-${i}` }));
+  Array.from({ length: n }, (_, i) => ({ code_module: 'AAA', code_presentation: '2014B', student_key: `SV-${i}` }));
 const advisors: Advisor[] = [{ user_id: 7, full_name: 'Cố vấn B', email: 'b@example.test' }];
 const loads: AdvisorLoad[] = [
   { advisor_id: 7, advisor_name: 'Cố vấn B', students: 185, follow_ups_overdue: 2 },
@@ -119,7 +119,7 @@ export async function runAssignmentUiTests(): Promise<void> {
       'Chọn tất cả 25 kết quả lọc',
       'aria-label="Chọn tất cả trang"',
       'aria-label="Chọn SV-0"',
-      'AAA · 2014J',
+      'AAA · 2014B',
       'Cố vấn B (185 SV)',
     ])
       assert.ok(open.includes(text), text);

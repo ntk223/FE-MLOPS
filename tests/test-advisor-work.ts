@@ -6,7 +6,7 @@ import type { Week } from '../src/pages/AdvisorWorkPage';
 export function runAdvisorWorkTests(): void {
   const item = (id: number) => ({
     code_module: 'AAA',
-    code_presentation: '2014J',
+    code_presentation: '2014B',
     student_key: `s${id}`,
     category: 'not_recently_contacted',
   });

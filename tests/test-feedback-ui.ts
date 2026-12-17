@@ -13,7 +13,7 @@ import { SearchOutcome } from '../src/pages/StudentSearchPage';
 import { ProfileActions } from '../src/pages/SupportProfilePage';
 import { button, html, noop, route, withBrowser } from './ui-helpers';
 
-const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'SV-1' };
+const student = { code_module: 'AAA', code_presentation: '2014B', student_key: 'SV-1' };
 const forbidden: ActionError = { message: 'Bạn không có quyền xem nội dung này.', forbidden: true };
 const failed: ActionError = { message: 'Không thể gửi. Lựa chọn vẫn được giữ.', forbidden: false };
 const caught = (promise: Promise<unknown>): Promise<unknown> =>
@@ -97,8 +97,8 @@ export async function runFeedbackUiTests(): Promise<void> {
     const reads = reply(() => [200, { items: [], total: 0 }]);
     await workApi.assessments(student);
     await workApi.deferrals(student);
-    assert.match(reads[0].url, /\/predictions\/AAA\/2014J\/SV-1\/assessments$/);
-    assert.match(reads[1].url, /\/predictions\/AAA\/2014J\/SV-1\/deferrals$/);
+    assert.match(reads[0].url, /\/predictions\/AAA\/2014B\/SV-1\/assessments$/);
+    assert.match(reads[1].url, /\/predictions\/AAA\/2014B\/SV-1\/deferrals$/);
     const lines = feedbackHistory(
       [
         {
@@ -203,7 +203,7 @@ export async function runFeedbackUiTests(): Promise<void> {
       'Liên hệ gần nhất',
       'Việc',
       'SV-LOW',
-      'AAA · 2014J',
+      'AAA · 2014B',
       'Thấp',
       'chưa ghi nhận',
       'Xem hồ sơ',
@@ -228,7 +228,7 @@ export async function runFeedbackUiTests(): Promise<void> {
           onSubmit: noop,
         }),
       );
-    assert.match(manual(false), /SV-1<\/strong> · AAA · 2014J[\s\S]*Mô hình chưa đưa sinh viên này vào danh sách\. Bạn muốn theo dõi\?/);
+    assert.match(manual(false), /SV-1<\/strong> · AAA · 2014B[\s\S]*Mô hình chưa đưa sinh viên này vào danh sách\. Bạn muốn theo dõi\?/);
     assert.match(manual(false), new RegExp(`type="date"[^>]*value="${dateAfter(7)}"`));
     assert.doesNotMatch(button(manual(false), 'Thêm'), /disabled/);
     assert.match(manual(true), /Đã ghi nhận; chưa tạo được lịch hẹn\.[\s\S]*Tạo lại lịch hẹn/);

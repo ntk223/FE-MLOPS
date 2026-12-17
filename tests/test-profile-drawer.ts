@@ -12,7 +12,7 @@ import type { Week } from '../src/pages/AdvisorWorkPage';
 import { drawerFromSearch, HistoryTable, PanelButtons, ProfileSummary, TalkingPoints } from '../src/pages/SupportProfilePage';
 import { html, noop, withBrowser } from './ui-helpers';
 
-const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'SV-1' };
+const student = { code_module: 'AAA', code_presentation: '2014B', student_key: 'SV-1' };
 const contact: Contact = {
   ...student,
   intervention_id: 7,
@@ -150,7 +150,7 @@ function drawerTests(): void {
   assert.equal(drawerFromSearch(search(''), [contact], me), null);
 
   const drawer = html(createElement(ContactDrawer, { student, contact: null, onSaved: noop, onClose: noop }));
-  assert.match(drawer, /^<aside[^>]*role="dialog"[\s\S]*Cập nhật tình trạng sinh viên[\s\S]*aria-label="Đóng"[\s\S]*SV-1 · AAA · 2014J/);
+  assert.match(drawer, /^<aside[^>]*role="dialog"[\s\S]*Cập nhật tình trạng sinh viên[\s\S]*aria-label="Đóng"[\s\S]*SV-1 · AAA · 2014B/);
   for (const text of ['Kênh *', 'Trạng thái *', 'type="radio"', 'Trực tuyến', 'Quan sát của cố vấn', 'Hủy', 'Lưu'])
     assert.ok(drawer.includes(text), text);
   // "Bỏ chọn" is only offered once an observation has a value.
@@ -181,7 +181,7 @@ function panelTests(): void {
     createElement(AdvisorChatDrawer, {
       open: true,
       onClose: noop,
-      predictionRef: { codeModule: 'AAA', codePresentation: '2014J', studentKey: 'SV-1' },
+      predictionRef: { codeModule: 'AAA', codePresentation: '2014B', studentKey: 'SV-1' },
     }),
   );
   assert.match(chat, /^<aside[^>]*role="dialog"[\s\S]*Trợ lý AI[\s\S]*SV-1/);
@@ -238,7 +238,7 @@ async function submitTests(): Promise<void> {
     const sent = reply(() => [200, {}]);
     await workApi.save(student, result.body, 7);
     assert.equal(sent[0].method, 'PUT');
-    assert.match(sent[0].url, /\/predictions\/AAA\/2014J\/SV-1\/interventions\/7$/);
+    assert.match(sent[0].url, /\/predictions\/AAA\/2014B\/SV-1\/interventions\/7$/);
     assert.deepEqual(sent[0].body, {
       channel: 'phone',
       status: 'closed',

@@ -13,7 +13,7 @@ export async function runStudentWorkflowTests(): Promise<void> {
     });
   };
   try {
-    const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'a/b' };
+    const student = { code_module: 'AAA', code_presentation: '2014B', student_key: 'a/b' };
     await workApi.assess(student, { verdict: 'agree' });
     await workApi.assess(student, { verdict: 'disagree', reason_code: 'other', reason: 'Lý do' });
     await workApi.defer(student, 'overloaded');
@@ -22,7 +22,7 @@ export async function runStudentWorkflowTests(): Promise<void> {
     await workApi.unassigned('limit=50&offset=0');
     await workApi.assign(7, [student]);
     await workApi.removeAssignments([student]);
-    assert.match(requests[0].url, /\/predictions\/AAA\/2014J\/a%2Fb\/assessments$/);
+    assert.match(requests[0].url, /\/predictions\/AAA\/2014B\/a%2Fb\/assessments$/);
     assert.deepEqual(requests[0].body, { verdict: 'agree' });
     assert.deepEqual(requests[1].body, { verdict: 'disagree', reason_code: 'other', reason: 'Lý do' });
     assert.deepEqual(requests[2].body, { reason_code: 'overloaded' });

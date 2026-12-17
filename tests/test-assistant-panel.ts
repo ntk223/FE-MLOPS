@@ -11,7 +11,7 @@ import type { Contact } from '../src/features/advisor/work-api';
 import { draftText } from '../src/features/chat/draft';
 import { button, html, noop, withBrowser } from './ui-helpers';
 
-const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'SV-1' };
+const student = { code_module: 'AAA', code_presentation: '2014B', student_key: 'SV-1' };
 const today = '2026-12-09';
 const retryDate = '2026-12-11';
 const fill = (state: FormState, fields: Record<string, string>): FormState =>

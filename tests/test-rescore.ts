@@ -4,8 +4,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MockApiClient } from '../src/mocks/mock-client';
 import { LearnGuardApiClient } from '../src/api/client';
 import { PredictionRefresh, rescoreError, scoreText } from '../src/components/predictions/PredictionRefresh';
+import { createRequestGate } from '../src/features/advisor/request-gate';
 
 export async function runRescoreTests() {
+  // Only the newest request may apply; cancel (unmount or another student) drops the answer.
+  const gate = createRequestGate();
+  const older = gate.begin();
+  const newer = gate.begin();
+  assert.equal(older(), false);
+  assert.equal(newer(), true);
+  gate.cancel();
+  assert.equal(newer(), false);
   const mock = new MockApiClient();
   const before = (await mock.listPredictions({ limit: 1 })).items[0];
   const a = await mock.previewPrediction(before);
@@ -21,11 +30,11 @@ export async function runRescoreTests() {
   await assert.rejects(mock.confirmPrediction(before, b.requestId), (error: { message: string }) =>
     /prediction_changed/.test(error.message),
   );
-  assert.equal(scoreText({ ...before, status: 'insufficient_data' }), 'Chưa đủ dữ liệu');
+  assert.equal(scoreText({ ...before, status: 'insufficient_data' }), 'Chưa đủ dữ liệu để hiển thị điểm');
   assert.match(rescoreError({ message: 'rescore_not_configured' }), /quản trị viên/);
   assert.match(rescoreError({ message: 'prediction_changed_refresh_preview' }), /tính lại/);
   const html = renderToStaticMarkup(createElement(PredictionRefresh, { prediction: before, onUpdated: () => {} }));
-  assert.match(html, /Đánh giá lại tình trạng/);
+  assert.match(html, /Tính lại qua ML/);
   assert.match(html, /Lịch sử cập nhật/);
 
   const original = globalThis.fetch;
