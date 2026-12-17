@@ -27,6 +27,7 @@ const SUITES = [
   { entry: 'tests/test-queue-sorting.ts', outFile: 'test-queue-sorting' },
   { entry: 'tests/test-board.tsx', outFile: 'test-board' },
   { entry: 'tests/test-course-panels.ts', outFile: 'test-course-panels' },
+  { entry: 'tests/test-trajectory.ts', outFile: 'test-trajectory' },
 ];
 
 async function main() {
@@ -67,6 +68,7 @@ async function main() {
     if (typeof mod.runAiFailureTests === 'function') await mod.runAiFailureTests();
     if (typeof mod.runBoardTests === 'function') await mod.runBoardTests();
     if (typeof mod.runCoursePanelTests === 'function') await mod.runCoursePanelTests();
+    if (typeof mod.runTrajectoryTests === 'function') await mod.runTrajectoryTests();
   }
 }
 
