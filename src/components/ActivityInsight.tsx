@@ -137,7 +137,7 @@ export function StatCards({ activity, classStats }: { activity: StudentActivity;
         <StatCard
           label="Ngày có hoạt động"
           value={s ? formatNumber(s.daysActive) : '—'}
-          of="/28"
+          of={`/${activity.cutoffDay + 1}`}
           classValue={classText(s?.classMedianDaysActive ?? null)}
           gap={s ? gapText(s.daysActive, s.classMedianDaysActive, 'ngày', 'Ít hơn', 'Nhiều hơn') : none}
           average={average(metrics?.active_days, s?.daysActive, 'ngày')}
@@ -522,13 +522,14 @@ export function CategoryBars({ breakdown }: { breakdown: ActivityCategory[] }): 
   );
 }
 
-/** 28 course days as four weeks; a filled cell is a day with at least one click. */
+/** Course days from day 0 as weeks (four, more once days are streamed); a filled cell is a day with at least one click. */
 export function DayCalendar({ days }: { days: ActivityDay[] }): ReactElement {
   if (!days.length) return <p className={ui.muted}>Chưa có dữ liệu theo ngày.</p>;
   const clicks = new Map(days.map((d) => [d.day, d.clicks]));
+  const weeks = Array.from({ length: Math.max(4, Math.ceil((Math.max(...clicks.keys()) + 1) / 7)) }, (_, week) => week);
   return (
     <table className={styles.calendar}>
-      <caption className="srOnly">Lượt nhấp từng ngày trong 4 tuần đầu</caption>
+      <caption className="srOnly">Lượt nhấp từng ngày trong {weeks.length} tuần đầu</caption>
       <thead>
         <tr>
           <td />
@@ -541,7 +542,7 @@ export function DayCalendar({ days }: { days: ActivityDay[] }): ReactElement {
         </tr>
       </thead>
       <tbody>
-        {[0, 1, 2, 3].map((week) => (
+        {weeks.map((week) => (
           <tr key={week}>
             <th scope="row">Tuần {week + 1}</th>
             {[0, 1, 2, 3, 4, 5, 6].map((n) => {
@@ -647,7 +648,7 @@ export function ActivityInsight({
       </Panel>
       <div className={styles.lowerBox}>
         <div className={styles.lower}>
-          <Panel title="28 ngày đầu">
+          <Panel title={`${activity.cutoffDay + 1} ngày đầu`}>
             <DayCalendar days={activity.days} />
           </Panel>
           <Panel title="Loại hoạt động">

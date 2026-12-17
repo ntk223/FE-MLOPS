@@ -6,13 +6,15 @@ import { Button, InfoTip, Panel } from '../ui';
 import styles from '../ui/ui.module.css';
 
 export function rescoreError(error: unknown): string {
-  const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : '';
+  const { code = '', message = '' } = (typeof error === 'object' && error !== null ? error : {}) as { code?: string; message?: string };
+  // The backend already words these two for the reader.
+  if (code === 'stream_service_offline' || code === 'stream_command_in_progress') return message;
   if (/rescore_not_configured|rescore_artifacts_unavailable/.test(message))
     return 'Chức năng cần được quản trị viên cấu hình mô hình và bộ dữ liệu tuần 4 trước khi sử dụng.';
   if (/prediction_changed|artifacts_changed|preview_expired/.test(message))
     return 'Dữ liệu hoặc mô hình đã thay đổi, hoặc bản xem trước đã hết hạn. Hãy tính lại trước khi lưu.';
   if (/rate_limit/.test(message)) return 'Bạn đã tính lại nhiều lần. Vui lòng đợi một phút rồi thử lại.';
-  if (/requires_day_27/.test(message)) return 'Chức năng chỉ áp dụng cho dự đoán cuối tuần 4 có ngưỡng đã xác định.';
+  if (/requires_day_27/.test(`${code} ${message}`)) return 'Chức năng chỉ áp dụng cho dự đoán cuối tuần 4 có ngưỡng đã xác định.';
   return 'Không thể cập nhật dự đoán lúc này. Vui lòng thử lại hoặc liên hệ quản trị viên.';
 }
 
@@ -82,7 +84,9 @@ export function PredictionRefresh({
     setPreview(null);
     try {
       const next = await apiClient.previewPrediction(prediction);
-      if (liveScope.current === requestedScope) setPreview(next);
+      if (liveScope.current !== requestedScope) return;
+      if ('queued' in next) setMessage(next.queued);
+      else setPreview(next);
     } catch (cause) {
       if (liveScope.current === requestedScope) setError(rescoreError(cause));
     } finally {
@@ -112,7 +116,13 @@ export function PredictionRefresh({
   return (
     <Panel
       title="Cập nhật dự đoán"
-      help={<InfoTip>Tính lại từ bộ dữ liệu tuần 4 đã cấu hình. Xem trước kết quả rồi mới lưu.</InfoTip>}
+      help={
+        <InfoTip>
+          {prediction.cutoffDay !== null && prediction.cutoffDay > 27
+            ? 'Hồ sơ theo dữ liệu hằng tuần: yêu cầu chấm lại áp dụng cho cả khoá 2014B và tự lưu kết quả.'
+            : 'Tính lại từ bộ dữ liệu tuần 4 đã cấu hình. Xem trước kết quả rồi mới lưu.'}
+        </InfoTip>
+      }
       actions={
         <Button variant="secondary" loading={busy === 'preview'} disabled={disabled || busy !== null} onClick={() => void calculate()}>
           {busy === 'preview' ? 'Đang tính dự đoán…' : 'Tính lại qua ML'}

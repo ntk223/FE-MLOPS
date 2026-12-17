@@ -453,7 +453,8 @@ export interface ILearnGuardApiClient {
   getSupport(ref: PredictionRef): Promise<SupportState>;
   saveSupport(ref: PredictionRef, body: SupportWrite): Promise<SupportSave>;
   getProfileHistory(ref: PredictionRef, options?: { limit?: number; offset?: number; snapshotAt?: string }): Promise<ProfileHistory>;
-  previewPrediction(ref: PredictionRef): Promise<PredictionRescore>;
+  /** `queued`: weekly-stream scores are recomputed by the stream service, with no preview to confirm. */
+  previewPrediction(ref: PredictionRef): Promise<PredictionRescore | { queued: string }>;
   confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore>;
   predictionHistory(ref: PredictionRef): Promise<PredictionRescore[]>;
   listPredictionsForStudent(studentKey: string): Promise<PredictionPage>;
@@ -1445,8 +1446,11 @@ export class LearnGuardApiClient implements ILearnGuardApiClient {
     return `/predictions/${encodeURIComponent(ref.codeModule)}/${encodeURIComponent(ref.codePresentation)}/${encodeURIComponent(ref.studentKey)}`;
   }
 
-  async previewPrediction(ref: PredictionRef): Promise<PredictionRescore> {
-    return toRescore(await this.request<RawRescore>(`${this.predictionPath(ref)}/rescore`, { method: 'POST' }));
+  async previewPrediction(ref: PredictionRef): Promise<PredictionRescore | { queued: string }> {
+    const raw = await this.request<RawRescore | { status: 'queued'; message: string }>(`${this.predictionPath(ref)}/rescore`, {
+      method: 'POST',
+    });
+    return 'status' in raw && raw.status === 'queued' ? { queued: raw.message } : toRescore(raw as RawRescore);
   }
 
   async confirmPrediction(ref: PredictionRef, requestId: string): Promise<PredictionRescore> {

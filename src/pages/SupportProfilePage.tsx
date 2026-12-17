@@ -354,13 +354,7 @@ export function SupportProfilePage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: run on listed inputs only
   }, [params.codeModule, params.codePresentation, params.studentKey, reload]);
-  // Class averages only line up with the student's numbers at the same cutoff day.
-  const cutoffsDiffer = detail !== null && activity !== null && detail.cutoff_day !== activity.cutoffDay;
-  const classStats = useClassStatistics(
-    student.code_module,
-    student.code_presentation,
-    detail !== null && activity !== null && !cutoffsDiffer ? activity.cutoffDay : null,
-  );
+  const classStats = useClassStatistics(student.code_module, student.code_presentation, activity?.cutoffDay ?? null);
   const open = contacts?.find((c) => c.status !== 'closed' && canEditContact(user, c));
   useEffect(() => {
     const next = drawerFromSearch(searchParams, contacts, user);
@@ -440,7 +434,12 @@ export function SupportProfilePage() {
                   />
                 )}
                 {classStats.forbidden && <ClassStatisticsForbidden />}
-                {cutoffsDiffer && <p className={styles.muted}>Chưa so sánh được với lớp vì hai nguồn số liệu khác ngày chốt.</p>}
+                {detail !== null && detail.cutoff_day > 27 && (
+                  <p className={styles.muted}>
+                    Điểm nguy cơ được chấm lại theo dữ liệu hằng tuần (đang chốt ở ngày {detail.cutoff_day}). Quản trị viên thực hiện việc
+                    chấm lại; điểm mới tự hiện trong hồ sơ.
+                  </p>
+                )}
                 <ActivityInsight activity={activity} classStats={classStats.stats} />
               </>
             )}
