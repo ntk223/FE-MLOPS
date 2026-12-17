@@ -88,6 +88,23 @@ function rules(): void {
 function screens(): void {
   const board = mockBoard();
   const view = html(<BoardView board={board} />);
+  assert.ok(!view.includes('Dưới ngưỡng tuần này'), 'no alert badges without weekly data');
+  const [first, second] = board.columns.today;
+  const weekly = html(
+    <BoardView
+      board={{
+        ...board,
+        columns: {
+          ...board.columns,
+          today: [
+            { ...first, alert_state: 'escalated', weeks_open: 1 },
+            { ...second, alert_state: 'carried', weeks_open: 2 },
+          ],
+        },
+      }}
+    />,
+  );
+  for (const text of ['Tăng mức: 1', 'Tồn từ tuần trước: 1', 'Tồn 2 tuần']) assert.ok(weekly.includes(text), text);
   const many = Array.from({ length: 120 }, (_, id) => ({ ...board.columns.week[0], id: id + 100, person_key: String(id) }));
   const limited = html(<BoardView board={{ ...board, columns: { ...board.columns, week: many } }} />);
   assert.match(limited, /Xem thêm/);

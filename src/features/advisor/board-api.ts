@@ -9,6 +9,9 @@ export type Column = 'today' | 'week' | 'backlog' | 'snoozed' | 'done';
 export type DismissReason = 'already_contacted' | 'not_enrolled' | 'not_a_concern' | 'other';
 export type BoardLabel = 'worsened' | 'recovered' | 'stale';
 
+/** Open-alert state after a weekly re-score; absent while only baseline data exists. */
+export type AlertState = 'escalated' | 'new' | 'carried' | 'below_threshold';
+
 export interface BoardItem {
   id: number;
   person_key: string;
@@ -25,6 +28,8 @@ export interface BoardItem {
   age_days: number;
   note: string | null;
   modules: PersonModule[];
+  alert_state?: AlertState | null;
+  weeks_open?: number | null;
 }
 export interface Board {
   today: string;
@@ -88,6 +93,24 @@ export const COLUMNS: { id: Column; title: string; hint: string }[] = [
 export const columnTitle = (id: Column): string => COLUMNS.find((c) => c.id === id)?.title ?? id;
 
 export const LABEL_TEXT: Record<BoardLabel, string> = { worsened: 'Xấu đi', recovered: 'Đã học lại', stale: 'Tồn lâu' };
+export const ALERT_TEXT: Record<AlertState, string> = {
+  escalated: 'Tăng mức',
+  new: 'Mới',
+  carried: 'Tồn từ tuần trước',
+  below_threshold: 'Dưới ngưỡng tuần này',
+};
+/** The card badge; a carried case says for how many weeks it has been open. */
+export const alertText = (state: AlertState, weeks?: number | null): string =>
+  state === 'carried' && weeks ? `Tồn ${weeks} tuần` : ALERT_TEXT[state];
+/** Open items per state, in the order advisors should work them; states with none are left out. */
+export function alertCounts(board: Board): [AlertState, number][] {
+  const open = Object.values(board.columns)
+    .flat()
+    .filter((item) => item.column !== 'done');
+  return (Object.keys(ALERT_TEXT) as AlertState[])
+    .map((state): [AlertState, number] => [state, open.filter((item) => item.alert_state === state).length])
+    .filter(([, count]) => count > 0);
+}
 export const DONE_TEXT: Record<string, string> = {
   contacted: 'Đã liên hệ',
   closed: 'Đã đóng ca',
