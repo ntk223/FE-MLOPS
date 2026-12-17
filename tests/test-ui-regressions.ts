@@ -15,7 +15,7 @@ for (const role of ['advisor', 'manager', 'admin'] as const) {
       createElement(AppShell, { role, displayName: 'Người dùng', onLogout: () => {}, children: 'Nội dung' }),
     ),
   );
-  assert.match(shell, /Dữ liệu demo \(OULAD \+ phân công mẫu\)/);
+  assert.doesNotMatch(shell.replace(/<[^>]*>/g, ' '), /demo|minh họa|phân công mẫu|OULAD/i);
   assert.doesNotMatch(shell, /mô phỏng|giả lập|simulated/i);
 }
 

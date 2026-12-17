@@ -18,7 +18,7 @@ function brief(patch: Partial<AdvisorBrief>): AdvisorBrief {
   return {
     briefId: 1,
     codeModule: 'AAA',
-    codePresentation: '2014J',
+    codePresentation: '2014B',
     studentKey: 'k',
     version: 1,
     status: 'generated',
@@ -105,7 +105,7 @@ async function testClient(): Promise<void> {
     globalThis.fetch = respond(200, {
       brief_id: 7,
       code_module: 'AAA',
-      code_presentation: '2014J',
+      code_presentation: '2014B',
       student_key: 'k',
       version: 1,
       status: 'generated',
@@ -115,7 +115,7 @@ async function testClient(): Promise<void> {
       support_suggestions: [],
       limitations: [],
     });
-    assert.strictEqual((await client.generateBrief({ codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k' })).provisional, true);
+    assert.strictEqual((await client.generateBrief({ codeModule: 'AAA', codePresentation: '2014B', studentKey: 'k' })).provisional, true);
 
     globalThis.fetch = respond(400, { detail: { code: 'PROMPT_INJECTION_REFUSED', message: 'refused' } });
     await assert.rejects(client.sendChatMessage(1, 'x'), (e: { code: string }) => e.code === 'PROMPT_INJECTION_REFUSED');
@@ -181,7 +181,7 @@ function testRendering(): void {
     createElement(AdvisorChatDrawer, {
       open: true,
       onClose: () => {},
-      predictionRef: { codeModule: 'AAA', codePresentation: '2014J', studentKey: 'k' },
+      predictionRef: { codeModule: 'AAA', codePresentation: '2014B', studentKey: 'k' },
     }),
   );
   assert.match(drawer, /role="log"/);

@@ -10,7 +10,7 @@ import type {
 } from '../api/client';
 
 const MODULE_CODES = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'] as const;
-const PRESENTATION_CODES = ['2013J', '2014B', '2013B'] as const;
+const PRESENTATION_CODES = ['2014B'] as const;
 
 /**
  * Deterministic pseudo-random generator so the mock dataset is stable
@@ -588,7 +588,7 @@ export const MOCK_AUDIT_LOGS: AuditLog[] = [
     entityId: '5001',
     payload: {
       code_module: 'AAA',
-      code_presentation: '2013J',
+      code_presentation: '2014B',
       student_key: '7bd60ace00000001',
       model: 'gemini/gemini-3.1-flash-lite',
     },

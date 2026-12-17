@@ -62,7 +62,7 @@ const css = readFileSync('src/components/ui/ui.module.css', 'utf8');
 assert.match(css, /\.stats \{\s*display: flex;\s*flex-wrap: wrap;/);
 
 // Reassign and remove: a table row has more fields than the backend's StudentRef accepts
-const ref = { code_module: 'AAA', code_presentation: '2014J', student_key: 'k1' };
+const ref = { code_module: 'AAA', code_presentation: '2014B', student_key: 'k1' };
 const row = { ...ref, advisor_id: 7, advisor_name: 'A', assigned_at: '2026-01-01T00:00:00Z' };
 const bodies: unknown[] = [];
 const realFetch = globalThis.fetch;

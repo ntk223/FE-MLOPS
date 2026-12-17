@@ -1,3 +1,4 @@
+import { AdminStatisticsPanel } from '../components/admin/AdminStatisticsPanel';
 import { LlmHealthPanel } from '../components/LlmHealth';
 import { MonitoringAlertsPanel } from '../components/MonitoringAlerts';
 import { useEffect, useState } from 'react';
@@ -5,8 +6,6 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../contracts/api';
 import type { AuditLog, AuditLogListResult, EvaluationRunListResult, EvaluationRunSummary, QueueStats } from '../api/client';
-import { AdminStatisticsPanel } from '../components/admin/AdminStatisticsPanel';
-import { AdvisorOverviewPage } from './AdvisorOverviewPage';
 import { apiClient } from '../api';
 import { actionLabel, actionTone, entityLabel } from '../features/audit/audit-labels';
 import { Button, ErrorState, PageHeader, Panel } from '../components/ui';
@@ -158,15 +157,7 @@ function ActivityRow({ log }: { log: AuditLog }): ReactElement {
   );
 }
 
-export type OverviewVariant = 'admin' | 'advisor';
-
-/** Admin sees the system overview; advisors get the learning overview. */
-export function OverviewPage({ variant = 'admin' }: { variant?: OverviewVariant }): ReactElement {
-  return variant === 'advisor' ? <AdvisorOverviewPage /> : <SystemOverviewPage />;
-}
-
-function SystemOverviewPage(): ReactElement {
-  const [adminChartDays, setAdminChartDays] = useState(7);
+export function OverviewPage(): ReactElement {
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [moduleRows, setModuleRows] = useState<ModuleRiskRow[]>([]);
   const [latestRun, setLatestRun] = useState<EvaluationRunSummary | null>(null);
@@ -176,6 +167,7 @@ function SystemOverviewPage(): ReactElement {
   /** Bumped by "Làm mới" / "Thử lại" to refetch. */
   const [reloadToken, setReloadToken] = useState(0);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [llmDays, setLlmDays] = useState(7);
 
   useEffect(() => {
     let cancelled = false;
@@ -257,7 +249,6 @@ function SystemOverviewPage(): ReactElement {
               </li>
             ))}
           </ul>
-          <AdminStatisticsPanel reloadToken={reloadToken} days={adminChartDays} onDaysChange={setAdminChartDays} />
           <div className={styles.split}>
             <Panel title="Vượt ngưỡng theo học phần">
               {moduleRows.length === 0 ? (
@@ -270,7 +261,10 @@ function SystemOverviewPage(): ReactElement {
               <LatestEvaluation run={latestRun} />
             </Panel>
           </div>
-          <LlmHealthPanel />
+          <div className={styles.fluidHalves}>
+            <LlmHealthPanel />
+            <AdminStatisticsPanel reloadToken={reloadToken} days={llmDays} onDaysChange={setLlmDays} />
+          </div>
           <Panel title="Hoạt động gần đây" actions={<Link to="/audit">Xem tất cả</Link>}>
             {recentLogs === null || recentLogs.logs.length === 0 ? (
               <p className={styles.muted}>Chưa có hoạt động nào.</p>

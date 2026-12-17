@@ -14,7 +14,7 @@ import { button, html, noop, route, withBrowser } from './ui-helpers';
 
 const module = (code_module: string, level: string, flagged: boolean): PersonModule => ({
   code_module,
-  code_presentation: '2014J',
+  code_presentation: '2014B',
   student_key: `sv-${code_module}`,
   level,
   flagged,
@@ -37,7 +37,7 @@ const item: Item = {
 };
 const followUp = (code_module: string, intervention_id: number): Contact => ({
   code_module,
-  code_presentation: '2014J',
+  code_presentation: '2014B',
   student_key: `sv-${code_module}`,
   intervention_id,
   advisor_id: 7,
@@ -72,10 +72,10 @@ export async function runPersonUiTests(): Promise<void> {
     );
   const contact = week([]);
   assert.match(contact, /<strong>person-1<\/strong>[\s\S]*2\/3 môn cần chú ý/);
-  assert.match(contact, /href="\/predictions\/BBB\/2014J\/sv-BBB\?contact=1&amp;person=person-1"/);
+  assert.match(contact, /href="\/predictions\/BBB\/2014B\/sv-BBB\?contact=1&amp;person=person-1"/);
   const due = week([followUp('AAA', 1), followUp('CCC', 2)]);
   assert.match(due, /Đến hạn theo dõi \(1\)[\s\S]*person-1[\s\S]*2\/3 môn cần chú ý[\s\S]*\?case=1&amp;person=person-1/);
-  assert.equal(personUrl(modules[0]), '/predictions/AAA/2014J/sv-AAA');
+  assert.equal(personUrl(modules[0]), '/predictions/AAA/2014B/sv-AAA');
 
   // "Sinh viên của tôi"
   assert.equal(studentsQuery(new URLSearchParams()), 'page=1&page_size=50');
@@ -99,7 +99,7 @@ export async function runPersonUiTests(): Promise<void> {
   const table = html(createElement(StudentsTable, { items: [student], onOpen: noop }));
   assert.match(
     table,
-    /href="\/predictions\/BBB\/2014J\/sv-BBB\?person=person-1"[\s\S]*AAA, BBB, CCC[\s\S]*Cao[\s\S]*2\/3 môn cần chú ý[\s\S]*12\/12[\s\S]*Chưa liên hệ/,
+    /href="\/predictions\/BBB\/2014B\/sv-BBB\?person=person-1"[\s\S]*AAA, BBB, CCC[\s\S]*Cao[\s\S]*2\/3 môn cần chú ý[\s\S]*12\/12[\s\S]*Chưa liên hệ/,
   );
   // The server sends last_contact as an ISO string, not an object.
   const contacted = html(
@@ -124,7 +124,7 @@ export async function runPersonUiTests(): Promise<void> {
   const dueTable = html(createElement(FollowUpTable, { followups: [dueCase], today: '2026-12-09' }));
   assert.match(
     dueTable,
-    /href="\/predictions\/BBB\/2014J\/sv-BBB\?person=person-1"><strong>person-1<\/strong>[\s\S]*\?case=7&amp;person=person-1/,
+    /href="\/predictions\/BBB\/2014B\/sv-BBB\?person=person-1"><strong>person-1<\/strong>[\s\S]*\?case=7&amp;person=person-1/,
   );
   const pager = html(createElement(Pages, { page: 1, pageSize: 50, total: 120, onPage: noop }));
   assert.match(pager, /120 kết quả · Trang 1\/3/);
@@ -145,7 +145,7 @@ export async function runPersonUiTests(): Promise<void> {
   // Module tabs only for several modules
   const tabs = html(createElement(ModuleTabs, { person: { person_key: 'person-1', modules }, current: modules[1], onSelect: noop }));
   assert.equal(tabs.match(/<button/g)?.length, 3);
-  assert.match(tabs, /aria-pressed="true">BBB · 2014J/);
+  assert.match(tabs, /aria-pressed="true">BBB · 2014B/);
   assert.equal(
     html(createElement(ModuleTabs, { person: { person_key: 'p', modules: [modules[0]] }, current: modules[0], onSelect: noop })),
     '',

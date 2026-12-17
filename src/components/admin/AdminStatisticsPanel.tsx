@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { AdminStatistics } from '../../api/client';
 import { AdminStatisticsCharts } from './AdminStatisticsCharts';
 import { apiClient } from '../../api';
-import { Button, StatCard } from '../ui';
-import styles from './AdminStatisticsPanel.module.css';
+import { LoadError } from '../ui/LoadError';
+import { Panel } from '../ui';
+import ui from '../ui/ui.module.css';
 
 const count = (value: number) => value.toLocaleString('vi-VN');
 const percent = (value: number | null) =>
@@ -12,55 +13,50 @@ const decimal = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFract
 
 export function AdminStatisticsCards({ statistics }: { statistics: AdminStatistics }) {
   const { llm, briefs } = statistics;
+  const items: [string, string, string][] = [
+    [
+      'Tỷ lệ brief có gọi LLM',
+      percent(briefs.llmCallRate),
+      briefs.total ? `${count(briefs.withLlmCalls)} / ${count(briefs.total)} brief có lịch sử gọi được ghi nhận` : 'Chưa có bản tóm tắt',
+    ],
+    [
+      'Gọi LLM thành công',
+      percent(llm.successRate),
+      llm.totalCalls
+        ? `${count(llm.successfulCalls)} / ${count(llm.totalCalls)} yêu cầu trả phản hồi hợp lệ`
+        : 'Chưa có yêu cầu LLM được ghi nhận',
+    ],
+    [
+      'Tỷ lệ chấp nhận brief',
+      percent(briefs.acceptanceRate),
+      briefs.reviewed ? `${count(briefs.accepted)} / ${count(briefs.reviewed)} brief đã duyệt được chấp nhận` : 'Chưa có brief được duyệt',
+    ],
+    [
+      'Brief chờ cố vấn duyệt',
+      count(briefs.awaitingReview),
+      `${count(briefs.accepted)} đã chấp nhận · ${count(briefs.rejected)} đã từ chối`,
+    ],
+    [
+      'Tổng yêu cầu LLM',
+      count(llm.totalCalls),
+      `${count(llm.apiErrorCalls)} lỗi API/cấu hình · ${count(llm.validationFailedCalls)} phản hồi không hợp lệ`,
+    ],
+    [
+      'Thời gian LLM phản hồi',
+      llm.averageSuccessLatencyMs === null ? '—' : `${decimal(llm.averageSuccessLatencyMs / 1000)} giây`,
+      'Trung bình các yêu cầu thành công',
+    ],
+  ];
   return (
-    <div className={styles.grid}>
-      <StatCard
-        label="Tỷ lệ brief có gọi LLM"
-        value={percent(briefs.llmCallRate)}
-        accent="primary"
-        note={
-          briefs.total ? `${count(briefs.withLlmCalls)} / ${count(briefs.total)} brief có lịch sử gọi được ghi nhận` : 'Chưa có bản tóm tắt'
-        }
-      />
-      <StatCard
-        label="Gọi LLM thành công"
-        value={percent(llm.successRate)}
-        accent="primary"
-        note={
-          llm.totalCalls
-            ? `${count(llm.successfulCalls)} / ${count(llm.totalCalls)} yêu cầu trả phản hồi hợp lệ`
-            : 'Chưa có yêu cầu LLM được ghi nhận'
-        }
-      />
-      <StatCard
-        label="Tỷ lệ chấp nhận brief"
-        value={percent(briefs.acceptanceRate)}
-        accent="primary"
-        note={
-          briefs.reviewed
-            ? `${count(briefs.accepted)} / ${count(briefs.reviewed)} brief đã duyệt được chấp nhận`
-            : 'Chưa có brief được duyệt'
-        }
-      />
-      <StatCard
-        label="Brief chờ cố vấn duyệt"
-        value={count(briefs.awaitingReview)}
-        accent="manual"
-        note={`${count(briefs.accepted)} đã chấp nhận · ${count(briefs.rejected)} đã từ chối`}
-      />
-      <StatCard
-        label="Tổng yêu cầu LLM"
-        value={count(llm.totalCalls)}
-        accent="scored"
-        note={`${count(llm.apiErrorCalls)} lỗi API/cấu hình · ${count(llm.validationFailedCalls)} phản hồi không hợp lệ`}
-      />
-      <StatCard
-        label="Thời gian LLM phản hồi"
-        value={llm.averageSuccessLatencyMs === null ? '—' : `${decimal(llm.averageSuccessLatencyMs / 1000)} giây`}
-        accent="insufficient"
-        note="Trung bình các yêu cầu thành công"
-      />
-    </div>
+    <ul className={ui.stats}>
+      {items.map(([label, value, note]) => (
+        <li key={label}>
+          <span>{label}</span>
+          <strong>{value}</strong>
+          <span>{note}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -96,52 +92,36 @@ export function AdminStatisticsPanel({
       active = false;
     };
   }, [reloadToken, retry, days]);
+  const failed = (message: string) => <LoadError error={null} message={message} onRetry={() => setRetry((value) => value + 1)} />;
   return (
-    <section className={styles.panel} aria-label="Thống kê LLM và duyệt bản tóm tắt" aria-busy={loading}>
-      <div className={styles.header}>
-        <h2>Hoạt động AI &amp; duyệt bản tóm tắt</h2>
-        <span>Toàn bộ lịch sử</span>
-      </div>
-      <p className={styles.description}>Theo dõi mức sử dụng trợ lý, chất lượng phản hồi và kết quả xem xét của cố vấn.</p>
-      {import.meta.env.VITE_USE_MOCK === 'true' && (
-        <p className={styles.note}>Dữ liệu minh họa · chưa có nhật ký gọi LLM thật trong chế độ này.</p>
-      )}
-      {loading && !statistics ? (
-        <p className={styles.message} role="status">
-          Đang tải thống kê hoạt động…
+    <Panel title="Hoạt động AI & duyệt bản tóm tắt">
+      <div className={ui.stack} aria-busy={loading}>
+        <p className={ui.muted}>
+          Toàn bộ lịch sử.
+          {import.meta.env.VITE_USE_MOCK === 'true' && ' Dữ liệu minh họa, chưa có nhật ký gọi LLM thật.'}
         </p>
-      ) : error && !statistics ? (
-        <div className={styles.error} role="alert">
-          <p>Chưa tải được thống kê LLM và bản tóm tắt.</p>
-          <Button variant="secondary" onClick={() => setRetry((value) => value + 1)}>
-            Thử lại thống kê
-          </Button>
-        </div>
-      ) : (
-        statistics && (
+        {loading && (
+          <p className={ui.muted} role="status">
+            {statistics ? 'Đang cập nhật biểu đồ…' : 'Đang tải thống kê hoạt động…'}
+          </p>
+        )}
+        {error &&
+          failed(
+            statistics
+              ? 'Chưa cập nhật được số liệu. Đang hiển thị kết quả lần tải gần nhất.'
+              : 'Chưa tải được thống kê LLM và bản tóm tắt.',
+          )}
+        {statistics && (
           <>
-            {loading && (
-              <p className={styles.note} role="status">
-                Đang cập nhật biểu đồ…
-              </p>
-            )}
-            {error && (
-              <div className={styles.error} role="alert">
-                <p>Chưa cập nhật được số liệu. Đang hiển thị kết quả lần tải gần nhất.</p>
-                <Button variant="secondary" onClick={() => setRetry((value) => value + 1)}>
-                  Thử lại thống kê
-                </Button>
-              </div>
-            )}
             <AdminStatisticsCards statistics={statistics} />
-            <p className={styles.note}>
-              Tỷ lệ chấp nhận chỉ tính brief đã duyệt, không gồm brief đang chờ. Mỗi mã brief được đếm một lần theo trạng thái hiện tại; tạo
-              lại trên cùng mã không làm tăng số brief. Tỷ lệ gọi LLM tính cả những brief từng có lượt gọi thất bại.
+            <p className={ui.meta}>
+              Tỷ lệ chấp nhận chỉ tính brief đã duyệt. Mỗi mã brief được đếm một lần theo trạng thái hiện tại. Tỷ lệ gọi LLM tính cả những
+              brief từng có lượt gọi thất bại.
             </p>
             <AdminStatisticsCharts statistics={statistics} days={days} onDaysChange={onDaysChange} loading={loading} />
           </>
-        )
-      )}
-    </section>
+        )}
+      </div>
+    </Panel>
   );
 }

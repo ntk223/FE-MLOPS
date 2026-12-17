@@ -1,168 +1,53 @@
-/** LearnGuard academic theme: forest green, warm paper and quiet surfaces. */
+/** LearnGuard design tokens: ink sidebar, white work surface, one forest-green accent. */
 :root {
-  /* ---- Forest-green academic identity ---- */
-  --color-primary: #246b58; /* forest */
-  --color-primary-hover: #1b5747; /* forest hover */
-  --color-primary-active: #16483b; /* forest active */
-  --color-primary-soft: #eaf3ee; /* pale sage */
-  --color-primary-soft-alpha: rgb(36 107 88 / 0.1); /* active-nav pill */
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-subtle: #f9fafb;
+  --color-border: #e2e4e9;
+  --color-border-strong: #c4c8d1;
+
+  --color-text: #161a23;
+  --color-text-muted: #454c5c;
+  --color-text-faint: #5f6677;
+
+  --color-primary: #246b58;
+  --color-primary-hover: #1b5747;
+  --color-primary-soft: #eaf3ee;
   --color-on-primary: #ffffff;
 
-  --accent-gradient: linear-gradient(120deg, #246b58 0%, #246b58 100%);
-  --accent-gradient-hover: linear-gradient(120deg, #1b5747 0%, #1b5747 100%);
-  --accent-glow: 0 4px 14px rgb(36 107 88 / 0.25);
+  --color-ink: #141a2b;
+  --color-ink-raised: #232c45;
+  --color-on-ink: #ffffff;
+  --color-on-ink-muted: #aeb7cc;
 
-  --color-secondary: #1e293b; /* slate-800 */
-  --color-secondary-hover: #43594e;
-  --color-danger: #dc2626; /* red-600 */
-  --color-danger-hover: #b91c1c;
-  --color-ghost: transparent;
+  --color-danger: #a61b1b;
+  --color-danger-soft: #fdecec;
+  --color-warn: #7a4b00;
+  --color-warn-soft: #fff1d1;
+  --color-ok: #146238;
+  --color-ok-soft: #e3f4e9;
+  --color-neutral-soft: #eceef2;
 
-  /* ---- Neutrals ---- */
-  --color-bg: #f5f6f0; /* neutral page background */
-  --color-bg-subtle: #f8faf6; /* table head / footer tint */
-  --color-bg-muted: #eff3ec; /* hover fills on light chrome */
-  --color-row-hover: #f8faf6; /* table row hover highlight */
-  --color-surface: #fffefa;
-  --color-border: #dfe6db; /* table/card hairlines */
-  --color-border-soft: #edf1e8; /* card edges, table row seams */
-  --color-border-strong: #c2cec0; /* input + control borders */
-  --color-text: #243a31; /* primary ink */
-  --color-text-secondary: #43594e; /* secondary ink */
-  --color-text-muted: #58685c; /* >=4.5:1 on paper/muted/soft surfaces */
-  --color-text-faint: #58685c; /* labels, table headers */
-  --color-text-placeholder: #94a3b8;
-  --color-text-disabled: #a3adb9;
-  --color-backdrop: rgb(36 58 49 / 0.45);
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.5rem;
 
-  /* ---- Semantic status palette (soft 10-12% fills + bold dark text) ---- */
-  --status-success: #059669;
-  --status-success-text: #047857;
-  --status-success-bg: rgb(5 150 105 / 0.1);
-  --status-warn: #d97706;
-  --status-warn-text: #b45309;
-  --status-warn-bg: rgb(217 119 6 / 0.12);
-  --status-danger: #dc2626;
-  --status-danger-text: #b91c1c;
-  --status-danger-bg: rgb(220 38 38 / 0.1);
-  --status-neutral: #58685c;
-  --status-neutral-text: #475569;
-  --status-neutral-bg: rgb(100 116 139 / 0.12);
-
-  /* ---- PredictionStatus badge colors ---- */
-  --status-scored-bg: rgb(217 119 6 / 0.12);
-  --status-scored-border: rgb(217 119 6 / 0.28);
-  --status-scored-text: #b45309;
-  --status-insufficient-bg: rgb(100 116 139 / 0.12);
-  --status-insufficient-border: rgb(100 116 139 / 0.26);
-  --status-insufficient-text: #475569;
-  --status-manual-bg: rgb(61 104 122 / 0.1);
-  --status-manual-border: rgb(61 104 122 / 0.28);
-  --status-manual-text: #285f70;
-  --status-no-prediction-bg: rgb(220 38 38 / 0.1);
-  --status-no-prediction-border: rgb(220 38 38 / 0.28);
-  --status-no-prediction-text: #b91c1c;
-  --status-scored-soft-border: rgb(217 119 6 / 0.28);
-  --status-insufficient-soft-border: rgb(100 116 139 / 0.26);
-  --status-manual-soft-border: rgb(61 104 122 / 0.28);
-  --status-no-prediction-soft-border: rgb(220 38 38 / 0.28);
-
-  /* ---- Stat-card accent per semantic status ---- */
-  --stat-accent-total: #246b58;
-  --stat-accent-scored: #f59e0b;
-  --stat-accent-insufficient: #94a3b8;
-  --stat-accent-manual: #4b7180;
-  --stat-accent-no-prediction: #dc2626;
-
-  /* ---- Risk-bar scale ---- */
-  --risk-track: #e8edf2;
-  --risk-teal-from: #246b58;
-  --risk-teal-to: #3d826d;
-  --risk-amber-from: #b45309;
-  --risk-amber-to: #d97706;
-  --risk-red-from: #b91c1c;
-  --risk-red-to: #dc2626;
-  --risk-marker: #dc2626;
-  --risk-marker-text: #b91c1c;
-
-  /* ---- Feedback ---- */
-  --color-error: #dc2626;
-  --color-error-bg: rgb(220 38 38 / 0.08);
-  --color-success: #059669;
-
-  /* ---- Spacing scale (branch scale preserved) ---- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
-  --space-16: 4rem;
 
-  /* ---- Radius ---- */
-  --radius-sm: 8px;
-  --radius-md: 10px;
+  --radius: 8px;
   --radius-lg: 12px;
-  --radius-full: 9999px;
-
-  /* ---- Shadow ---- */
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
-  --shadow-card: 0 2px 7px rgb(35 58 44 / 0.035);
-  --shadow-md: 0 1px 3px rgb(15 23 42 / 0.08), 0 4px 12px rgb(15 23 42 / 0.04);
-  --shadow-lg: 0 12px 40px rgb(35 58 44 / 0.12);
-
-  /* ---- Typography (system font stack, Georgia headings) ---- */
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
-  --font-heading: Georgia, 'Times New Roman', serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, monospace;
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.8125rem;
-  --font-size-base: 0.9375rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.375rem;
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --line-height: 1.5;
-
-  /* ---- Layout & focus ---- */
-  --container-width: 1180px;
+  --shadow: 0 1px 2px rgb(20 26 43 / 0.06);
+  --shadow-pop: 0 12px 32px rgb(20 26 43 / 0.18);
   --control-height: 2.5rem;
   --sidebar-width: 15rem;
   --dock-width: clamp(22rem, 30vw, 32rem);
-  --focus-ring: 0 0 0 3px rgb(36 107 88 / 0.4);
-  --focus-ring-inset: inset 0 0 0 2px rgb(36 107 88 / 0.4);
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --transition-ui: 160ms ease-out;
-
-  /* ---- Branch token aliases ---- */
-  --color-subtle: var(--color-bg-subtle);
-  --color-neutral-soft: var(--status-neutral-bg);
-  --color-warn: var(--status-warn-text);
-  --color-warn-soft: var(--status-warn-bg);
-  --color-ok: var(--status-success-text);
-  --color-ok-soft: var(--status-success-bg);
-  --color-danger-soft: var(--status-danger-bg);
-
-  --color-ink: var(--color-surface);
-  --color-ink-raised: var(--color-bg-muted);
-  --color-on-ink: var(--color-text);
-  --color-on-ink-muted: var(--color-text-secondary);
-
-  --font: var(--font-family);
-  --text-xs: var(--font-size-xs);
-  --text-sm: var(--font-size-sm);
-  --text-md: var(--font-size-base);
-  --text-lg: var(--font-size-lg);
-  --text-xl: var(--font-size-xl);
-
-  --radius: var(--radius-sm);
-  --shadow: var(--shadow-card);
-  --shadow-pop: var(--shadow-lg);
   --speed: 160ms;
 }

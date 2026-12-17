@@ -78,7 +78,9 @@ export function AppShell({ children, displayName, role, onLogout }: AppShellProp
     };
   }, [role]);
   // `/` is the advisor's work list too, so the menu entry stays lit there.
-  const current = role === 'advisor' && pathname === '/' ? '/priority-list' : pathname;
+  // `/profiles` is the drill-down of the learning overview.
+  const home = role === 'advisor' && pathname === '/' ? '/priority-list' : pathname;
+  const current = role === 'advisor' && pathname === '/profiles' ? '/overview' : home;
 
   return (
     <div className={styles.shell}>
@@ -133,7 +135,7 @@ export function AppShell({ children, displayName, role, onLogout }: AppShellProp
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className={styles.content}>
-        <p className={styles.demo}>Dữ liệu demo (OULAD + phân công mẫu)</p>
+        {import.meta.env.VITE_USE_MOCK === 'true' && <p className={styles.demo}>Dữ liệu minh họa (mock)</p>}
         {children}
         <footer className={styles.demo}>{provenanceText(role, provenance)}</footer>
       </main>

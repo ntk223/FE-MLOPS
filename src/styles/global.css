@@ -17,7 +17,7 @@ html {
 body {
   font-family: var(--font);
   font-size: var(--text-md);
-  line-height: var(--line-height);
+  line-height: 1.5;
   color: var(--color-text);
   background: var(--color-bg);
   font-variant-numeric: tabular-nums;
@@ -35,7 +35,6 @@ body {
 }
 
 h1 {
-  font-family: var(--font-heading);
   font-size: var(--text-xl);
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -43,7 +42,6 @@ h1 {
 }
 
 h2 {
-  font-family: var(--font-heading);
   font-size: var(--text-lg);
   line-height: 1.35;
 }

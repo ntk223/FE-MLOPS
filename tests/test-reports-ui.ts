@@ -137,7 +137,7 @@ function coverageTests(): void {
     open_backlog: 12,
     median_days_to_first_contact: null,
     dismissed_by_reason: { already_contacted: null },
-    code_presentation: '2014J',
+    code_presentation: '2014B',
     suppressed_reasons: { new_7d: 'small', median_days_to_first_contact: 'small', 'dismissed_by_reason.already_contacted': 'small' },
   };
   const board = html(createElement(BoardMetricsView, loaded(metrics) as never));
@@ -263,27 +263,24 @@ function feedbackTests(): void {
   assert.match(filters, /Đợt học<select[^>]*><option value=""[^>]*>Kỳ hiện tại<\/option>/);
   // Roles that only see the current term get no term selector.
   assert.doesNotMatch(html(createElement(ScopeFilters, { scope: emptyScope, modules: [], onApply: noop, showTerm: false })), /Đợt học/);
-  assert.equal(termLabel('2014J'), 'Kỳ 2014J');
+  assert.equal(termLabel('2014B'), 'Kỳ 2014B');
   assert.equal(termLabel(''), '');
-  assert.equal(termFile('coverage.csv', '2014J'), 'coverage-2014J.csv');
+  assert.equal(termFile('coverage.csv', '2014B'), 'coverage-2014B.csv');
   assert.equal(termFile('bang-viec.csv', null), 'bang-viec.csv');
-  assert.match(provenanceText('advisor', { current_presentation: '2014J' } as never), /^Kỳ 2014J · /);
+  assert.match(provenanceText('advisor', { current_presentation: '2014B' } as never), /^Kỳ 2014B · /);
   assert.doesNotMatch(provenanceText('manager', null), /Kỳ/);
   assert.doesNotMatch(filters, /<input/);
   // Data filters offer only what the server lists; without a list, only the current term.
-  assert.deepEqual(termChoices({ current_presentation: '2014J', available_presentations: ['2014J', '2014B'] }).available, [
-    '2014B',
-    '2014J',
-  ]);
-  assert.deepEqual(termChoices({ current_presentation: '2014J' }), { current: '2014J', available: ['2014J'] });
-  assert.deepEqual(termChoices({ current_presentation: '2014J', available_presentations: [] }).available, ['2014J']);
+  assert.deepEqual(termChoices({ current_presentation: '2014B', available_presentations: ['2014B'] }).available, ['2014B']);
+  assert.deepEqual(termChoices({ current_presentation: '2014B' }), { current: '2014B', available: ['2014B'] });
+  assert.deepEqual(termChoices({ current_presentation: '2014B', available_presentations: [] }).available, ['2014B']);
   assert.deepEqual(termChoices(null), { current: '', available: [] });
   assert.doesNotMatch(filters, /2013B|2013J/);
   assert.doesNotMatch(route('/', 'admin'), /<option value="2013/);
-  assert.deepEqual(mergeOptions(['2014J', '2013B'], ['2015J', null, '2014J', '']), ['2013B', '2014J', '2015J']);
+  assert.deepEqual(mergeOptions(['2014B', '2013B'], ['2015J', null, '2014B', '']), ['2013B', '2014B', '2015J']);
 
   const dialog = html(
-    createElement(ReplayConfirm, { target: { module: 'AAA', presentation: '2014J' }, busy: false, onConfirm: noop, onClose: noop }),
+    createElement(ReplayConfirm, { target: { module: 'AAA', presentation: '2014B' }, busy: false, onConfirm: noop, onClose: noop }),
   );
   assert.match(dialog, /OULAD[\s\S]*không phải kết quả thật/);
   assert.doesNotMatch(dialog + form, /mô phỏng|giả lập|simulated/i);
@@ -411,7 +408,7 @@ function auditTests(): void {
 const item = (student_key: string, category = 'not_recently_contacted') => ({
   student_key,
   code_module: 'AAA',
-  code_presentation: '2014J',
+  code_presentation: '2014B',
   category,
 });
 
@@ -450,7 +447,7 @@ function wordingAndAccessibilityTests(): void {
       ] as never,
     }),
   );
-  const student = { code_module: 'AAA', code_presentation: '2014J', student_key: '1' };
+  const student = { code_module: 'AAA', code_presentation: '2014B', student_key: '1' };
   const dialog = { reason: 'other', busy: false, error: null, onReason: noop, onClose: noop, onSubmit: noop };
   const forms = [
     html(createElement(ContactForm, { student, contact: null, onSaved: noop, onCancel: noop })),
@@ -529,7 +526,7 @@ function alertAndStudentListTests(): void {
 
   const row = {
     person_key: 'p1',
-    modules: [{ code_module: 'AAA', code_presentation: '2014J', student_key: '1', level: 'Cao', flagged: true }],
+    modules: [{ code_module: 'AAA', code_presentation: '2014B', student_key: '1', level: 'Cao', flagged: true }],
     level: 'Cao',
     flagged_modules: 1,
     total_modules: 1,
@@ -560,7 +557,7 @@ function routeTests(): void {
     for (const path of ['/model-quality', '/feedback', '/audit']) assert.match(route(path, role), denied, `${role} ${path}`);
     assert.doesNotMatch(route('/about', role), /href="\/(model-quality|feedback|audit)"/);
   }
-  assert.match(route('/predictions/AAA/2014J/1', 'manager'), denied);
+  assert.match(route('/predictions/AAA/2014B/1', 'manager'), denied);
   assert.match(route('/model-quality', 'admin'), /Chất lượng mô hình và công bằng/);
   assert.match(route('/feedback', 'admin'), /Tải JSON cho ML/);
   assert.match(route('/coverage', 'admin'), /Xuất CSV/);
@@ -589,23 +586,23 @@ export async function runReportsUiTests(): Promise<void> {
     assert.equal(scopeQuery({ module: 'AAA', presentation: '' }), '?code_module=AAA');
     assert.ok((await reportsApi.coverageCsv({ module: 'AAA', presentation: '' })) instanceof Blob);
     await reportsApi.observations();
-    await reportsApi.replay({ module: 'AAA', presentation: '2014J' });
+    await reportsApi.replay({ module: 'AAA', presentation: '2014B' });
     await reportsApi.mlExport(emptyScope);
     await new LearnGuardApiClient('').listAuditLogs({ userId: '3', studentKey: '11391', from: '2026-01-01', to: '2026-01-31', offset: 50 });
     assert.match(sent[0].url, /\/coverage\/export\.csv\?code_module=AAA$/);
     assert.match(sent[1].url, /\/observations\/summary$/);
-    assert.deepEqual([sent[2].method, sent[2].body], ['POST', { code_module: 'AAA', code_presentation: '2014J' }]);
+    assert.deepEqual([sent[2].method, sent[2].body], ['POST', { code_module: 'AAA', code_presentation: '2014B' }]);
     assert.match(sent[3].url, /\/feedback\/ml-export$/);
     assert.match(sent[4].url, /\/audit-logs\?user_id=3&student_key=11391&from=2026-01-01&to=2026-01-31&offset=50$/);
 
     // Admin term choice: board metrics take ?presentation=, coverage takes ?code_presentation=.
     const terms = reply(() => [200, {}]);
-    await boardApi.metrics('2013J');
+    await boardApi.metrics('2014B');
     await boardApi.metrics();
-    await reportsApi.coverage({ module: '', presentation: '2013J' });
-    assert.match(terms[0].url, /\/manager\/board-metrics\?presentation=2013J$/);
+    await reportsApi.coverage({ module: '', presentation: '2014B' });
+    assert.match(terms[0].url, /\/manager\/board-metrics\?presentation=2014B$/);
     assert.match(terms[1].url, /\/manager\/board-metrics$/);
-    assert.match(terms[2].url, /\/coverage\/summary\?code_presentation=2013J$/);
+    assert.match(terms[2].url, /\/coverage\/summary\?code_presentation=2014B$/);
 
     // The weekly list size is the server default: no capacity parameter, no capacity endpoint.
     const queue = reply(() => [200, {}]);

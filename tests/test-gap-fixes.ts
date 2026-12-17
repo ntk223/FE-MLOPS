@@ -68,7 +68,7 @@ export async function runGapFixTests(): Promise<void> {
     for (const text of ['SV theo dõi', '>40<', 'Cần liên hệ', '>12<', '>50%<', '6 / 12', '>5<', 'Ca quá hạn', '>2<'])
       assert.ok(totals.includes(text), text);
     assert.doesNotMatch(totals, /SV-SECRET/);
-    for (const path of ['/priority-list', '/follow-ups', '/overview', '/audit', '/predictions/AAA/2014J/1']) {
+    for (const path of ['/priority-list', '/follow-ups', '/overview', '/audit', '/predictions/AAA/2014B/1']) {
       assert.match(page(path), /Không có quyền truy cập/, path);
     }
 
@@ -85,7 +85,7 @@ export async function runGapFixTests(): Promise<void> {
     clearSession();
     const routes = AppRoutes();
     signIn('advisor');
-    const profile = renderToStaticMarkup(createElement(StaticRouter, { location: '/predictions/AAA/2014J/1' }, routes));
+    const profile = renderToStaticMarkup(createElement(StaticRouter, { location: '/predictions/AAA/2014B/1' }, routes));
     assert.match(profile, /Đang tải hồ sơ…/, 'advisor gets the support profile');
     assert.doesNotMatch(profile, /Đang tải hồ sơ dự đoán/, 'advisor never gets the admin detail screen, which calls /rescores');
 
@@ -102,7 +102,7 @@ export async function runGapFixTests(): Promise<void> {
 
     const record: Contact = {
       code_module: 'AAA',
-      code_presentation: '2014J',
+      code_presentation: '2014B',
       student_key: '1',
       intervention_id: 7,
       advisor_name: 'A',

@@ -12,9 +12,9 @@ export function mergeOptions(defaults: readonly string[], ...extra: (readonly (s
   return [...new Set(all)].sort();
 }
 
-/** "Kỳ 2014J"; empty when the term is not known (never invented). */
+/** "Kỳ 2014B"; empty when the term is not known (never invented). */
 export const termLabel = (term: string | null | undefined): string => (term ? `Kỳ ${term}` : '');
-/** "coverage.csv" -> "coverage-2014J.csv". */
+/** "coverage.csv" -> "coverage-2014B.csv". */
 export const termFile = (filename: string, term: string | null | undefined): string =>
   term ? filename.replace(/(\.[a-z]+)$/, `-${term}$1`) : filename;
 

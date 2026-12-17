@@ -6,9 +6,10 @@ import { AppShell } from './components/layout/AppShell';
 import { EmptyState } from './components/ui';
 import ui from './components/ui/ui.module.css';
 import { AdvisorDashboardPage } from './pages/AdvisorDashboardPage';
+import { AdvisorOverviewPage } from './pages/AdvisorOverviewPage';
+import { DemoControlPage } from './pages/DemoControlPage';
 import { AuditPage } from './pages/AuditPage';
 import { EvaluationsPage } from './pages/EvaluationsPage';
-import { DemoControlPage } from './pages/DemoControlPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { StudentDetailPage } from './pages/StudentDetailPage';
@@ -31,7 +32,7 @@ let startup: Promise<void> | undefined;
 /** Trang chủ mặc định theo vai — dùng cho nút "Về trang chủ" và redirect. */
 function roleHome(role: UserRole): string {
   if (role === 'manager') return '/coverage';
-  return role === 'admin' ? '/overview' : '/';
+  return '/overview';
 }
 
 /** Redirects to /login when no valid session is stored. */
@@ -113,15 +114,13 @@ function RoleHome(): ReactElement {
   return role === 'advisor' ? <BoardPage /> : <AdvisorDashboardPage />;
 }
 
-/** /overview: the system view for admins, the learning overview (insights) for advisors. */
+/** /overview: the system view for admins, the learning overview for advisors. */
 function OverviewRoute(): ReactElement {
   const session = readSession();
   return (
     <RequireAuth>
       <AuthedShell>
-        <RequireRole allow={['admin', 'advisor']}>
-          <OverviewPage variant={session?.role === 'admin' ? 'admin' : 'advisor'} />
-        </RequireRole>
+        <RequireRole allow={['admin', 'advisor']}>{session?.role === 'admin' ? <OverviewPage /> : <AdvisorOverviewPage />}</RequireRole>
       </AuthedShell>
     </RequireAuth>
   );
@@ -131,7 +130,7 @@ function OverviewRoute(): ReactElement {
  * A component, not an inline ternary in AppRoutes: AppRoutes does not render
  * again after login, so the role has to be read when the profile opens.
  */
-function ProfileRoute(): ReactElement {
+export function ProfileRoute(): ReactElement {
   return readSession()?.role === 'advisor' ? <SupportProfilePage /> : <StudentDetailPage />;
 }
 
@@ -157,18 +156,6 @@ export function App(): ReactElement {
 export function AppRoutes(): ReactElement {
   return (
     <Routes>
-      {import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
-        <Route
-          path="/demo-control"
-          element={
-            <RequireAuth>
-              <RequireRole allow={['admin']}>
-                <DemoControlPage />
-              </RequireRole>
-            </RequireAuth>
-          }
-        />
-      )}
       <Route
         path="/login"
         element={
@@ -203,6 +190,19 @@ export function AppRoutes(): ReactElement {
           </RequireAuth>
         }
       />
+      {/* Demo rehearsal controls: local development only, outside the business shell. */}
+      {import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
+        <Route
+          path="/demo-control"
+          element={
+            <RequireAuth>
+              <RequireRole allow={['admin']}>
+                <DemoControlPage />
+              </RequireRole>
+            </RequireAuth>
+          }
+        />
+      )}
       <Route
         path="/evaluations"
         element={

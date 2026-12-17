@@ -89,10 +89,10 @@ function payload(clicks: number[], classSize: number): unknown {
 
 export async function runActivityInsightTests(): Promise<void> {
   await withBrowser(async (reply) => {
-    const student = { code_module: 'AAA', code_presentation: '2014J', student_key: 'a/b' };
+    const student = { code_module: 'AAA', code_presentation: '2014B', student_key: 'a/b' };
     const sent = reply(() => [200, payload([5, 25, 10, 0, 0], 30)]);
     const activity = await workApi.activity(student);
-    assert.match(sent[0].url, /\/predictions\/AAA\/2014J\/a%2Fb\/activity$/);
+    assert.match(sent[0].url, /\/predictions\/AAA\/2014B\/a%2Fb\/activity$/);
     assert.equal(activity.classSize, 30);
     assert.equal(activity.days.length, 42);
     assert.equal(activity.days[0].classMedian, 6);

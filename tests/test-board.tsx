@@ -1,4 +1,7 @@
 /** Advisor work board: rules, columns, dialogs and the manager metrics. Static markup, no browser. */
+import { LearnGuardApiClient } from '../src/api/client';
+import { buildApiFilters, filtersFromSearch, waitsForPresentations } from '../src/pages/AdvisorDashboardPage';
+import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
 import assert from 'node:assert/strict';
 import { AddDialog, BoardView, BulkBar, DismissDialog, SnoozeDialog } from '../src/pages/BoardPage';
 import { BoardMetricsView, CoverageTotals, CoverageView, LOW } from '../src/pages/CoveragePage';
@@ -21,12 +24,6 @@ import {
   sortItems,
   validSnooze,
 } from '../src/features/advisor/board-api';
-import { ProfileInsightsView } from '../src/pages/SupportProfilePage';
-import { buildApiFilters, filtersFromSearch, waitsForPresentations } from '../src/pages/AdvisorDashboardPage';
-import { overviewTarget } from '../src/pages/AdvisorOverviewPage';
-import { buildSnapshot, chooseSnapshot, createRequestGate, profileState, retryTarget } from '../src/features/advisor/profile-snapshot';
-import { LearnGuardApiClient } from '../src/api/client';
-import { MockApiClient } from '../src/mocks/mock-client';
 import { html, noop, route, withBrowser } from './ui-helpers';
 
 function rules(): void {
@@ -103,8 +100,8 @@ function screens(): void {
   assert.match(view, /<button[^>]*aria-label="Chuyển thẻ sang cột khác"/, 'keyboard and touch move menu');
   assert.match(view, /aria-pressed="true"[^>]*aria-label="Bỏ ghim SV 1021"/);
   assert.match(view, /draggable="true"/);
-  assert.match(view, /href="\/predictions\/AAA\/2014J\/1021-AAA\?person=1021"/, 'card opens the student page');
-  assert.match(view, /href="\/predictions\/AAA\/2014J\/1021-AAA\?person=1021">Xem hồ sơ<\/a>/);
+  assert.match(view, /href="\/predictions\/AAA\/2014B\/1021-AAA\?person=1021"/, 'card opens the student page');
+  assert.match(view, /href="\/predictions\/AAA\/2014B\/1021-AAA\?person=1021">Xem hồ sơ<\/a>/);
   assert.match(view, /aria-label="Lọc backlog"/);
   assert.match(view, /Từ 14 ngày/);
   // done cards cannot be dragged, moved or selected
@@ -154,162 +151,35 @@ function routes(): void {
   assert.match(advisor, /<h1>Bảng việc<\/h1>/);
   assert.doesNotMatch(advisor, /Việc tuần này/);
   assert.match(route('/', 'advisor'), /<h1>Bảng việc<\/h1>/);
-  // main's learning overview now owns /overview for advisors; the board stays at / and /priority-list
-  assert.match(route('/overview', 'advisor'), /<h1>Tổng quan học tập<\/h1>/);
-  assert.match(route('/priority-list', 'manager'), /Không có quyền truy cập/);
-  // the advisor profile carries main's support notebook (with the combined history) next to our own sections
-  const profile = route('/predictions/AAA/2013J/1001', 'advisor');
-  assert.match(profile, /Sổ theo dõi hỗ trợ/);
-  assert.match(profile, /Đang tải hồ sơ/);
-  // the filtered queue is open to advisors
+  const overview = route('/overview', 'advisor');
+  assert.match(overview, /<h1>Tổng quan học tập<\/h1>/);
+  assert.match(overview, /href="\/priority-list"[^>]*>Mở bảng việc/);
+  assert.ok(overview.indexOf('>Tổng quan học tập</') < overview.indexOf('>Bảng việc</'), 'overview comes first in the menu');
   assert.match(route('/profiles?status=scored', 'advisor'), /<h1>Hồ sơ học tập<\/h1>/);
   assert.match(route('/profiles', 'manager'), /Không có quyền truy cập/);
-  assert.match(route('/coverage', 'manager'), /<h1>Độ phủ hỗ trợ<\/h1>/);
-}
-
-/** The overview links must land on a page that applies the filter they carry. */
-function drillDowns(): void {
-  const status = overviewTarget({ status: 'manual_review' });
-  assert.equal(status, '/profiles?status=manual_review');
-  const module = overviewTarget({ module: 'DDD' });
-  assert.equal(module, '/profiles?module=DDD');
-  assert.equal(filtersFromSearch(new URLSearchParams(status.split('?')[1]), []).riskState, 'manual_review');
-  assert.equal(filtersFromSearch(new URLSearchParams(module.split('?')[1]), []).moduleCode, 'DDD');
-  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ'), []).riskState, '');
-  assert.equal(filtersFromSearch(new URLSearchParams('status=bogus&module=ZZZ'), []).moduleCode, '');
-}
-
-async function advisorProfileInsights(): Promise<void> {
-  const mock = new MockApiClient();
-  const prediction = (await mock.listPredictions({ status: 'scored', limit: 1 })).items[0];
-  const base = await mock.getStudentActivity(prediction);
-  const activity = {
-    ...base,
-    days: [1, 2, 3, 9].map((day) => ({ day, clicks: day * 3 })),
-    submissions: [
-      {
-        assessmentType: 'TMA',
-        assessmentDay: 20,
-        submittedDay: 22,
-        score: 60,
-        isBanked: false,
-        classMedianScore: 71,
-      } as (typeof base.submissions)[number],
-    ],
-  };
-  const classStats = await mock.getClassStatistics(prediction, prediction.cutoffDay);
-  const markup = html(
-    <ProfileInsightsView
-      prediction={prediction}
-      activity={activity}
-      classStats={classStats}
-      classStatsLoading={false}
-      classStatsError={false}
-      onUpdated={noop}
-    />,
-  );
-  assert.match(markup, /Tổng quan học tập/);
-  assert.match(markup, /TB lớp/, 'class comparison is shown');
-  assert.match(markup, /Cập nhật tình trạng học tập/, 'prediction refresh is mounted');
-  assert.doesNotMatch(markup, /Học tập đến ngày/);
-  // what ActivityInsight showed beyond the overview stays: calendar, activity types, assessment table
-  assert.match(markup, /28 ngày đầu/);
-  assert.match(markup, /Loại hoạt động/);
-  assert.match(markup, /Bài đánh giá/);
-  assert.match(markup, /Lượt nhấp từng ngày trong 4 tuần đầu/);
-  assert.match(markup, /<td>71<\/td>/, 'class median score is kept');
-  assert.match(markup, /Muộn 2 ngày/, 'late submission mark is kept');
-}
-
-/** The decisions the effects make, without a DOM: stale answers, mixed cutoffs and the presentation wait. */
-async function refreshGuards(): Promise<void> {
-  // Newer answers first, older ones later: only the newest request may apply.
-  const gate = createRequestGate();
-  const applied: string[] = [];
-  const later = (value: string): [Promise<string>, () => void] => {
-    let done: () => void = () => undefined;
-    const promise = new Promise<string>((resolve) => (done = () => resolve(value)));
-    return [promise, done];
-  };
-  const [oldRequest, finishOld] = later('cutoff 27');
-  const [newRequest, finishNew] = later('cutoff 34');
-  const isOld = gate.begin();
-  const oldRun = oldRequest.then((value) => isOld() && applied.push(value));
-  const isNew = gate.begin();
-  const newRun = newRequest.then((value) => isNew() && applied.push(value));
-  finishNew();
-  await newRun;
-  finishOld();
-  await oldRun;
-  assert.deepEqual(applied, ['cutoff 34'], 'the older response is discarded');
-  const isCancelled = gate.begin();
-  gate.cancel();
-  assert.equal(isCancelled(), false, 'cancel (unmount or student change) drops the answer');
-
-  // After a re-score the new totals never sit next to the previous cutoff's activity.
-  const mock = new MockApiClient();
-  const prediction = (await mock.listPredictions({ status: 'scored', limit: 1 })).items[0];
-  const activity = await mock.getStudentActivity(prediction);
-  const stats = await mock.getClassStatistics(prediction, prediction.cutoffDay);
-  const before = buildSnapshot(prediction, activity, stats, false);
-  assert.ok(before, 'consistent data forms a snapshot');
-  const rescored = { ...prediction, cutoffDay: prediction.cutoffDay + 7 };
-  assert.equal(buildSnapshot(rescored, activity, stats, false), null, 'old activity and stats do not match the new cutoff');
-  assert.equal(chooseSnapshot(buildSnapshot(rescored, activity, stats, false), before), before, 'the previous snapshot stays whole');
-  const withActivity = { ...activity, cutoffDay: rescored.cutoffDay };
-  assert.equal(buildSnapshot(rescored, withActivity, stats, false), null, 'class stats still at the old cutoff');
-  assert.ok(buildSnapshot(rescored, withActivity, { ...stats, cutoffDay: rescored.cutoffDay }, false), 'all parts at the new cutoff');
-  assert.ok(buildSnapshot(rescored, withActivity, null, true), 'a failed class comparison does not block the profile');
-
-  // Settled but still different cutoffs: say so, do not wait forever. While loading, keep the old snapshot.
-  assert.equal(profileState(null, before, true).kind, 'updating');
-  assert.equal(profileState(null, null, true).kind, 'loading');
-  assert.equal(profileState(null, before, false).kind, 'mismatch');
-  assert.equal(profileState(null, null, false).kind, 'mismatch');
-  assert.equal(profileState(before, null, false).kind, 'ready');
-
-  // Retry after the server moved on: the new prediction is used and class statistics follow its cutoff.
-  const moved = { ...prediction, cutoffDay: prediction.cutoffDay + 27 };
-  const plan = retryTarget(prediction, moved);
-  assert.equal(plan.classCutoff, moved.cutoffDay);
-  assert.deepEqual(plan.refetch, ['prediction', 'activity', 'classStats']);
-  assert.equal(retryTarget(prediction, null).classCutoff, prediction.cutoffDay, 'a failed re-read keeps the current cutoff');
-
-  // A confirmation for the previous student arrives after navigation: the gate cancelled by cleanup drops it.
-  const refreshGate = createRequestGate();
-  const confirmA = refreshGate.begin();
-  refreshGate.cancel();
-  assert.equal(confirmA(), false, 'unmount or student change discards the late rescore answer');
-  const confirmB = refreshGate.begin();
-  const confirmC = refreshGate.begin();
-  assert.deepEqual([confirmB(), confirmC()], [false, true], 'only the newest confirm applies');
-
-  // A link naming a presentation waits for the presentation list; others do not.
-  const named = new URLSearchParams('presentation=2013J&module=AAA');
-  assert.equal(waitsForPresentations(named, false), true);
-  assert.equal(waitsForPresentations(named, true), false);
-  assert.equal(waitsForPresentations(new URLSearchParams('module=AAA'), false), false);
-  assert.equal(filtersFromSearch(named, ['2013J']).presentationCode, '2013J');
-  assert.equal(filtersFromSearch(named, ['2014B']).presentationCode, '', 'unknown after the list loads: dropped, not waiting');
-  assert.equal(filtersFromSearch(named, []).presentationCode, '', 'list failed (ready, empty): dropped');
+  assert.match(route('/priority-list', 'manager'), /Không có quyền truy cập/);
 }
 
 /** An overview link goes through the queue filters to the API request; unknown values never reach it. */
 async function drillDownRequest(): Promise<void> {
+  assert.equal(overviewTarget({ status: 'manual_review' }), '/profiles?status=manual_review');
+  assert.equal(overviewTarget({ module: 'DDD' }), '/profiles?module=DDD');
+  assert.equal(waitsForPresentations(new URLSearchParams('presentation=2014B'), false), true);
+  assert.equal(waitsForPresentations(new URLSearchParams('status=scored'), false), false);
+  assert.equal(waitsForPresentations(new URLSearchParams('presentation=2014B'), true), false);
   await withBrowser(async (reply) => {
     const sent = reply(() => [200, { items: [], total: 0, limit: 50, offset: 0 }]);
     const client = new LearnGuardApiClient('https://api.example.test');
-    const ask = async (url: string, presentations: string[]) =>
-      client.listPredictions(buildApiFilters(filtersFromSearch(new URLSearchParams(url.split('?')[1]), presentations)));
-    await ask(overviewTarget({ status: 'manual_review', module: 'DDD' }), ['2013J']);
-    await ask('/profiles?presentation=2013J', ['2013J']);
-    await ask('/profiles?presentation=evil%26x%3D1&status=bogus', ['2013J']);
+    const ask = async (url: string) =>
+      client.listPredictions(buildApiFilters(filtersFromSearch(new URLSearchParams(url.split('?')[1]), ['2014B'])));
+    await ask(overviewTarget({ status: 'manual_review', module: 'DDD' }));
+    await ask('/profiles?presentation=2014B');
+    await ask('/profiles?presentation=evil%26x%3D1&status=bogus&module=ZZZ');
     const query = (index: number) => new URL(sent[index].url).searchParams;
     assert.equal(query(0).get('status'), 'manual_review');
     assert.equal(query(0).get('code_module'), 'DDD');
-    assert.equal(query(1).get('code_presentation'), '2013J');
-    assert.equal(query(2).get('code_presentation'), null, 'an unknown presentation is dropped');
-    assert.equal(query(2).get('status'), null);
+    assert.equal(query(1).get('code_presentation'), '2014B');
+    for (const key of ['code_presentation', 'status', 'code_module']) assert.equal(query(2).get(key), null, key);
   });
 }
 
@@ -474,10 +344,7 @@ export async function runBoardTests(): Promise<void> {
   rules();
   screens();
   routes();
-  drillDowns();
-  await drillDownRequest();
-  await refreshGuards();
-  await advisorProfileInsights();
   coverage();
   await requests();
+  await drillDownRequest();
 }

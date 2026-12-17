@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PredictionRescore, StudentPrediction } from '../../contracts/api';
-import { predictionDisplay } from '../../features/advisor/prediction-display';
 import { apiClient } from '../../api';
-import { createRequestGate } from '../../features/advisor/profile-snapshot';
+import { createRequestGate } from '../../features/advisor/request-gate';
 import { Button, InfoTip, Panel } from '../ui';
 import styles from '../ui/ui.module.css';
 
@@ -18,7 +17,9 @@ export function rescoreError(error: unknown): string {
 }
 
 export function scoreText(prediction: StudentPrediction): string {
-  return predictionDisplay(prediction.status, prediction.predictedLabel).label;
+  return prediction.status === 'insufficient_data' || prediction.status === 'no_prediction' || prediction.riskScore === null
+    ? 'Chưa đủ dữ liệu để hiển thị điểm'
+    : `${(prediction.riskScore * 100).toFixed(1)}%${prediction.status === 'manual_review' ? ' (tham khảo)' : ''}`;
 }
 const dateText = (value: string | null) => (value ? new Date(value).toLocaleString('vi-VN') : '—');
 
@@ -41,7 +42,7 @@ export function PredictionRefresh({
   const scope = `${prediction.codeModule}/${prediction.codePresentation}/${prediction.studentKey}`;
   const liveScope = useRef(scope);
   liveScope.current = scope;
-  // Only the newest request may answer, and nothing after unmount or a change of student.
+  // Only the newest confirm may answer, and nothing after unmount or a change of student.
   const gate = useRef(createRequestGate());
   useEffect(() => {
     const current = gate.current;
@@ -110,11 +111,11 @@ export function PredictionRefresh({
   }
   return (
     <Panel
-      title="Cập nhật tình trạng học tập"
-      help={<InfoTip>Đánh giá lại từ dữ liệu học tập hiện có. Xem trước kết quả rồi mới lưu.</InfoTip>}
+      title="Cập nhật dự đoán"
+      help={<InfoTip>Tính lại từ bộ dữ liệu tuần 4 đã cấu hình. Xem trước kết quả rồi mới lưu.</InfoTip>}
       actions={
         <Button variant="secondary" loading={busy === 'preview'} disabled={disabled || busy !== null} onClick={() => void calculate()}>
-          {busy === 'preview' ? 'Đang cập nhật…' : 'Đánh giá lại tình trạng'}
+          {busy === 'preview' ? 'Đang tính dự đoán…' : 'Tính lại qua ML'}
         </Button>
       }
     >
@@ -131,7 +132,7 @@ export function PredictionRefresh({
         )}
         {preview && (
           <div ref={previewRegion} tabIndex={-1} className={styles.stack} role="region" aria-label="So sánh dự đoán trước khi lưu">
-            <h3>{preview.demo ? 'Kết quả minh họa — không phải đánh giá thật' : 'Kết quả xem trước — chưa lưu'}</h3>
+            <h3>{preview.demo ? 'Xem trước minh họa, chưa gọi ML thật' : 'Kết quả xem trước, chưa lưu'}</h3>
             <dl className={styles.definitions}>
               <dt>Hiện tại</dt>
               <dd>
@@ -146,13 +147,13 @@ export function PredictionRefresh({
               <dt>Ngưỡng</dt>
               <dd>{preview.after.threshold === null ? '—' : `${(preview.after.threshold * 100).toFixed(1)}%`}</dd>
             </dl>
-            {preview.before.riskScore === preview.after.riskScore && <p>Kết quả không thay đổi so với lần đánh giá trước.</p>}
+            {preview.before.riskScore === preview.after.riskScore && <p>Điểm không thay đổi.</p>}
             <p className={styles.muted}>
               Bản xem trước có hiệu lực 15 phút. Lưu sẽ giữ lịch sử và kết thúc các phiên hỏi đáp đang dùng dữ liệu cũ.
             </p>
             <div className={styles.inline}>
               <Button disabled={disabled || busy !== null} loading={busy === 'confirm'} onClick={() => void confirm()}>
-                Lưu tình trạng mới
+                Xác nhận lưu dự đoán
               </Button>
               <Button variant="ghost" disabled={busy !== null} onClick={() => setPreview(null)}>
                 Bỏ bản xem trước

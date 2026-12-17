@@ -21,9 +21,9 @@ export function DemoClockView({
 }): ReactElement | null {
   if (!clock.enabled) return null;
   return (
-    <div className={styles.notice} role="group" aria-label="Đồng hồ demo">
+    <div className={styles.notice} role="group" aria-label="Đồng hồ hệ thống">
       <span>
-        Ngày demo: <strong>{shortDate(clock.today)}</strong> · ngày học thứ {clock.course_day}
+        Ngày làm việc: <strong>{shortDate(clock.today)}</strong> · ngày học thứ {clock.course_day}
       </span>
       <button type="button" disabled={busy} onClick={onAdvance}>
         {busy ? 'Đang chuyển…' : NEXT_DAY}
